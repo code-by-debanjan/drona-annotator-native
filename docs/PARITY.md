@@ -16,3 +16,5 @@ Lists every behavior in Spec section 3 with its status in each app and any inten
 | C-HIST-3 Clear all is one undo step                              | Done                         | Pending | none intended                                                                 |
 | C-HIST-4 Depth cap of 200 commands                               | Done                         | Pending | none intended                                                                 |
 | C-HIST-5 Marks of an unplugged display return when it reconnects | Done                         | Pending | none intended                                                                 |
+| C-DISP-2 Hot-plug debounced 300 ms (debounce only; overlay add/remove is Scenario 8) | Done | Pending | none intended |
+| C-DISP-4 Display ids are stable; names fall back to "Display N"  | Done                         | Pending | none intended                                                                 |

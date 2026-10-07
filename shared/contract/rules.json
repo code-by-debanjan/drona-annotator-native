@@ -12,6 +12,8 @@
     { "id": "C-HIST-2", "rule": "A new mark clears Redo", "section": "3.3" },
     { "id": "C-HIST-3", "rule": "Clear all is one undo step", "section": "3.3" },
     { "id": "C-HIST-4", "rule": "Depth cap of 200 commands", "section": "3.3" },
-    { "id": "C-HIST-5", "rule": "Marks of an unplugged display return when it reconnects", "section": "3.3" }
+    { "id": "C-HIST-5", "rule": "Marks of an unplugged display return when it reconnects", "section": "3.3" },
+    { "id": "C-DISP-2", "rule": "Hot-plug creates and removes overlays, debounced 300 ms", "section": "3.4" },
+    { "id": "C-DISP-4", "rule": "Display ids are stable; names fall back to \"Display N\"", "section": "3.4" }
   ]
 }
