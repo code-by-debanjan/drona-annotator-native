@@ -1,0 +1,16 @@
+<Window x:Class="OverlaySpike.Wpf.OverlayWindowA"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="True"
+        ResizeMode="NoResize"
+        ShowActivated="False">
+    <Canvas x:Name="DrawingSurface" Background="Transparent">
+        <Ellipse Width="40" Height="40" Fill="#CCFF3B30" Canvas.Left="200" Canvas.Top="200"/>
+        <TextBlock Canvas.Left="200" Canvas.Top="250" Foreground="White" FontWeight="Bold"
+                   Text="Approach A: AllowsTransparency"/>
+    </Canvas>
+</Window>
