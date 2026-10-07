@@ -17,6 +17,60 @@
         { "A": ["s1"], "B": [] },
         { "A": [], "B": [] }
       ]
+    },
+    { "name": "A,B,A then undo x3 then redo x3 restores in order",
+      "steps": [
+        { "op": "commit", "display": "A", "id": "s1" },
+        { "op": "commit", "display": "B", "id": "s2" },
+        { "op": "commit", "display": "A", "id": "s3" },
+        { "op": "undo" },
+        { "op": "undo" },
+        { "op": "undo" },
+        { "op": "redo" },
+        { "op": "redo" },
+        { "op": "redo" }
+      ],
+      "after": [
+        { "A": ["s1"], "B": [] },
+        { "A": ["s1"], "B": ["s2"] },
+        { "A": ["s1", "s3"], "B": ["s2"] },
+        { "A": ["s1"], "B": ["s2"] },
+        { "A": ["s1"], "B": [] },
+        { "A": [], "B": [] },
+        { "A": ["s1"], "B": [] },
+        { "A": ["s1"], "B": ["s2"] },
+        { "A": ["s1", "s3"], "B": ["s2"] }
+      ]
+    },
+    { "name": "clear all is one undo step",
+      "steps": [
+        { "op": "commit", "display": "A", "id": "s1" },
+        { "op": "commit", "display": "B", "id": "s2" },
+        { "op": "clear" },
+        { "op": "undo" }
+      ],
+      "after": [
+        { "A": ["s1"], "B": [] },
+        { "A": ["s1"], "B": ["s2"] },
+        { "A": [], "B": [] },
+        { "A": ["s1"], "B": ["s2"] }
+      ]
+    },
+    { "name": "a new commit after undo clears redo",
+      "steps": [
+        { "op": "commit", "display": "A", "id": "s1" },
+        { "op": "commit", "display": "A", "id": "s2" },
+        { "op": "undo" },
+        { "op": "commit", "display": "A", "id": "s3" },
+        { "op": "redo" }
+      ],
+      "after": [
+        { "A": ["s1"], "B": [] },
+        { "A": ["s1", "s2"], "B": [] },
+        { "A": ["s1"], "B": [] },
+        { "A": ["s1", "s3"], "B": [] },
+        { "A": ["s1", "s3"], "B": [] }
+      ]
     }
   ]
 }

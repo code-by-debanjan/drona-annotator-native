@@ -4,6 +4,18 @@ Records the outcome of every scenario gate and spike (Roadmap sections 1.1 item 
 
 Format: `## <date> - <Scenario ID>: <short title>`, then what was tried, the result, and the decision taken.
 
+## 2026-10-07 - CORE-2 (Scenario 4, Windows): history and global undo
+
+Built `Drona.Core/Domain/History` (`IHistoryCommand`, `CommitShapeCommand`, `ClearAllCommand`, `UndoCoordinator`) and `Drona.Core/Application/DisplayCanvasStore`, exactly matching the roadmap's prescribed `UndoCoordinator` code. All 6 roadmap acceptance items verified: reverse-order undo/forward-order redo across two displays, a new commit clearing Redo, Clear all as one undo step, unplugged-display shapes persisting (true by construction - the store has no "remove display" operation at all), the 200-command depth cap dropping the oldest without error, and the `history-sequences.json` sequence runner. 11 new tests added (38 total in the solution), all passing; 5 new contract rules covered (C-HIST-1..5).
+
+`shared/test-vectors/history-sequences.json` had only one sequence (commit A,B,A then undo x3). Added three more, hand-traced: undo x3 then redo x3 (checks redo restores in forward order), clear-all-then-one-undo (checks Clear all is exactly one undo step), and a new-commit-after-undo case (checks the stale redo entry is gone, not just emptied-then-silently-ignored). `parity-guard.py` re-seeded after this intentional vector change.
+
+The shared vector's shape ids are plain strings (`"s1"`, `"s2"`) but `Shape.Id` is a `Guid`; the test runner maps each vector id to a deterministic `Guid` via `MD5(id)` so the same vector works without changing the real `Shape` type to use string ids just for testing.
+
+`DisplayCanvasStore` lives under `Application/`, not `Domain/`, yet `Domain/History`'s commands reference it directly - this looks backwards for a typical Domain/Application layering but is exactly what the roadmap's own file-placement specifies (both are in the same `Drona.Core` assembly; the architecture test only forbids WPF/Win32/System.Drawing dependencies, not intra-assembly folder layering).
+
+Decision: Scenario 4 acceptance criteria fully met for the Windows track. Proceed to Scenario 5.
+
 ## 2026-10-07 - CORE-1 (Scenario 3, Windows): domain model - shapes, style, geometry
 
 Built `Drona.Core/Domain` (Shapes, Style, Geometry, Input, Displays) with no WPF/Win32 dependency, per Spec 5.2/5.3. All 4 roadmap acceptance items verified against shared test vectors: arrow head geometry (`geometry.json` "arrowHead", tolerance 0.01), rectangle normalization regardless of drag direction (`geometry.json` "rectNormalize"), style clamping (`geometry.json` "styleClamp" plus extra per-field clamp/rounding cases), and pen smoothing (`pen-smoothing.json`, newly filled in - see below). 23 new tests added (27 total in the solution), all passing; `check-contract-coverage.py --check` covers the 7 rules this scenario introduces (C-TOOL-1..5, C-SET-3, C-KEY-2); `parity-guard.py` re-seeded after intentionally changing `pen-smoothing.json`.
@@ -15,7 +27,6 @@ One build-time finding: a C# namespace and a type inside it sharing the same sim
 `KeyCombo`/`DefaultShortcuts`/`AppAction` were implemented as data types only (parse/format + the Windows default table) - the duplicate/reserved-combo validation engine (`ShortcutValidator`) is explicitly out of scope here per the roadmap (that belongs to `KEY-1`, Scenario built on top of this one).
 
 Decision: Scenario 3 acceptance criteria fully met for the Windows track. Proceed to Scenario 4 (CORE-2, history and undo).
-
 
 **Verdict: GO, with two findings fixed in the spike and one mitigation that must carry forward into Scenario 8+.** Built `windows/spikes/OverlaySpike.Wpf` per the roadmap plan: both overlay approaches (A: `AllowsTransparency`, B: DWM glass via `WindowChrome`), one overlay per monitor, a separate always-interactive toolbar, a global hotkey (Ctrl+Shift+A, five hotkeys total for driving the spike without mouse clicks), GDI capture with both exclusion fallbacks, and a memory/CPU logger. Verified with real automated evidence (native self-checks and `WindowFromPoint`/`GetWindowLongPtr` queries - **not** synthetic clicks, per Roadmap section 4) on this machine's genuine 3-monitor, mixed-DPI setup (DISPLAY1 150%, DISPLAY2 125%, DISPLAY3 100%).
 
