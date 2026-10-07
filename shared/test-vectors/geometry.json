@@ -1,0 +1,17 @@
+{
+  "arrowHead": [
+    { "start": [100, 100], "end": [200, 150], "weight": 4,
+      "expected": { "headLength": 22.0, "pointA": [187.245, 132.075],
+                    "pointB": [178.007, 150.551], "shaftEnd": [182.626, 141.313] } },
+    { "start": [0, 0], "end": [100, 0], "weight": 1,
+      "expected": { "headLength": 11.5, "pointA": [89.846, -5.399],
+                    "pointB": [89.846, 5.399], "shaftEnd": [89.846, 0.0] } }
+  ],
+  "rectNormalize": [
+    { "a": [200, 150], "b": [100, 100], "expected": { "x": 100, "y": 100, "width": 100, "height": 50 } }
+  ],
+  "styleClamp": [
+    { "input": { "opacity": 0.01, "weight": 99, "fontSize": 3 },
+      "expected": { "opacity": 0.1, "weight": 20, "fontSize": 14 } }
+  ]
+}

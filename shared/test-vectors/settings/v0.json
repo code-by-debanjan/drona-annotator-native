@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 0,
+  "tool": "Arrow",
+  "colorIndex": 0,
+  "weight": 4,
+  "opacity": 1.0,
+  "toolbar": { "layout": "Horizontal", "displayId": "<stable id>", "x": 24, "y": 90 },
+  "theme": "System",
+  "shortcuts": { "ToolArrow": "A", "Undo": "Ctrl+Z" }
+}

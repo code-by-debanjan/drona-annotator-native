@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "tool": "Arrow",
+  "colorIndex": 0,
+  "weight": 4,
+  "fontSize": 24,
+  "opacity": 1.0,
+  "toolbar": { "layout": "Horizontal", "displayId": "<stable id>", "x": 24, "y": 90 },
+  "theme": "System",
+  "frozenBackground": true,
+  "shortcuts": { "ToolArrow": "A", "Undo": "Ctrl+Z", "ToggleQuickAnnotate": null }
+}

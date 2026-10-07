@@ -1,0 +1,22 @@
+{
+  "sequences": [
+    { "name": "A,B,A then undo x3",
+      "steps": [
+        { "op": "commit", "display": "A", "id": "s1" },
+        { "op": "commit", "display": "B", "id": "s2" },
+        { "op": "commit", "display": "A", "id": "s3" },
+        { "op": "undo" },
+        { "op": "undo" },
+        { "op": "undo" }
+      ],
+      "after": [
+        { "A": ["s1"], "B": [] },
+        { "A": ["s1"], "B": ["s2"] },
+        { "A": ["s1", "s3"], "B": ["s2"] },
+        { "A": ["s1"], "B": ["s2"] },
+        { "A": ["s1"], "B": [] },
+        { "A": [], "B": [] }
+      ]
+    }
+  ]
+}

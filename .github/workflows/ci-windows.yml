@@ -1,0 +1,88 @@
+name: CI (Windows)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - "shared/**"
+      - ".github/workflows/ci-windows.yml"
+  pull_request:
+    paths:
+      - "windows/**"
+      - "shared/**"
+      - ".github/workflows/ci-windows.yml"
+
+jobs:
+  validate-shared:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install check-jsonschema
+        run: pip install check-jsonschema
+      - name: Validate every JSON file parses
+        shell: pwsh
+        run: |
+          $failed = $false
+          Get-ChildItem -Path shared -Recurse -Filter *.json | ForEach-Object {
+            if ($_.Name -eq 'corrupt.json') { return }  # intentionally invalid fixture, Spec 3.11
+            try {
+              Get-Content $_.FullName -Raw | ConvertFrom-Json -ErrorAction Stop | Out-Null
+            } catch {
+              Write-Error "Invalid JSON: $($_.FullName)"
+              $failed = $true
+            }
+          }
+          if ($failed) { exit 1 }
+      - name: Validate settings examples against the schema
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path shared/test-vectors/settings -Filter *.json |
+            Where-Object { $_.Name -ne 'corrupt.json' } |
+            ForEach-Object { check-jsonschema --schemafile shared/schemas/settings.schema.json $_.FullName }
+
+  parity-guard:
+    runs-on: windows-latest
+    needs: validate-shared
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run parity guard (hash pinning)
+        run: python shared/tools/parity-guard.py --check
+
+  build-test:
+    runs-on: windows-latest
+    needs: validate-shared
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore
+        run: dotnet restore windows/DronaAnnotator.Windows.slnx
+      - name: Build
+        run: dotnet build windows/DronaAnnotator.Windows.slnx -c Release --no-restore
+      - name: Test
+        run: dotnet test windows/DronaAnnotator.Windows.slnx -c Release --no-build
+      - name: Contract coverage check
+        run: python shared/tools/check-contract-coverage.py --check
+      - name: Banned-package check (no telemetry/crash-reporting/update packages, Spec 5.5)
+        shell: pwsh
+        run: |
+          $banned = 'Sentry|Bugsnag|AppCenter|ApplicationInsights|Crashlytics|Raygun|NewRelic|Mixpanel|Amplitude|Segment\.Analytics|Google\.Analytics|Squirrel\.Windows|AutoUpdater|NetSparkle'
+          $hits = Get-ChildItem -Path windows -Recurse -Include *.csproj,Directory.Packages.props |
+            Select-String -Pattern $banned
+          if ($hits) {
+            $hits | ForEach-Object { Write-Error $_.Line }
+            exit 1
+          }

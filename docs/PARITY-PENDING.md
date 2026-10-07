@@ -1,0 +1,6 @@
+# Parity Pending
+
+Shared contract changes recorded automatically by `shared/tools/parity-guard.py` while macOS is `pending` in `shared/phase.json` (Spec 4.4 point 2). This becomes the macOS catch-up list once Phase 2 starts.
+
+- 2026-10-07 — shared vectors/schema/tokens hash `8141f5233f79`
+- 2026-10-07 — shared vectors/schema/tokens hash `8141f5233f79`

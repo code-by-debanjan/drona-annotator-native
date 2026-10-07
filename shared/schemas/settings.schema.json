@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://drona.app/schemas/settings.schema.json",
+  "title": "Drona Annotator settings.json",
+  "description": "Spec 3.11. Only schemaVersion is required; everything else is optional, so an older or newer settings file still validates (missing fields take defaults, unknown fields are ignored).",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schemaVersion"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "minimum": 0 },
+    "tool": { "type": "string", "enum": ["Arrow", "Rectangle", "Ellipse", "Pen", "Text"] },
+    "colorIndex": { "type": "integer", "minimum": 0, "maximum": 7 },
+    "weight": { "type": "number", "minimum": 1, "maximum": 20 },
+    "fontSize": { "type": "number", "minimum": 14, "maximum": 72 },
+    "opacity": { "type": "number", "minimum": 0.1, "maximum": 1.0 },
+    "toolbar": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "layout": { "type": "string", "enum": ["Horizontal", "Vertical"] },
+        "displayId": { "type": "string" },
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "theme": { "type": "string", "enum": ["System", "Light", "Dark"] },
+    "frozenBackground": { "type": "boolean" },
+    "shortcuts": {
+      "type": "object",
+      "additionalProperties": { "type": ["string", "null"] }
+    }
+  }
+}

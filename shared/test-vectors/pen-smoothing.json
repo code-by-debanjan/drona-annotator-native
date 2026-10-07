@@ -1,0 +1,4 @@
+{
+  "notes": "Placeholder. Scenario 3 (CORE-1) fills this in with real decimation (drop points closer than 1.5 DIP) and quadratic-midpoint smoothing cases, per Spec 3.2.",
+  "cases": []
+}

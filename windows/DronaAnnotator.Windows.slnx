@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Drona.Core/Drona.Core.csproj" />
+    <Project Path="src/Drona.Windows.Interop/Drona.Windows.Interop.csproj" />
+    <Project Path="src/Drona.Wpf/Drona.Wpf.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Drona.Architecture.Tests/Drona.Architecture.Tests.csproj" />
+    <Project Path="tests/Drona.Core.Tests/Drona.Core.Tests.csproj" />
+    <Project Path="tests/Drona.Windows.Interop.Tests/Drona.Windows.Interop.Tests.csproj" />
+    <Project Path="tests/Drona.Wpf.Tests/Drona.Wpf.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,24 @@
+{
+  "transitions": [
+    { "from": "Background", "event": "QuickAnnotate", "to": "QuickDrawing" },
+    { "from": "Background", "event": "ShowToolbar", "to": "Drawing" },
+    { "from": "Background", "event": "ToggleClickThrough", "to": "Drawing" },
+    { "from": "QuickDrawing", "event": "QuickAnnotate", "to": "Background" },
+    { "from": "QuickDrawing", "event": "Escape", "to": "Background" },
+    { "from": "QuickDrawing", "event": "ToggleClickThrough", "to": "Background" },
+    { "from": "QuickDrawing", "event": "ShowToolbar", "to": "Drawing" },
+    { "from": "Drawing", "event": "ToggleClickThrough", "to": "ClickThroughWithToolbar" },
+    { "from": "Drawing", "event": "Escape", "to": "Background" },
+    { "from": "ClickThroughWithToolbar", "event": "ToggleClickThrough", "to": "Drawing" },
+    { "from": "Drawing", "event": "HideToolbar", "to": "modeBeforeToolbar",
+      "note": "Returns to whichever state (Background or QuickDrawing) was active before the toolbar was shown, not a fixed target." },
+    { "from": "ClickThroughWithToolbar", "event": "HideToolbar", "to": "modeBeforeToolbar",
+      "note": "Same as above." }
+  ],
+  "effects": {
+    "Background": { "clickThrough": true, "toolbar": false, "drawingScope": false, "frozenBackground": false },
+    "QuickDrawing": { "clickThrough": false, "toolbar": false, "drawingScope": true, "frozenBackground": true },
+    "Drawing": { "clickThrough": false, "toolbar": true, "drawingScope": true, "frozenBackground": true },
+    "ClickThroughWithToolbar": { "clickThrough": true, "toolbar": true, "drawingScope": false, "frozenBackground": false }
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "notes": "Populated incrementally, not all at once. A rule is added here only in the same pull request that adds its behavior AND a test tagged '// contract: <id>' in every active app's tests (Spec 4.4 point 4, Roadmap 1.3). See DRONA_ANNOTATOR_TECH_SPEC.md 3.14 for the full, authoritative list of 46 rule IDs this file grows to match over time. Starts empty: Scenario 1 adds no behavior of its own.",
+  "rules": []
+}
