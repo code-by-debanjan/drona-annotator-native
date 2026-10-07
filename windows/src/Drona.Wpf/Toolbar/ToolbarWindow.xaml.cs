@@ -1,43 +1,61 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Drona.Core.Abstractions;
 using Drona.Core.Domain.Displays;
 using Drona.Core.Domain.Input;
-using Drona.Core.Domain.Style;
 using ToolEnum = Drona.Core.Application.Tool;
+using WpfStyle = System.Windows.Style;
+using SwatchColor = Drona.Core.Domain.Style.SwatchColor;
+using Swatches = Drona.Core.Domain.Style.Swatches;
 
 namespace Drona.Wpf.Toolbar;
 
-// Spec 3.5/5.4.6: a separate, always-interactive window - never click-through - with a drag handle,
-// 5 tool buttons, 8 swatches and the action buttons. Styling is a temporary placeholder (Roadmap
-// Scenario 10's own wording) until Drona.Wpf/Themes exists (Scenario 18).
+// Toolbar UI spec: a separate, always-interactive window - never click-through - with a drag
+// handle, 5 tool buttons, 8 swatches, undo/redo/clear, action buttons and window buttons, grouped
+// with hairline dividers. Styling lives in ToolbarWindow.xaml (design tokens + control templates);
+// this file assembles the content and wires live state.
 public partial class ToolbarWindow : Window
 {
-    private static readonly (ToolEnum Tool, string Label, AppAction Action)[] Tools =
+    // Icon FACTORIES, not instances: a FrameworkElement can only live in one visual tree, and
+    // multiple ToolbarWindow instances (e.g. in tests) would otherwise fight over shared icons.
+    private static readonly (ToolEnum Tool, Func<FrameworkElement> Icon, AppAction Action, string Name)[] Tools =
     [
-        (ToolEnum.Arrow, "\u2197", AppAction.ToolArrow),
-        (ToolEnum.Rectangle, "\u25ad", AppAction.ToolRectangle),
-        (ToolEnum.Ellipse, "\u25cb", AppAction.ToolEllipse),
-        (ToolEnum.Pen, "\u270e", AppAction.ToolPen),
-        (ToolEnum.Text, "T", AppAction.ToolText),
+        (ToolEnum.Arrow, ToolbarIcons.Arrow, AppAction.ToolArrow, "Arrow"),
+        (ToolEnum.Rectangle, ToolbarIcons.Rectangle, AppAction.ToolRectangle, "Rectangle"),
+        (ToolEnum.Ellipse, ToolbarIcons.Ellipse, AppAction.ToolEllipse, "Ellipse"),
+        (ToolEnum.Pen, ToolbarIcons.Pen, AppAction.ToolPen, "Pen"),
+        (ToolEnum.Text, ToolbarIcons.Text, AppAction.ToolText, "Text"),
+    ];
+
+    private static readonly (double Weight, double Diameter, string Name)[] StrokeWeights =
+    [
+        (2, 6, "Thin"),
+        (4, 9, "Medium"),
+        (8, 13, "Thick"),
     ];
 
     private readonly IWindowController _controller;
+    private readonly ToolbarViewModel _viewModel;
+    private ToggleButton? _hideAnnotationsButton;
+    private ContentControl? _hideAnnotationsIconHost;
 
     public ToolbarWindow(ToolbarViewModel viewModel, IWindowController controller, DisplayInfo primaryDisplay)
     {
         InitializeComponent();
         _controller = controller;
+        _viewModel = viewModel;
         DataContext = viewModel;
 
         Left = (primaryDisplay.Bounds.X / primaryDisplay.Scale) + 24;
         Top = (primaryDisplay.Bounds.Y / primaryDisplay.Scale) + 24;
 
-        BuildContent(viewModel);
+        BuildContent();
         SourceInitialized += OnSourceInitialized;
     }
 
@@ -45,100 +63,217 @@ public partial class ToolbarWindow : Window
 
     public void BringToFront() => _controller.BringToFront(Hwnd, OverlayLayer.Toolbar);
 
-    private void BuildContent(ToolbarViewModel viewModel)
+    private void BuildContent()
     {
         RootPanel.Children.Add(MakeDragHandle());
+        AddDivider();
 
-        foreach (var (tool, label, action) in Tools)
+        foreach (var (tool, icon, action, name) in Tools)
         {
-            var button = MakeButton(label, Shortcut(action));
-            button.Command = viewModel.SelectToolCommand;
-            button.CommandParameter = tool;
-            AutomationProperties.SetName(button, $"Tool: {tool}");
+            var button = new RadioButton
+            {
+                Style = (WpfStyle)FindResource("ToolButtonStyle"),
+                GroupName = "Tools",
+                Content = icon(),
+                ToolTip = MakeTooltip(name, Shortcut(action)),
+                IsChecked = tool == _viewModel.CurrentTool,
+            };
+            AutomationProperties.SetName(button, $"Tool: {name}");
+            button.Checked += (_, _) => _viewModel.SelectToolCommand.Execute(tool);
             RootPanel.Children.Add(button);
         }
 
+        AddDivider();
+
         foreach (var swatch in Swatches.All)
         {
-            RootPanel.Children.Add(MakeSwatchButton(viewModel, swatch));
+            RootPanel.Children.Add(MakeSwatchButton(swatch));
         }
 
-        AddAction(viewModel.UndoCommand, "\u21b6", "Undo", AppAction.Undo);
-        AddAction(viewModel.RedoCommand, "\u21b7", "Redo", AppAction.Redo);
-        AddAction(viewModel.ClearAllCommand, "\U0001F5D1", "Clear all", AppAction.ClearAll);
-        AddAction(viewModel.SaveScreenshotCommand, "\U0001F4BE", "Save screenshot", null);
-        AddAction(viewModel.ToggleClickThroughCommand, "\U0001F441", "Toggle click-through", AppAction.ToggleClickThrough);
+        AddDivider();
 
-        var freezeBackground = MakeButton("\u2744", null);
-        freezeBackground.IsEnabled = false; // Spec 3.5/Roadmap Scenario 10: wired in Scenario 25
+        AddActionButton(ToolbarIcons.Undo(), "Undo", Shortcut(AppAction.Undo), _viewModel.UndoCommand, () => _viewModel.CanUndo);
+        AddActionButton(ToolbarIcons.Redo(), "Redo", Shortcut(AppAction.Redo), _viewModel.RedoCommand, () => _viewModel.CanRedo);
+        AddActionButton(ToolbarIcons.Trash(), "Clear all", Shortcut(AppAction.ClearAll), _viewModel.ClearAllCommand, () => _viewModel.HasShapes);
+
+        AddDivider();
+
+        AddActionButton(ToolbarIcons.Save(), "Save screenshot", null, _viewModel.SaveScreenshotCommand);
+
+        var eyeIconHost = new ContentControl();
+        _hideAnnotationsIconHost = eyeIconHost;
+        UpdateEyeIcon();
+        _hideAnnotationsButton = new ToggleButton
+        {
+            Style = (WpfStyle)FindResource("ToggleActionButtonStyle"),
+            Content = eyeIconHost,
+            Command = _viewModel.ToggleClickThroughCommand,
+            ToolTip = MakeTooltip("Hide annotations", Shortcut(AppAction.ToggleClickThrough)),
+            IsChecked = _viewModel.IsClickThroughOn,
+        };
+        AutomationProperties.SetName(_hideAnnotationsButton, "Hide annotations");
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ToolbarViewModel.IsClickThroughOn))
+            {
+                _hideAnnotationsButton.IsChecked = _viewModel.IsClickThroughOn;
+                UpdateEyeIcon();
+            }
+        };
+        RootPanel.Children.Add(_hideAnnotationsButton);
+
+        var freezeBackground = new ToggleButton
+        {
+            Style = (WpfStyle)FindResource("ToggleActionButtonStyle"),
+            Content = ToolbarIcons.Snowflake(),
+            IsEnabled = false, // Toolbar UI spec/Roadmap Scenario 10: wired in Scenario 25
+        };
         AutomationProperties.SetName(freezeBackground, "Freeze background (coming soon)");
         RootPanel.Children.Add(freezeBackground);
 
-        AddAction(viewModel.OpenSettingsCommand, "\u2699", "Settings", AppAction.OpenSettings);
-        AddAction(viewModel.HideToolbarCommand, "\u2014", "Hide toolbar", null);
-        AddAction(viewModel.QuitCommand, "\u2715", "Quit", null);
+        AddActionButton(ToolbarIcons.Settings(), "Settings", Shortcut(AppAction.OpenSettings), _viewModel.OpenSettingsCommand);
+
+        AddDivider();
+
+        AddActionButton(ToolbarIcons.Minimize(), "Minimize", null, _viewModel.HideToolbarCommand);
+
+        var closeButton = new Button
+        {
+            Style = (WpfStyle)FindResource("CloseButtonStyle"),
+            Content = ToolbarIcons.Close(),
+            Command = _viewModel.QuitCommand,
+            ToolTip = MakeTooltip("Close", null),
+        };
+        AutomationProperties.SetName(closeButton, "Close");
+        RootPanel.Children.Add(closeButton);
+
+        RootPanel.Children.Add(MakeStrokeFlyout());
     }
 
-    private void AddAction(ICommand command, string label, string name, AppAction? action)
+    private void UpdateEyeIcon()
     {
-        var button = MakeButton(label, action is { } a ? Shortcut(a) : null);
-        button.Command = command;
+        if (_hideAnnotationsIconHost is not null)
+        {
+            _hideAnnotationsIconHost.Content = ToolbarIcons.Eye(crossedOut: _viewModel.IsClickThroughOn);
+        }
+    }
+
+    private FrameworkElement MakeStrokeFlyout()
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0) };
+        var label = new TextBlock
+        {
+            Text = "Stroke",
+            Foreground = (Brush)FindResource("Icon.Muted"),
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0),
+        };
+        panel.Children.Add(label);
+
+        foreach (var (weight, diameter, name) in StrokeWeights)
+        {
+            var dot = new RadioButton
+            {
+                Style = (WpfStyle)FindResource("StrokeDotStyle"),
+                GroupName = "StrokeWeight",
+                Tag = diameter,
+                ToolTip = MakeTooltip($"Stroke: {name}", null),
+                IsChecked = Math.Abs(_viewModel.CurrentWeight - weight) < 0.1,
+            };
+            AutomationProperties.SetName(dot, $"Stroke width: {name}");
+            dot.Checked += (_, _) => _viewModel.SelectWeightCommand.Execute(weight);
+            panel.Children.Add(dot);
+        }
+
+        var border = new Border
+        {
+            Background = (Brush)FindResource("Tb.Bg"),
+            BorderBrush = (Brush)FindResource("Tb.Border"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(8, 4, 8, 4),
+            Margin = new Thickness(0, 6, 0, 0),
+            Child = panel,
+        };
+        return border;
+    }
+
+    private void AddDivider() => RootPanel.Children.Add(new Border { Style = (WpfStyle)FindResource("DividerStyle") });
+
+    private void AddActionButton(FrameworkElement icon, string name, string? shortcut, ICommand command, Func<bool>? isAvailable = null)
+    {
+        var button = new Button
+        {
+            Style = (WpfStyle)FindResource("ActionButtonStyle"),
+            Content = icon,
+            Command = command,
+            ToolTip = MakeTooltip(name, shortcut),
+        };
         AutomationProperties.SetName(button, name);
+
+        if (isAvailable is not null)
+        {
+            void Refresh() => button.Opacity = isAvailable() ? 1.0 : 0.4;
+            Refresh();
+            _viewModel.PropertyChanged += (_, _) => Refresh();
+        }
+
         RootPanel.Children.Add(button);
     }
 
-    private static UIElement MakeDragHandle()
+    private static FrameworkElement MakeTooltip(string name, string? shortcut)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        panel.Children.Add(new TextBlock { Text = name });
+        if (shortcut is not null)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = $"   {shortcut}",
+                Foreground = new SolidColorBrush(Color.FromRgb(0x5B, 0x62, 0x73)),
+            });
+        }
+
+        return panel;
+    }
+
+    private UIElement MakeDragHandle()
     {
         var handle = new Border
         {
-            Width = 16,
-            Background = new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)),
-            Margin = new Thickness(0, 0, 6, 0),
+            Width = 20,
+            Margin = new Thickness(0, 0, 0, 0),
+            Background = Brushes.Transparent,
             Cursor = Cursors.SizeAll,
+            Child = ToolbarIcons.Grip(),
         };
+        handle.SetValue(TextElement.ForegroundProperty, FindResource("Icon.Muted"));
         AutomationProperties.SetName(handle, "Drag toolbar");
         handle.MouseLeftButtonDown += OnDragHandleMouseDown;
         return handle;
     }
 
-    private static void OnDragHandleMouseDown(object sender, MouseButtonEventArgs e)
+    private void OnDragHandleMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ButtonState == MouseButtonState.Pressed && Window.GetWindow((DependencyObject)sender) is { } window)
+        if (e.ButtonState == MouseButtonState.Pressed)
         {
-            window.DragMove();
+            DragMove();
         }
     }
 
-    private static Button MakeButton(string label, string? shortcut)
+    private RadioButton MakeSwatchButton(SwatchColor swatch)
     {
-        var button = new Button
+        var button = new RadioButton
         {
-            Content = label,
-            Margin = new Thickness(2, 0, 0, 0),
-            MinWidth = 28,
-            MinHeight = 28,
-        };
-        if (shortcut is not null)
-        {
-            button.ToolTip = shortcut;
-        }
-
-        return button;
-    }
-
-    private static Button MakeSwatchButton(ToolbarViewModel viewModel, SwatchColor swatch)
-    {
-        var button = new Button
-        {
-            Width = 20,
-            Height = 20,
-            Margin = new Thickness(2, 0, 0, 0),
+            Style = (WpfStyle)FindResource("SwatchButtonStyle"),
+            GroupName = "Colors",
             Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(swatch.Hex)),
-            Command = viewModel.SelectColorCommand,
-            CommandParameter = swatch,
-            ToolTip = swatch.DefaultKey is { } key ? $"{swatch.Name} ({key})" : swatch.Name,
+            IsChecked = Equals(swatch, _viewModel.CurrentColor),
+            ToolTip = MakeTooltip(swatch.Name, swatch.DefaultKey),
         };
         AutomationProperties.SetName(button, $"Color: {swatch.Name}");
+        button.Checked += (_, _) => _viewModel.SelectColorCommand.Execute(swatch);
         return button;
     }
 
@@ -151,3 +286,4 @@ public partial class ToolbarWindow : Window
         _controller.Configure(Hwnd, OverlayLayer.Toolbar);
     }
 }
+

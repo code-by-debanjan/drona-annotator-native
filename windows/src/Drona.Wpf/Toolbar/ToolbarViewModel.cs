@@ -27,9 +27,12 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
         CurrentTool = tool.CurrentTool;
         CurrentColor = tool.CurrentStyle.Color;
+        CurrentWeight = tool.CurrentStyle.Weight;
+        IsClickThroughOn = mode.Current is AppMode.Background or AppMode.ClickThroughWithToolbar;
 
         _undo.Changed += (_, _) => RefreshEnableStates();
         _store.Changed += (_, _) => RefreshEnableStates();
+        _mode.ModeChanged += (_, _) => IsClickThroughOn = _mode.Current is AppMode.Background or AppMode.ClickThroughWithToolbar;
     }
 
     [ObservableProperty]
@@ -37,6 +40,13 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     [ObservableProperty]
     public partial SwatchColor CurrentColor { get; set; }
+
+    // Thin/medium/thick presets (Toolbar UI spec 5): 2, 4, 8 DIP.
+    [ObservableProperty]
+    public partial double CurrentWeight { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsClickThroughOn { get; set; }
 
     public bool CanUndo => _undo.CanUndo;
 
@@ -59,13 +69,23 @@ public sealed partial class ToolbarViewModel : ObservableObject
         CurrentColor = color;
     }
 
-    [RelayCommand(CanExecute = nameof(CanUndo))]
+    [RelayCommand]
+    private void SelectWeight(double weight)
+    {
+        var style = _tool.CurrentStyle;
+        _tool.CurrentStyle = CoreStyle.Create(style.Color, style.Opacity, weight, style.FontSize);
+        CurrentWeight = weight;
+    }
+
+    // Toolbar UI spec 4.3: Undo/Redo stay clickable even with nothing to do (icon dims instead of
+    // disabling); Undo()/Redo() are already safe no-ops in that case (Scenario 4).
+    [RelayCommand]
     private void Undo() => _undo.Undo();
 
-    [RelayCommand(CanExecute = nameof(CanRedo))]
+    [RelayCommand]
     private void Redo() => _undo.Redo();
 
-    [RelayCommand(CanExecute = nameof(HasShapes))]
+    [RelayCommand]
     private void ClearAll() => _undo.Execute(new ClearAllCommand(_store));
 
     [RelayCommand]
@@ -94,8 +114,6 @@ public sealed partial class ToolbarViewModel : ObservableObject
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
         OnPropertyChanged(nameof(HasShapes));
-        UndoCommand.NotifyCanExecuteChanged();
-        RedoCommand.NotifyCanExecuteChanged();
-        ClearAllCommand.NotifyCanExecuteChanged();
     }
 }
+

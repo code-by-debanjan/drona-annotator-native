@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using Drona.Core.Abstractions;
@@ -103,10 +104,11 @@ public class ToolbarWindowTests
         }
 
         var arrowButton = buttons.First(b => Equals(AutomationProperties.GetName(b), "Tool: Arrow"));
-        Assert.Equal("A", arrowButton.ToolTip);
+        Assert.Contains("Arrow", GetTooltipText(arrowButton));
+        Assert.Contains("A", GetTooltipText(arrowButton));
 
         var undoButton = buttons.First(b => Equals(AutomationProperties.GetName(b), "Undo"));
-        Assert.Equal("Ctrl+Z", undoButton.ToolTip);
+        Assert.Contains("Ctrl+Z", GetTooltipText(undoButton));
 
         window.Close();
     }
@@ -145,13 +147,39 @@ public class ToolbarWindowTests
         window.Close();
     }
 
-    private static IEnumerable<Button> FindButtons(DependencyObject root)
+    private static string GetTooltipText(ButtonBase button) =>
+        button.ToolTip switch
+        {
+            string text => text,
+            FrameworkElement element => string.Concat(FindTextBlocks(element).Select(t => t.Text)),
+            _ => string.Empty,
+        };
+
+    private static IEnumerable<TextBlock> FindTextBlocks(DependencyObject root)
     {
         var childCount = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
         for (var i = 0; i < childCount; i++)
         {
             var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
-            if (child is Button button)
+            if (child is TextBlock textBlock)
+            {
+                yield return textBlock;
+            }
+
+            foreach (var descendant in FindTextBlocks(child))
+            {
+                yield return descendant;
+            }
+        }
+    }
+
+    private static IEnumerable<ButtonBase> FindButtons(DependencyObject root)
+    {
+        var childCount = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < childCount; i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is ButtonBase button)
             {
                 yield return button;
             }

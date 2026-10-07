@@ -51,7 +51,8 @@ public class ToolbarViewModelTests
     }
 
     // Roadmap Scenario 10 acceptance: "Given no marks anywhere, then Undo and Clear all show as
-    // unavailable."
+    // Toolbar UI spec 4.3: Undo/Redo/Clear all stay clickable (dimmed icon, not disabled) even
+    // with nothing to do, so CanUndo/CanRedo/HasShapes drive icon opacity, not command enablement.
     [Fact]
     public void Undo_redo_and_clear_all_are_unavailable_with_no_shapes()
     {
@@ -60,8 +61,8 @@ public class ToolbarViewModelTests
         Assert.False(viewModel.CanUndo);
         Assert.False(viewModel.CanRedo);
         Assert.False(viewModel.HasShapes);
-        Assert.False(viewModel.UndoCommand.CanExecute(null));
-        Assert.False(viewModel.ClearAllCommand.CanExecute(null));
+        Assert.True(viewModel.UndoCommand.CanExecute(null)); // always clickable, safely no-ops
+        Assert.True(viewModel.ClearAllCommand.CanExecute(null));
     }
 
     // Roadmap Scenario 10 acceptance (D5): "Given marks on both displays, when Undo, Redo or Clear
