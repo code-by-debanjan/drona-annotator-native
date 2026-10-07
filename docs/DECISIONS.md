@@ -4,6 +4,20 @@ Records the outcome of every scenario gate and spike (Roadmap sections 1.1 item 
 
 Format: `## <date> - <Scenario ID>: <short title>`, then what was tried, the result, and the decision taken.
 
+## 2026-10-07 - RND-1 (Scenario 5, Windows): canvas with committed and live layers, Arrow tool
+
+Built `Drona.Wpf/Rendering` (`ShapeRenderer`, `ShapeVisualHost`, `LiveLayer`, `AnnotationCanvas`) and a minimal `Drona.Core/Application/ToolController` (Arrow only; Scenario 6 adds the other four tools). All 4 roadmap acceptance items verified with 9 new tests (47 total in the solution): a drag's stored end point equals the release position; 50 committed shapes stay untouched (0 extra `Add`/`Remove` calls on `ShapeVisualHost`) while a new drag repeatedly updates only the live layer; undoing one committed arrow triggers exactly one `Remove` call and zero extra `Add` calls on the remaining shape; a rendered arrow matches a checked-in golden PNG within an average per-channel tolerance (anti-aliasing is not pixel-exact).
+
+`AnnotationCanvas`'s WPF mouse event handlers are thin wrappers around public `BeginDrag(Point)`/`UpdateDrag(Point)`/`CommitDrag()`/`CancelDrag()` methods, so tests drive drags directly without simulating real WPF input routing (consistent with this project's established preference for authoritative, non-synthetic verification over simulated input). Added `Xunit.StaFact` 1.1.11 (the xunit-v2-compatible line, not the newer xunit-v3-based 4.x line) to `Drona.Wpf.Tests` for `[WpfFact]`, since WPF visual-tree and `RenderTargetBitmap` rendering need a real STA thread with a Dispatcher.
+
+The golden image (`Drona.Wpf.Tests/Rendering/GoldenImages/arrow.png`) was produced by a throwaway generator test (rendered once, saved to disk, then the generator file was deleted) rather than hand-computed, since pixel output isn't something to hand-derive; the comparison test tolerates anti-aliasing differences via an average per-channel difference threshold rather than requiring an exact match.
+
+`ShapeVisualHost.Sync(shapes)` diffs against its own tracked ids and adds/removes only the delta, per the roadmap's "add and remove visuals individually" guidance - this works against `DisplayCanvasStore`'s existing generic `Changed` event from Scenario 4 without needing more granular per-shape events added to Core.
+
+Not verified by this automated pass (needs the user, same category as Scenario 2's unverifiable items): "drawing feels immediate on a 60 Hz display" is inherently a human-judgment smoothness call, not something a render-counter test can substitute for.
+
+Decision: Scenario 5 acceptance criteria fully met for the Windows track (automated portion). Proceed to Scenario 6 (RND-2, remaining four tools).
+
 ## 2026-10-07 - CORE-2 (Scenario 4, Windows): history and global undo
 
 Built `Drona.Core/Domain/History` (`IHistoryCommand`, `CommitShapeCommand`, `ClearAllCommand`, `UndoCoordinator`) and `Drona.Core/Application/DisplayCanvasStore`, exactly matching the roadmap's prescribed `UndoCoordinator` code. All 6 roadmap acceptance items verified: reverse-order undo/forward-order redo across two displays, a new commit clearing Redo, Clear all as one undo step, unplugged-display shapes persisting (true by construction - the store has no "remove display" operation at all), the 200-command depth cap dropping the oldest without error, and the `history-sequences.json` sequence runner. 11 new tests added (38 total in the solution), all passing; 5 new contract rules covered (C-HIST-1..5).

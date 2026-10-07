@@ -10,6 +10,7 @@
         "dependencies": {
           "Drona.Wpf": "1.0.0",
           "Microsoft.NET.Test.Sdk": "17.14.1",
+          "Xunit.StaFact": "1.1.11",
           "xunit": "2.9.3"
         },
         "runtime": {
@@ -331,6 +332,17 @@
           }
         }
       },
+      "Xunit.StaFact/1.1.11": {
+        "dependencies": {
+          "xunit.extensibility.execution": "2.9.3"
+        },
+        "runtime": {
+          "lib/netcoreapp3.1/Xunit.StaFact.dll": {
+            "assemblyVersion": "1.1.0.0",
+            "fileVersion": "1.1.11.10267"
+          }
+        }
+      },
       "Drona.Core/1.0.0": {
         "runtime": {
           "Drona.Core.dll": {
@@ -446,6 +458,13 @@
       "sha512": "sha512-yMb6vMESlSrE3Wfj7V6cjQ3S4TXdXpRqYeNEI3zsX31uTsGMJjEw6oD5F5u1cHnMptjhEECnmZSsPxB6ChZHDQ==",
       "path": "xunit.extensibility.execution/2.9.3",
       "hashPath": "xunit.extensibility.execution.2.9.3.nupkg.sha512"
+    },
+    "Xunit.StaFact/1.1.11": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-4BQRW9vXjger1WWPZY5TJ1t0MhPdQ8ue/UjGjgh+2QOqgrQKWpIXf++VN4IywUzFfgi8R2hq2hSD80TGKAQc7Q==",
+      "path": "xunit.stafact/1.1.11",
+      "hashPath": "xunit.stafact.1.1.11.nupkg.sha512"
     },
     "Drona.Core/1.0.0": {
       "type": "project",

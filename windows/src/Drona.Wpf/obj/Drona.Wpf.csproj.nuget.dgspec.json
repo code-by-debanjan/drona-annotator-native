@@ -51,7 +51,8 @@
             "Microsoft.NET.Test.Sdk": "17.14.1",
             "NetArchTest.Rules": "1.3.2",
             "xunit": "2.9.3",
-            "xunit.runner.visualstudio": "3.1.4"
+            "xunit.runner.visualstudio": "3.1.4",
+            "Xunit.StaFact": "1.1.11"
           },
           "imports": [
             "net461",
@@ -398,7 +399,8 @@
             "Microsoft.NET.Test.Sdk": "17.14.1",
             "NetArchTest.Rules": "1.3.2",
             "xunit": "2.9.3",
-            "xunit.runner.visualstudio": "3.1.4"
+            "xunit.runner.visualstudio": "3.1.4",
+            "Xunit.StaFact": "1.1.11"
           },
           "imports": [
             "net461",
@@ -748,7 +750,8 @@
             "Microsoft.NET.Test.Sdk": "17.14.1",
             "NetArchTest.Rules": "1.3.2",
             "xunit": "2.9.3",
-            "xunit.runner.visualstudio": "3.1.4"
+            "xunit.runner.visualstudio": "3.1.4",
+            "Xunit.StaFact": "1.1.11"
           },
           "imports": [
             "net461",

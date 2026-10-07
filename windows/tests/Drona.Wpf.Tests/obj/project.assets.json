@@ -394,6 +394,22 @@
           "build/net8.0/xunit.runner.visualstudio.props": {}
         }
       },
+      "Xunit.StaFact/1.1.11": {
+        "type": "package",
+        "dependencies": {
+          "xunit.extensibility.execution": "2.4.1"
+        },
+        "compile": {
+          "lib/netcoreapp3.1/Xunit.StaFact.dll": {
+            "related": ".pdb;.xml"
+          }
+        },
+        "runtime": {
+          "lib/netcoreapp3.1/Xunit.StaFact.dll": {
+            "related": ".pdb;.xml"
+          }
+        }
+      },
       "Drona.Core/1.0.0": {
         "type": "project",
         "framework": ".NETCoreApp,Version=v10.0",
@@ -944,6 +960,26 @@
         "xunit.runner.visualstudio.nuspec"
       ]
     },
+    "Xunit.StaFact/1.1.11": {
+      "sha512": "4BQRW9vXjger1WWPZY5TJ1t0MhPdQ8ue/UjGjgh+2QOqgrQKWpIXf++VN4IywUzFfgi8R2hq2hSD80TGKAQc7Q==",
+      "type": "package",
+      "path": "xunit.stafact/1.1.11",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "lib/net472/Xunit.StaFact.dll",
+        "lib/net472/Xunit.StaFact.pdb",
+        "lib/net472/Xunit.StaFact.xml",
+        "lib/netcoreapp3.1/Xunit.StaFact.dll",
+        "lib/netcoreapp3.1/Xunit.StaFact.pdb",
+        "lib/netcoreapp3.1/Xunit.StaFact.xml",
+        "lib/netstandard2.0/Xunit.StaFact.dll",
+        "lib/netstandard2.0/Xunit.StaFact.pdb",
+        "lib/netstandard2.0/Xunit.StaFact.xml",
+        "xunit.stafact.1.1.11.nupkg.sha512",
+        "xunit.stafact.nuspec"
+      ]
+    },
     "Drona.Core/1.0.0": {
       "type": "project",
       "path": "../../src/Drona.Core/Drona.Core.csproj",
@@ -964,6 +1000,7 @@
     "net10.0-windows": [
       "Drona.Wpf >= 1.0.0",
       "Microsoft.NET.Test.Sdk >= 17.14.1",
+      "Xunit.StaFact >= 1.1.11",
       "coverlet.collector >= 6.0.4",
       "xunit >= 2.9.3",
       "xunit.runner.visualstudio >= 3.1.4"
@@ -1024,6 +1061,11 @@
             "version": "[17.14.1, )",
             "versionCentrallyManaged": true
           },
+          "Xunit.StaFact": {
+            "target": "Package",
+            "version": "[1.1.11, )",
+            "versionCentrallyManaged": true
+          },
           "coverlet.collector": {
             "target": "Package",
             "version": "[6.0.4, )",
@@ -1045,7 +1087,8 @@
           "Microsoft.NET.Test.Sdk": "17.14.1",
           "NetArchTest.Rules": "1.3.2",
           "xunit": "2.9.3",
-          "xunit.runner.visualstudio": "3.1.4"
+          "xunit.runner.visualstudio": "3.1.4",
+          "Xunit.StaFact": "1.1.11"
         },
         "imports": [
           "net461",

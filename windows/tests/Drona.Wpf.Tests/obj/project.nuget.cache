@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "LwQgl/izb10=",
+  "dgSpecHash": "JzYfn+xCA7Q=",
   "success": true,
   "projectFilePath": "C:\\git_debanjan\\drona-annotator-win\\windows\\tests\\Drona.Wpf.Tests\\Drona.Wpf.Tests.csproj",
   "expectedPackageFiles": [
@@ -17,7 +17,8 @@
     "C:\\Users\\Debanjan.B\\.nuget\\packages\\xunit.core\\2.9.3\\xunit.core.2.9.3.nupkg.sha512",
     "C:\\Users\\Debanjan.B\\.nuget\\packages\\xunit.extensibility.core\\2.9.3\\xunit.extensibility.core.2.9.3.nupkg.sha512",
     "C:\\Users\\Debanjan.B\\.nuget\\packages\\xunit.extensibility.execution\\2.9.3\\xunit.extensibility.execution.2.9.3.nupkg.sha512",
-    "C:\\Users\\Debanjan.B\\.nuget\\packages\\xunit.runner.visualstudio\\3.1.4\\xunit.runner.visualstudio.3.1.4.nupkg.sha512"
+    "C:\\Users\\Debanjan.B\\.nuget\\packages\\xunit.runner.visualstudio\\3.1.4\\xunit.runner.visualstudio.3.1.4.nupkg.sha512",
+    "C:\\Users\\Debanjan.B\\.nuget\\packages\\xunit.stafact\\1.1.11\\xunit.stafact.1.1.11.nupkg.sha512"
   ],
   "logs": []
 }
