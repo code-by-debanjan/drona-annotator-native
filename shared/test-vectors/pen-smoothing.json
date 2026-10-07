@@ -1,4 +1,63 @@
 {
-  "notes": "Placeholder. Scenario 3 (CORE-1) fills this in with real decimation (drop points closer than 1.5 DIP) and quadratic-midpoint smoothing cases, per Spec 3.2.",
-  "cases": []
+  "notes": "Spec 3.2: drop points closer than minDistance (DIP) to the previously kept point, then build quadratic segments through the midpoints of consecutive kept points. Expected path reconstruction: moveTo(start); for each segment, quadTo(control, end); finally lineTo(lineTo) if not null.",
+  "cases": [
+    {
+      "description": "decimation only: 3 of 4 points are too close and dropped, leaving a straight line",
+      "points": [[0, 0], [0.5, 0], [1, 0], [3, 0]],
+      "minDistance": 1.5,
+      "expected": {
+        "keptPoints": [[0, 0], [3, 0]],
+        "start": [0, 0],
+        "segments": [],
+        "lineTo": [3, 0]
+      }
+    },
+    {
+      "description": "three kept points produce one quadratic segment plus a final line",
+      "points": [[0, 0], [2, 0], [4, 2]],
+      "minDistance": 1.5,
+      "expected": {
+        "keptPoints": [[0, 0], [2, 0], [4, 2]],
+        "start": [0, 0],
+        "segments": [{ "control": [2, 0], "end": [3, 1] }],
+        "lineTo": [4, 2]
+      }
+    },
+    {
+      "description": "decimation and curving combined",
+      "points": [[0, 0], [0.4, 0], [2, 0], [2.3, 1], [5, 1]],
+      "minDistance": 1.5,
+      "expected": {
+        "keptPoints": [[0, 0], [2, 0], [5, 1]],
+        "start": [0, 0],
+        "segments": [{ "control": [2, 0], "end": [3.5, 0.5] }],
+        "lineTo": [5, 1]
+      }
+    },
+    {
+      "description": "degenerate single-point pen stroke: no line, no segments, just a dot",
+      "points": [[5, 5]],
+      "minDistance": 1.5,
+      "expected": {
+        "keptPoints": [[5, 5]],
+        "start": [5, 5],
+        "segments": [],
+        "lineTo": null
+      }
+    },
+    {
+      "description": "four kept points produce two quadratic segments plus a final line",
+      "points": [[0, 0], [2, 0], [4, 0], [6, 2]],
+      "minDistance": 1.5,
+      "expected": {
+        "keptPoints": [[0, 0], [2, 0], [4, 0], [6, 2]],
+        "start": [0, 0],
+        "segments": [
+          { "control": [2, 0], "end": [3, 0] },
+          { "control": [4, 0], "end": [5, 1] }
+        ],
+        "lineTo": [6, 2]
+      }
+    }
+  ]
 }

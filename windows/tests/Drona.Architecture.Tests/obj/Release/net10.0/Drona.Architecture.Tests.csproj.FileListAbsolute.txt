@@ -103,3 +103,4 @@ C:\git_debanjan\drona-annotator-win\windows\tests\Drona.Architecture.Tests\obj\R
 C:\git_debanjan\drona-annotator-win\windows\tests\Drona.Architecture.Tests\obj\Release\net10.0\Drona.Architecture.Tests.pdb
 C:\git_debanjan\drona-annotator-win\windows\tests\Drona.Architecture.Tests\obj\Release\net10.0\Drona.Architecture.Tests.genruntimeconfig.cache
 C:\git_debanjan\drona-annotator-win\windows\tests\Drona.Architecture.Tests\obj\Release\net10.0\ref\Drona.Architecture.Tests.dll
+C:\git_debanjan\drona-annotator-win\windows\tests\Drona.Architecture.Tests\obj\Release\net10.0\Drona.Architecture.Tests.sourcelink.json

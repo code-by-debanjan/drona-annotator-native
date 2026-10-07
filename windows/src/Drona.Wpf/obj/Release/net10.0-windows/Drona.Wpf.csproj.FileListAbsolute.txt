@@ -24,3 +24,4 @@ C:\git_debanjan\drona-annotator-win\windows\src\Drona.Wpf\obj\Release\net10.0-wi
 C:\git_debanjan\drona-annotator-win\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Drona.Wpf.pdb
 C:\git_debanjan\drona-annotator-win\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Drona.Wpf.genruntimeconfig.cache
 C:\git_debanjan\drona-annotator-win\windows\src\Drona.Wpf\obj\Release\net10.0-windows\ref\Drona.Wpf.dll
+C:\git_debanjan\drona-annotator-win\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Drona.Wpf.sourcelink.json

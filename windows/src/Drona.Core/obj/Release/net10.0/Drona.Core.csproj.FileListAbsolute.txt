@@ -9,3 +9,4 @@ C:\git_debanjan\drona-annotator-win\windows\src\Drona.Core\obj\Release\net10.0\D
 C:\git_debanjan\drona-annotator-win\windows\src\Drona.Core\obj\Release\net10.0\refint\Drona.Core.dll
 C:\git_debanjan\drona-annotator-win\windows\src\Drona.Core\obj\Release\net10.0\Drona.Core.pdb
 C:\git_debanjan\drona-annotator-win\windows\src\Drona.Core\obj\Release\net10.0\ref\Drona.Core.dll
+C:\git_debanjan\drona-annotator-win\windows\src\Drona.Core\obj\Release\net10.0\Drona.Core.sourcelink.json

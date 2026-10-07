@@ -24,4 +24,4 @@ Pass, with reservations - see `docs/DECISIONS.md` (2026-10-07, OVL-0) for the fu
 - [ ] **Screen-share flicker test**: share the screen in Teams, then Zoom, then Meet, watch from a second device, press the capture-exclusion button on a display with marks and one without, record whether/how long marks visibly vanish. Repeat with the opacity-0 fallback. (Roadmap Scenario 2 step 11, Spec RW5 - marked high priority.)
 - [ ] **A vs B smoothness/CPU/GPU comparison**: draw a long stroke with each approach active, watch Task Manager's CPU and GPU engine graphs, judge smoothness by feel. Record the winner in `docs/DECISIONS.md`.
 - [ ] Confirm click-through still holds over a much longer session (this pass only confirmed ~11 seconds after the periodic-reassert fix).
-- [ ] Re-run the mixed-DPI bounds and click-through checks on a *different* real multi-monitor machine if available, to confirm this isn't specific to this one dev machine's display configuration.
+- [ ] Re-run the mixed-DPI bounds and click-through checks on a _different_ real multi-monitor machine if available, to confirm this isn't specific to this one dev machine's display configuration.
