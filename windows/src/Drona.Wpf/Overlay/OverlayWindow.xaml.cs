@@ -1,0 +1,95 @@
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Drona.Core.Abstractions;
+using Drona.Core.Domain.Displays;
+using Drona.Wpf.Rendering;
+
+namespace Drona.Wpf.Overlay;
+
+public partial class OverlayWindow : Window, IOverlayWindow
+{
+    private const int WM_DPICHANGED = 0x02E0;
+
+    private readonly IWindowController _controller;
+    private readonly DispatcherTimer _clickThroughKeepAlive;
+    private DisplayInfo _display;
+    private bool _clickThroughEnabled;
+
+    public OverlayWindow(DisplayInfo display, IWindowController controller, AnnotationCanvas canvas)
+    {
+        InitializeComponent();
+        _controller = controller;
+        _display = display;
+        RootGrid.Children.Add(canvas);
+
+        // Scenario 2 spike finding: the HWND must be created at the TARGET monitor's own DPI
+        // context (DIP = physical / scale), or WPF rescales it wrongly once moved cross-DPI.
+        ApplyDipPosition();
+
+        _clickThroughKeepAlive = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(400) };
+        _clickThroughKeepAlive.Tick += (_, _) => _controller.SetClickThrough(Hwnd, true);
+
+        SourceInitialized += OnSourceInitialized;
+    }
+
+    public nint Hwnd { get; private set; }
+
+    public void UpdateDisplay(DisplayInfo display)
+    {
+        _display = display;
+        if (Hwnd != nint.Zero)
+        {
+            _controller.SetBounds(Hwnd, _display);
+        }
+    }
+
+    // Spec 3.1: click-through in Background/ClickThroughWithToolbar, input-taking in
+    // Drawing/QuickDrawing. Scenario 2 finding: WS_EX_LAYERED gets silently stripped over time, so
+    // re-assert it periodically while enabled rather than trusting a single call.
+    public void SetClickThrough(bool enabled)
+    {
+        _clickThroughEnabled = enabled;
+        _controller.SetClickThrough(Hwnd, enabled);
+        if (enabled)
+        {
+            _clickThroughKeepAlive.Start();
+        }
+        else
+        {
+            _clickThroughKeepAlive.Stop();
+        }
+    }
+
+    private void ApplyDipPosition()
+    {
+        Left = _display.Bounds.X / _display.Scale;
+        Top = _display.Bounds.Y / _display.Scale;
+        Width = _display.Bounds.Width / _display.Scale;
+        Height = _display.Bounds.Height / _display.Scale;
+    }
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        Hwnd = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(Hwnd)?.AddHook(WndProc);
+
+        _controller.Configure(Hwnd, OverlayLayer.Overlay);
+        _controller.SetBounds(Hwnd, _display);
+        if (_clickThroughEnabled)
+        {
+            _controller.SetClickThrough(Hwnd, true);
+        }
+    }
+
+    private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+    {
+        if (msg == WM_DPICHANGED)
+        {
+            _controller.SetBounds(Hwnd, _display);
+            handled = true;
+        }
+
+        return nint.Zero;
+    }
+}
