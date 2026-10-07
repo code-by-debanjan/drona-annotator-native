@@ -33,7 +33,7 @@ public sealed class ShapeVisualHost : FrameworkElement
         var visual = new DrawingVisual { Opacity = shape.Style.Opacity }; // group opacity, Spec 3.2
         using (var context = visual.RenderOpen())
         {
-            ShapeRenderer.Draw(context, shape);
+            ShapeRenderer.Draw(context, shape, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         }
 
         _visuals.Add(visual);

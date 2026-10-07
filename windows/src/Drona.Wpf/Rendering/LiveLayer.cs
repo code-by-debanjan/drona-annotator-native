@@ -26,9 +26,10 @@ public sealed class LiveLayer : FrameworkElement
 
     public void Show(Shape shape)
     {
+        Opacity = shape.Style.Opacity; // preview the real group opacity, matching the committed host
         using (var context = _visual.RenderOpen())
         {
-            ShapeRenderer.Draw(context, shape);
+            ShapeRenderer.Draw(context, shape, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         }
 
         ShowCount++;

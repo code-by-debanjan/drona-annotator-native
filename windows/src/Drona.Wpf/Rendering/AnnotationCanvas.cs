@@ -5,6 +5,7 @@ using Drona.Core.Application;
 using Drona.Core.Domain.Geometry;
 using Drona.Core.Domain.History;
 using Drona.Core.Domain.Shapes;
+using Drona.Wpf.Overlay;
 
 namespace Drona.Wpf.Rendering;
 
@@ -17,16 +18,23 @@ public sealed class AnnotationCanvas : Grid
     private readonly UndoCoordinator _undo;
     private readonly ToolController _tool;
     private readonly string _displayId;
+    private readonly ITextInputHost? _textInputHost;
     private readonly ShapeVisualHost _committedHost = new();
     private readonly LiveLayer _liveLayer = new();
     private Shape? _inProgress;
 
-    public AnnotationCanvas(DisplayCanvasStore store, UndoCoordinator undo, ToolController tool, string displayId)
+    public AnnotationCanvas(
+        DisplayCanvasStore store,
+        UndoCoordinator undo,
+        ToolController tool,
+        string displayId,
+        ITextInputHost? textInputHost = null)
     {
         _store = store;
         _undo = undo;
         _tool = tool;
         _displayId = displayId;
+        _textInputHost = textInputHost;
 
         Children.Add(_committedHost);
         Children.Add(_liveLayer);
@@ -34,7 +42,18 @@ public sealed class AnnotationCanvas : Grid
         _committedHost.Sync(_store.ShapesFor(_displayId));
         _store.Changed += OnStoreChanged;
 
-        MouseDown += (_, e) => BeginDrag(e.GetPosition(this));
+        MouseDown += (_, e) =>
+        {
+            var position = e.GetPosition(this);
+            if (_tool.CurrentTool == Tool.Text)
+            {
+                BeginTextEntry(position);
+            }
+            else
+            {
+                BeginDrag(position);
+            }
+        };
         MouseMove += (_, e) =>
         {
             if (e.LeftButton == MouseButtonState.Pressed)
@@ -84,6 +103,31 @@ public sealed class AnnotationCanvas : Grid
     {
         _inProgress = null;
         _liveLayer.Clear();
+    }
+
+    public void BeginTextEntry(Point position)
+    {
+        var box = new TextEntryBox(_tool.CurrentStyle)
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(position.X, position.Y, 0, 0),
+        };
+
+        box.Committed += text =>
+        {
+            Children.Remove(box);
+            _textInputHost?.EndTextInput();
+            _undo.Execute(new CommitShapeCommand(_store, _displayId, _tool.CreateText(ToVec2(position), text)));
+        };
+        box.Cancelled += () =>
+        {
+            Children.Remove(box);
+            _textInputHost?.EndTextInput();
+        };
+
+        Children.Add(box);
+        _textInputHost?.BeginTextInput();
     }
 
     private void OnStoreChanged(object? sender, EventArgs e) => _committedHost.Sync(_store.ShapesFor(_displayId));

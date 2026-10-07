@@ -4,29 +4,50 @@ using Drona.Core.Domain.Style;
 
 namespace Drona.Core.Application;
 
-// Spec 3.2 tool list. Scenario 5 only needs Arrow; Scenario 6 adds the other four.
+// Spec 3.2 tool list.
 public enum Tool
 {
     Arrow,
+    Rectangle,
+    Ellipse,
+    Pen,
+    Text,
 }
 
 // Drives an in-progress (not yet committed) shape during a drag. Style is fixed on the shape at the
-// moment the drag begins (Spec 3.2: style is fixed on each shape at creation).
+// moment the drag begins (Spec 3.2: style is fixed on each shape at creation). Text is placed, not
+// dragged (see CreateText); BeginDrag/UpdateDrag only cover the four drag-based tools.
 public sealed class ToolController(Style initialStyle)
 {
+    private Vec2 _anchor;
+
     public Tool CurrentTool { get; set; } = Tool.Arrow;
 
     public Style CurrentStyle { get; set; } = initialStyle;
 
-    public Shape BeginDrag(Vec2 point) => CurrentTool switch
+    public Shape BeginDrag(Vec2 point)
     {
-        Tool.Arrow => new ArrowShape { Style = CurrentStyle, Start = point, End = point },
-        _ => throw new NotSupportedException($"Tool '{CurrentTool}' is not implemented yet."),
-    };
+        _anchor = point;
+        return CurrentTool switch
+        {
+            Tool.Arrow => new ArrowShape { Style = CurrentStyle, Start = point, End = point },
+            Tool.Rectangle => new RectShape { Style = CurrentStyle, Bounds = Rect2.FromPoints(point, point) },
+            Tool.Ellipse => new EllipseShape { Style = CurrentStyle, Bounds = Rect2.FromPoints(point, point) },
+            Tool.Pen => new PenShape { Style = CurrentStyle, Points = [point] },
+            _ => throw new NotSupportedException($"Tool '{CurrentTool}' is not draggable."),
+        };
+    }
 
     public Shape UpdateDrag(Shape inProgress, Vec2 point) => inProgress switch
     {
         ArrowShape arrow => arrow with { End = point },
+        RectShape rect => rect with { Bounds = Rect2.FromPoints(_anchor, point) },
+        EllipseShape ellipse => ellipse with { Bounds = Rect2.FromPoints(_anchor, point) },
+        PenShape pen => pen with { Points = [.. pen.Points, point] },
         _ => inProgress,
     };
+
+    // Text is placed by a click, not dragged (Spec 3.2): the host shows a text box, then calls this
+    // once the user commits.
+    public TextShape CreateText(Vec2 point, string text) => new() { Style = CurrentStyle, Position = point, Text = text };
 }

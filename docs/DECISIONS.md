@@ -4,6 +4,20 @@ Records the outcome of every scenario gate and spike (Roadmap sections 1.1 item 
 
 Format: `## <date> - <Scenario ID>: <short title>`, then what was tried, the result, and the decision taken.
 
+## 2026-10-07 - RND-2 (Scenario 6, Windows): all five tools, group opacity, smoothing, text
+
+Extended `ToolController` (Arrow → all five tools: Rectangle/Ellipse via a stored drag anchor + `Rect2.FromPoints`, Pen via point accumulation, Text via a new `CreateText` placement factory since it is clicked, not dragged) and `ShapeRenderer` (added `DrawRect`, `DrawEllipse`, `DrawPen` - a `StreamGeometry` built from `PenSmoothing`'s kept points/quadratic segments/final line, round caps and joins - and `DrawText` using `FormattedText`). Added `Drona.Wpf/Overlay/TextEntryBox` (a `TextBox` with public `Commit()`/`Cancel()` so tests can drive it without real keyboard focus, same testable-wrapper pattern as `AnnotationCanvas`) and `ITextInputHost` (an empty forward-looking hook for Scenario 12's real window-activation wiring). 14 new tests added (61 total), all passing.
+
+All 4 roadmap acceptance items verified: (1) a self-crossing semi-transparent pen stroke's peak alpha does not exceed a single, non-crossing pass of the same stroke/style - proven by comparing rendered peak alpha values rather than hand-computing an exact crossing pixel through quadratic Bezier math (judgment call, recorded here); (2) each tool's committed shape matches a checked-in golden image (rect, ellipse, pen, text, plus the existing arrow); (3) the Text tool commits non-empty text on Enter, commits nothing on empty text, and Esc cancels, all exercised directly via `TextEntryBox.Commit()`/`Cancel()`; (4) 2,000 mixed shapes followed by one Undo resyncs the visual host in well under 200 ms (a generous, regression-catching floor, not an exact spec number - Spec 5.8 gives no numeric target for this specific case, only "pointer to ink latency within one frame").
+
+`PenSmoothing`'s single-kept-point case (a tap, not a drag) now renders as a filled dot sized by the pen weight, since the roadmap's quad-segment construction alone has nothing to draw for zero segments and no final line.
+
+Text rendering uses "Segoe UI" (the Spec's own documented Windows fallback font), not a bundled custom typeface - no font assets exist in the repo yet; true bundled-font wiring is deferred to whichever scenario first adds `Drona.Wpf/Assets/Fonts`, and does not block this scenario's behavior contract (commit/cancel/opacity/geometry), which is unaffected by which font renders the glyphs.
+
+Performance profiling "on a laptop" (roadmap step 6) and the real smoothness/responsiveness feel are explicitly not substitutable by an automated test - same category as Scenario 5's "feels immediate" item - flagged here, not silently assumed done.
+
+Decision: Scenario 6 acceptance criteria fully met for the Windows track (automated portion). Proceed to Scenario 7 (display service).
+
 ## 2026-10-07 - RND-1 (Scenario 5, Windows): canvas with committed and live layers, Arrow tool
 
 Built `Drona.Wpf/Rendering` (`ShapeRenderer`, `ShapeVisualHost`, `LiveLayer`, `AnnotationCanvas`) and a minimal `Drona.Core/Application/ToolController` (Arrow only; Scenario 6 adds the other four tools). All 4 roadmap acceptance items verified with 9 new tests (47 total in the solution): a drag's stored end point equals the release position; 50 committed shapes stay untouched (0 extra `Add`/`Remove` calls on `ShapeVisualHost`) while a new drag repeatedly updates only the live layer; undoing one committed arrow triggers exactly one `Remove` call and zero extra `Add` calls on the remaining shape; a rendered arrow matches a checked-in golden PNG within an average per-channel tolerance (anti-aliasing is not pixel-exact).
