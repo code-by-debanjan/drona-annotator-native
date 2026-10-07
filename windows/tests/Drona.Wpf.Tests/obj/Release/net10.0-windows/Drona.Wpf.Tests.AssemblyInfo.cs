@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Drona.Wpf.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+612a8a6f4ca7b1925366bf903e892426c1358b41")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+e1b15c9d50a4047bcf3a878408a419e41450b0cb")]
 [assembly: System.Reflection.AssemblyProductAttribute("Drona.Wpf.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Drona.Wpf.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

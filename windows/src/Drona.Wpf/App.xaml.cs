@@ -12,6 +12,7 @@ using Drona.Windows.Interop.Paths;
 using Drona.Windows.Interop.Windowing;
 using Drona.Wpf.Composition;
 using Drona.Wpf.Overlay;
+using Drona.Wpf.Toolbar;
 using CoreStyle = Drona.Core.Domain.Style.Style;
 using Swatches = Drona.Core.Domain.Style.Swatches;
 
@@ -26,6 +27,7 @@ public partial class App : Application
     private WindowsDisplayService? _displayService;
     private TopmostWatcher? _topmostWatcher;
     private OverlayManager? _overlayManager;
+    private ToolbarWindow? _toolbarWindow;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -43,23 +45,36 @@ public partial class App : Application
         var store = new DisplayCanvasStore();
         var undo = new UndoCoordinator();
         var tool = new ToolController(initialStyle);
+        var mode = new ModeController(new ModeEffects());
         IWindowController controller = new WindowController();
 
         var messageWindow = new MessageWindow();
         var displayService = new WindowsDisplayService(new Win32DisplayNativeApi(), messageWindow);
         var factory = new OverlayWindowFactory(store, undo, tool, controller);
         var overlayManager = new OverlayManager(factory, controller);
-        var topmostWatcher = new TopmostWatcher(() => overlayManager.Reconcile(displayService.GetDisplays()));
+
+        var toolbarViewModel = new ToolbarViewModel(tool, undo, store, mode);
+        var primaryDisplay = displayService.GetDisplays().First(display => display.IsPrimary);
+        var toolbarWindow = new ToolbarWindow(toolbarViewModel, controller, primaryDisplay);
+        toolbarWindow.Show();
+
+        void ReconcileAndReorder()
+        {
+            overlayManager.Reconcile(displayService.GetDisplays());
+            toolbarWindow.BringToFront(); // Spec 3.4: layer order overlays < toolbar < dialogs
+        }
+
+        var topmostWatcher = new TopmostWatcher(ReconcileAndReorder);
 
         _messageWindow = messageWindow;
         _displayService = displayService;
         _overlayManager = overlayManager;
         _topmostWatcher = topmostWatcher;
+        _toolbarWindow = toolbarWindow;
 
-        displayService.DisplaysChanged += (_, _) =>
-            Dispatcher.Invoke(() => overlayManager.Reconcile(displayService.GetDisplays()));
+        displayService.DisplaysChanged += (_, _) => Dispatcher.Invoke(ReconcileAndReorder);
 
-        overlayManager.Reconcile(displayService.GetDisplays());
+        ReconcileAndReorder();
         log.Info("Startup", $"Created {overlayManager.Windows.Count} overlay window(s) at startup.");
     }
 }

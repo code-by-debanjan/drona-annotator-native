@@ -4,6 +4,24 @@ Records the outcome of every scenario gate and spike (Roadmap sections 1.1 item 
 
 Format: `## <date> - <Scenario ID>: <short title>`, then what was tried, the result, and the decision taken.
 
+## 2026-10-07 - TBR-1 (Scenario 10, Windows): toolbar window - tools, colors, actions
+
+Added `CommunityToolkit.Mvvm` 8.4.2 (Spec 5.1's own stack decision), `Drona.Wpf/Toolbar/{ToolbarViewModel,ToolbarWindow}`, `Drona.Wpf/Composition/ModeEffects` (a stub `IModeEffects` - see below), and wired a real `ToolbarWindow` into `App.xaml.cs` startup, positioned top-left of the primary display. 11 new tests added (99 total): 7 view-model tests (enable states, cross-display Undo/Redo/Clear all per D5, tool/color selection, mode toggling) and 4 window tests (toolbar layer configuration and **never** click-through, tooltip/accessibility-name presence on every button, exactly 5 tool buttons and 8 swatches, the freeze-background button present but disabled).
+
+**Live visual confirmation**: built and ran the real app, took a real screen capture (`System.Windows.Forms.Screen` + `Graphics.CopyFromScreen`, saved to PNG, viewed directly) - the toolbar renders as a small dark rounded panel near the top-left of the primary monitor with the drag handle, tool/color/action buttons laid out horizontally, matching the design.
+
+`ToolbarViewModel` only depends on `ToolController`, `UndoCoordinator`, `DisplayCanvasStore` and `ModeController` directly - a judgment call skipping the roadmap's mentioned `AppState` aggregator class, since nothing in Scenarios 1-9 ever created one (it is listed in Spec 5.2's folder layout but no scenario's own "Touches" list has built it yet) and the four dependencies it would wrap are already exactly what the view model needs. Revisit if a later scenario's own explicit plan calls for a real `AppState`.
+
+Since `ShortcutMap` (Scenario 13, KEY-1) does not exist yet, button tooltips read `DefaultShortcuts.Windows` directly (built in Scenario 3) - same shape (`AppAction -> KeyCombo?`), so swapping the data source later is a small, contained change, not a redesign.
+
+`IModeEffects`'s real implementation (`Drona.Wpf/Composition/ModeEffects`) is a deliberate no-op stub in this scenario - `SetOverlaysClickThrough`/`SetToolbarVisible` wiring is explicitly Scenario 12 (OVL-2, "Click-through integration and layer order", builds on this scenario and Scenario 9); `SetHotkeyScopeActive` needs Scenario 14's hotkey service; frozen background needs a later scenario still. The toolbar's "Toggle click-through" and "Hide toolbar" buttons already correctly drive `ModeController`'s state machine (verified by tests), they just do not yet have a real effect on the overlays - the same "build the seam now, wire the real implementation when its dependencies exist" pattern already used for `ITextInputHost` (Scenario 6) and `ModeEffects`'s own creation (Scenario 9).
+
+`TopmostWatcher`'s reassert callback (and the `DisplaysChanged` handler) now call `OverlayManager.Reconcile(...)` **then** `ToolbarWindow.BringToFront()` - overlays first, toolbar last - so the toolbar always ends up topmost over every overlay (Spec 3.4's layer order), extending Scenario 8's existing ordering mechanism rather than building a new one.
+
+**Not done in this scenario, explicitly deferred per the roadmap's own scope**: `OpenSettingsCommand`/`SaveScreenshotCommand` are no-op stubs (no `SettingsWindow`/export service exist yet); dragging the toolbar across real monitors (`DragMove()` is a real OS drag loop, cannot be meaningfully unit-tested, and a full cross-monitor drag session needs a human); toolbar position saving/restoring and clamping into a connected display (Scenario 17, SET-1); vertical layout and idle-collapse (Scenario 15, TBR-3); the style sliders (Scenario 11, TBR-2).
+
+Decision: Scenario 10 acceptance criteria met for the Windows track (automated portion plus one live visual check). Proceed to Scenario 11 (style controls).
+
 ## 2026-10-07 - CORE-3 (Scenario 9, Windows): mode controller and state machine
 
 Built `Drona.Core/Abstractions/{HotkeyScope,IModeEffects}` and `Drona.Core/Application/{AppMode,ModeEvent,ModeController}`, strictly scoped to Core as the roadmap's own "Touches" list specifies (no Drona.Wpf wiring this scenario - `IModeEffects` stays unimplemented in the real app until the toolbar (Scenario 10), hotkeys (Scenario 11) and frozen-background capture exist to back it; only `SetOverlaysClickThrough` already has something real to call (`OverlayWindow.SetClickThrough` from Scenario 8), and even that wiring is deliberately deferred to keep this scenario's diff matching its stated scope). 6 new tests added (88 total), all passing.

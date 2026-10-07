@@ -112,3 +112,4 @@ C:\git_debanjan\drona-annotator-win\windows\tests\Drona.Wpf.Tests\bin\Release\ne
 C:\git_debanjan\drona-annotator-win\windows\tests\Drona.Wpf.Tests\bin\Release\net10.0-windows\Rendering\GoldenImages\pen.png
 C:\git_debanjan\drona-annotator-win\windows\tests\Drona.Wpf.Tests\bin\Release\net10.0-windows\Rendering\GoldenImages\rect.png
 C:\git_debanjan\drona-annotator-win\windows\tests\Drona.Wpf.Tests\bin\Release\net10.0-windows\Rendering\GoldenImages\text.png
+C:\git_debanjan\drona-annotator-win\windows\tests\Drona.Wpf.Tests\bin\Release\net10.0-windows\CommunityToolkit.Mvvm.dll

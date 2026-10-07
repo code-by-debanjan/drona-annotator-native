@@ -26,3 +26,6 @@ C:\git_debanjan\drona-annotator-win\windows\src\Drona.Wpf\obj\Release\net10.0-wi
 C:\git_debanjan\drona-annotator-win\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Overlay\OverlayWindow.baml
 C:\git_debanjan\drona-annotator-win\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Overlay\OverlayWindow.g.cs
 C:\git_debanjan\drona-annotator-win\windows\src\Drona.Wpf\obj\Release\net10.0-windows\App.baml
+C:\git_debanjan\drona-annotator-win\windows\src\Drona.Wpf\bin\Release\net10.0-windows\CommunityToolkit.Mvvm.dll
+C:\git_debanjan\drona-annotator-win\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Toolbar\ToolbarWindow.baml
+C:\git_debanjan\drona-annotator-win\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Toolbar\ToolbarWindow.g.cs

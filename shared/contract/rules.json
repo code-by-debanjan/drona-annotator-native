@@ -19,6 +19,7 @@
     { "id": "C-DISP-5", "rule": "Layer order: overlays, toolbar, dialogs", "section": "3.4" },
     { "id": "C-MODE-1", "rule": "The transition table", "section": "3.1" },
     { "id": "C-MODE-2", "rule": "The effects of each state (overlay input, toolbar, hotkey scope, frozen background)", "section": "3.1" },
-    { "id": "C-MODE-3", "rule": "Hiding the toolbar returns to the state before it was shown", "section": "3.1" }
+    { "id": "C-MODE-3", "rule": "Hiding the toolbar returns to the state before it was shown", "section": "3.1" },
+    { "id": "C-TBR-1", "rule": "The toolbar is its own window and never click-through", "section": "3.5" }
   ]
 }
