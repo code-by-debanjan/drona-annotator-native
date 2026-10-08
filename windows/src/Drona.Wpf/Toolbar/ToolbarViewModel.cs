@@ -13,17 +13,23 @@ namespace Drona.Wpf.Toolbar;
 // per-display toolbar state.
 public sealed partial class ToolbarViewModel : ObservableObject
 {
+    // Spec appendix C design tokens: motion.timersMs.collapseIdle.
+    private const int CollapseIdleMilliseconds = 4000;
+
     private readonly ToolController _tool;
     private readonly UndoCoordinator _undo;
     private readonly DisplayCanvasStore _store;
     private readonly ModeController _mode;
+    private readonly IIdleTimer _idleTimer;
 
-    public ToolbarViewModel(ToolController tool, UndoCoordinator undo, DisplayCanvasStore store, ModeController mode)
+    public ToolbarViewModel(ToolController tool, UndoCoordinator undo, DisplayCanvasStore store, ModeController mode, IIdleTimer? idleTimer = null)
     {
         _tool = tool;
         _undo = undo;
         _store = store;
         _mode = mode;
+        _idleTimer = idleTimer ?? new DispatcherIdleTimer(TimeSpan.FromMilliseconds(CollapseIdleMilliseconds));
+        _idleTimer.Elapsed += (_, _) => IsCollapsed = true;
 
         CurrentTool = tool.CurrentTool;
 
@@ -40,7 +46,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
         _undo.Changed += (_, _) => RefreshEnableStates();
         _store.Changed += (_, _) => RefreshEnableStates();
-        _mode.ModeChanged += (_, _) => IsClickThroughOn = _mode.Current is AppMode.Background or AppMode.ClickThroughWithToolbar;
+        _mode.ModeChanged += (_, _) => OnModeChanged();
     }
 
     [ObservableProperty]
@@ -65,6 +71,16 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsClickThroughOn { get; set; }
+
+    // Roadmap Scenario 15 (TBR-3).
+    [ObservableProperty]
+    public partial ToolbarLayout Layout { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDimmed { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsCollapsed { get; set; }
 
     public bool IsTextToolActive => CurrentTool == Tool.Text;
 
@@ -146,6 +162,42 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleClickThrough() => _mode.Handle(ModeEvent.ToggleClickThrough);
+
+    [RelayCommand]
+    private void ToggleLayout() => Layout = Layout == ToolbarLayout.Horizontal ? ToolbarLayout.Vertical : ToolbarLayout.Horizontal;
+
+    // Roadmap Scenario 15: mouse activity over the toolbar while ClickThroughWithToolbar is active
+    // keeps it expanded and restarts the idle-to-collapse countdown; a no-op in every other state.
+    public void NotifyActivity()
+    {
+        if (_mode.Current != AppMode.ClickThroughWithToolbar)
+        {
+            return;
+        }
+
+        IsDimmed = false;
+        IsCollapsed = false;
+        _idleTimer.Restart();
+    }
+
+    // Dims immediately on entering ClickThroughWithToolbar (Spec 3.5); the idle timer then
+    // collapses it to a dot after CollapseIdleMilliseconds of no activity.
+    private void OnModeChanged()
+    {
+        IsClickThroughOn = _mode.Current is AppMode.Background or AppMode.ClickThroughWithToolbar;
+
+        if (_mode.Current == AppMode.ClickThroughWithToolbar)
+        {
+            IsDimmed = true;
+            _idleTimer.Restart();
+        }
+        else
+        {
+            IsDimmed = false;
+            IsCollapsed = false;
+            _idleTimer.Stop();
+        }
+    }
 
     [RelayCommand]
     private void HideToolbar() => _mode.Handle(ModeEvent.HideToolbar);

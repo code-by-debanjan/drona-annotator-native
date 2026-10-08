@@ -37,6 +37,9 @@ public partial class ToolbarWindow : Window
     private readonly ToolbarViewModel _viewModel;
     private ToggleButton? _hideAnnotationsButton;
     private ContentControl? _hideAnnotationsIconHost;
+    private FrameworkElement? _dragHandle;
+    private FrameworkElement? _stylePanelBorder;
+    private readonly List<Controls.DialSlider> _sliders = [];
 
     public ToolbarWindow(ToolbarViewModel viewModel, IWindowController controller, DisplayInfo primaryDisplay)
     {
@@ -49,7 +52,26 @@ public partial class ToolbarWindow : Window
         Top = (primaryDisplay.Bounds.Y / primaryDisplay.Scale) + 24;
 
         BuildContent();
+        ApplyLayout();
+        ApplyIdleState();
         SourceInitialized += OnSourceInitialized;
+
+        // Roadmap Scenario 15: any activity over the toolbar keeps it expanded in
+        // ClickThroughWithToolbar and restarts the idle-to-collapse countdown.
+        MouseMove += (_, _) => _viewModel.NotifyActivity();
+        MouseEnter += (_, _) => _viewModel.NotifyActivity();
+
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ToolbarViewModel.Layout))
+            {
+                ApplyLayout();
+            }
+            else if (e.PropertyName is nameof(ToolbarViewModel.IsDimmed) or nameof(ToolbarViewModel.IsCollapsed))
+            {
+                ApplyIdleState();
+            }
+        };
     }
 
     public nint Hwnd { get; private set; }
@@ -58,7 +80,8 @@ public partial class ToolbarWindow : Window
 
     private void BuildContent()
     {
-        RootPanel.Children.Add(MakeDragHandle());
+        _dragHandle = MakeDragHandle();
+        RootPanel.Children.Add(_dragHandle);
         AddDivider();
 
         foreach (var (tool, icon, action, name) in Tools)
@@ -140,7 +163,8 @@ public partial class ToolbarWindow : Window
         AutomationProperties.SetName(closeButton, "Close");
         RootPanel.Children.Add(closeButton);
 
-        RootPanel.Children.Add(MakeStylePanel());
+        _stylePanelBorder = MakeStylePanel();
+        OuterPanel.Children.Add(_stylePanelBorder);
     }
 
     private void UpdateEyeIcon()
@@ -166,8 +190,13 @@ public partial class ToolbarWindow : Window
         var opacitySlider = new Controls.DialSlider { Label = "Opacity", Minimum = 10, Maximum = 100, Unit = "%" };
         opacitySlider.SetBinding(Controls.DialSlider.ValueProperty, new System.Windows.Data.Binding(nameof(ToolbarViewModel.OpacityPercent)) { Mode = System.Windows.Data.BindingMode.TwoWay });
 
+        _sliders.Add(primarySlider);
+        _sliders.Add(opacitySlider);
+
+        // Roadmap Scenario 15 acceptance: "Weight above Opacity and a divider between."
         var panel = new StackPanel { Margin = new Thickness(10, 0, 0, 0) };
         panel.Children.Add(primarySlider);
+        panel.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 6, 0, 6), Background = (Brush)FindResource("Tb.Border") });
         panel.Children.Add(opacitySlider);
 
         AutomationProperties.SetName(primarySlider, "Style: weight or font size");
@@ -185,6 +214,61 @@ public partial class ToolbarWindow : Window
         };
         return border;
     }
+
+    // Roadmap Scenario 15 (TBR-3): flips the bar between horizontal and vertical, rotating the drag
+    // handle and the style sliders with it. The style panel itself always stays beside the bar
+    // (OuterPanel is always horizontal) rather than stacking under it.
+    private void ApplyLayout()
+    {
+        var vertical = _viewModel.Layout == Drona.Core.Application.ToolbarLayout.Vertical;
+        var orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
+
+        RootPanel.Orientation = orientation;
+        if (_dragHandle is not null)
+        {
+            _dragHandle.LayoutTransform = vertical ? new RotateTransform(90) : Transform.Identity;
+        }
+
+        foreach (var slider in _sliders)
+        {
+            slider.Orientation = orientation;
+        }
+    }
+
+    // Roadmap Scenario 15: dim at once on entering ClickThroughWithToolbar, collapse to a dot after
+    // the idle timer elapses; the style panel collapses with the bar so nothing is left floating.
+    private void ApplyIdleState()
+    {
+        BarBorder.Visibility = _viewModel.IsCollapsed ? Visibility.Collapsed : Visibility.Visible;
+        CollapsedDot.Visibility = _viewModel.IsCollapsed ? Visibility.Visible : Visibility.Collapsed;
+        if (_stylePanelBorder is not null)
+        {
+            _stylePanelBorder.Visibility = _viewModel.IsCollapsed ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        Opacity = _viewModel.IsCollapsed ? CollapsedDotOpacity : _viewModel.IsDimmed ? DimOpacity : 1.0;
+
+        // A SizeToContent AllowsTransparency window shrinking this drastically (full bar -> a 24px
+        // dot) doesn't always repaint its layered surface from SizeToContent alone; give it the
+        // explicit target size itself so there is nothing left for SizeToContent to get wrong.
+        if (_viewModel.IsCollapsed)
+        {
+            Width = CollapsedDot.Width;
+            Height = CollapsedDot.Height;
+        }
+        else
+        {
+            Width = double.NaN;
+            Height = double.NaN;
+        }
+
+        UpdateLayout();
+        InvalidateVisual();
+    }
+
+    // Spec appendix C design tokens: motion.dimOpacity and sizes.collapsedDot.alpha.
+    private const double DimOpacity = 0.60;
+    private const double CollapsedDotOpacity = 0.85;
 
 
     private void AddDivider() => RootPanel.Children.Add(new Border { Style = (WpfStyle)FindResource("DividerStyle") });
@@ -226,7 +310,7 @@ public partial class ToolbarWindow : Window
         return panel;
     }
 
-    private UIElement MakeDragHandle()
+    private FrameworkElement MakeDragHandle()
     {
         var handle = new Border
         {

@@ -42,6 +42,12 @@ public partial class App : Application
         var version = Assembly.GetExecutingAssembly().GetName().Version;
         log.Info("Startup", $"Drona Annotator starting. Version={version}, OS={Environment.OSVersion}, Arch={RuntimeInformation.ProcessArchitecture}");
 
+        // Spec 3.13: a crash should leave a trace in the local diagnostic log, not vanish silently.
+        DispatcherUnhandledException += (_, ex) =>
+        {
+            log.Error("Crash", "Unhandled exception", ex.Exception);
+        };
+
         // Spec 3.11 defaults: Arrow, swatch 1, weight 4, font size 24, opacity 1.0. Settings
         // persistence (Scenario 13+) will replace this fixed default later.
         var initialStyle = CoreStyle.Create(Swatches.All[0], opacity: 1.0, weight: 4, fontSize: 24);

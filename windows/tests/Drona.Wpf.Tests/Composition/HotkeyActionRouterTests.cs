@@ -24,6 +24,16 @@ public class HotkeyActionRouterTests
         return (new HotkeyActionRouter(toolbar, mode), tool, undo, store, mode);
     }
 
+    private static (HotkeyActionRouter Router, ToolbarViewModel Toolbar) MakeRouterWithToolbar()
+    {
+        var tool = new ToolController(CoreStyle.Create(Swatches.All[0], 1.0, 4, 24));
+        var undo = new UndoCoordinator();
+        var store = new DisplayCanvasStore();
+        var mode = new ModeController(new ModeEffects());
+        var toolbar = new ToolbarViewModel(tool, undo, store, mode);
+        return (new HotkeyActionRouter(toolbar, mode), toolbar);
+    }
+
     [Theory]
     [InlineData(AppAction.ToolArrow, Tool.Arrow)]
     [InlineData(AppAction.ToolRectangle, Tool.Rectangle)]
@@ -95,11 +105,22 @@ public class HotkeyActionRouterTests
     }
 
     [Fact]
+    public void Toggle_layout_action_flips_the_toolbar_layout()
+    {
+        var (router, toolbar) = MakeRouterWithToolbar();
+
+        Assert.Equal(Drona.Core.Application.ToolbarLayout.Horizontal, toolbar.Layout);
+
+        router.Handle(AppAction.ToggleLayout);
+
+        Assert.Equal(Drona.Core.Application.ToolbarLayout.Vertical, toolbar.Layout);
+    }
+
+    [Fact]
     public void Not_yet_wired_actions_are_harmless_noops()
     {
         var (router, _, _, _, _) = MakeRouter();
 
-        router.Handle(AppAction.ToggleLayout);
         router.Handle(AppAction.ToggleFrozenBackground);
         router.Handle(AppAction.RefreshBackground);
         router.Handle(AppAction.OpenSettings); // must not throw

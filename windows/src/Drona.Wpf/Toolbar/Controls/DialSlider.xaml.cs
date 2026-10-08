@@ -29,10 +29,16 @@ public partial class DialSlider : UserControl
 
     public static readonly DependencyProperty ReadoutProperty = ReadoutPropertyKey.DependencyProperty;
 
+    // Roadmap Scenario 15 (TBR-3): vertical toolbar layout needs vertical sliders.
+    public static readonly DependencyProperty OrientationProperty =
+        DependencyProperty.Register(nameof(Orientation), typeof(Orientation), typeof(DialSlider),
+            new PropertyMetadata(Orientation.Horizontal, OnOrientationChanged));
+
     public DialSlider()
     {
         InitializeComponent();
         UpdateReadout();
+        ApplyOrientation();
     }
 
     public string Label
@@ -67,8 +73,26 @@ public partial class DialSlider : UserControl
 
     public string Readout => (string)GetValue(ReadoutProperty);
 
+    public Orientation Orientation
+    {
+        get => (Orientation)GetValue(OrientationProperty);
+        set => SetValue(OrientationProperty, value);
+    }
+
     private static void OnReadoutInputChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
         ((DialSlider)d).UpdateReadout();
 
+    private static void OnOrientationChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
+        ((DialSlider)d).ApplyOrientation();
+
     private void UpdateReadout() => SetValue(ReadoutPropertyKey, $"{Math.Round(Value)}{Unit}");
+
+    private void ApplyOrientation()
+    {
+        var vertical = Orientation == Orientation.Vertical;
+        ContentPanel.Orientation = Orientation;
+        SliderControl.Orientation = Orientation;
+        SliderControl.Width = vertical ? double.NaN : 110;
+        SliderControl.Height = vertical ? 110 : double.NaN;
+    }
 }

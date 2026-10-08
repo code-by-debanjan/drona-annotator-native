@@ -38,6 +38,21 @@ public class ToolbarViewModelTests
         }
     }
 
+    private sealed class FakeIdleTimer : IIdleTimer
+    {
+        public int RestartCount { get; private set; }
+
+        public int StopCount { get; private set; }
+
+        public event EventHandler? Elapsed;
+
+        public void Restart() => RestartCount++;
+
+        public void Stop() => StopCount++;
+
+        public void RaiseElapsed() => Elapsed?.Invoke(this, EventArgs.Empty);
+    }
+
     private static readonly Style TestStyle = Style.Create(Swatches.All[0], 1.0, 4, 24);
 
     private static (ToolbarViewModel ViewModel, DisplayCanvasStore Store, UndoCoordinator Undo, ToolController Tool) Make()
@@ -48,6 +63,17 @@ public class ToolbarViewModelTests
         var mode = new ModeController(new NoopModeEffects());
         var viewModel = new ToolbarViewModel(tool, undo, store, mode);
         return (viewModel, store, undo, tool);
+    }
+
+    private static (ToolbarViewModel ViewModel, ModeController Mode, FakeIdleTimer Timer) MakeWithFakeIdleTimer()
+    {
+        var store = new DisplayCanvasStore();
+        var undo = new UndoCoordinator();
+        var tool = new ToolController(TestStyle);
+        var mode = new ModeController(new NoopModeEffects());
+        var timer = new FakeIdleTimer();
+        var viewModel = new ToolbarViewModel(tool, undo, store, mode, timer);
+        return (viewModel, mode, timer);
     }
 
     // Roadmap Scenario 10 acceptance: "Given no marks anywhere, then Undo and Clear all show as
@@ -155,5 +181,90 @@ public class ToolbarViewModelTests
 
         viewModel.HideToolbarCommand.Execute(null);
         Assert.Equal(AppMode.Background, mode.Current);
+    }
+
+    // Roadmap Scenario 15 (TBR-3) acceptance: "Given the layout is switched, then it updates
+    // immediately."
+    [Fact]
+    public void ToggleLayout_flips_between_horizontal_and_vertical()
+    {
+        var (viewModel, _, _, _) = Make();
+        Assert.Equal(ToolbarLayout.Horizontal, viewModel.Layout);
+
+        viewModel.ToggleLayoutCommand.Execute(null);
+        Assert.Equal(ToolbarLayout.Vertical, viewModel.Layout);
+
+        viewModel.ToggleLayoutCommand.Execute(null);
+        Assert.Equal(ToolbarLayout.Horizontal, viewModel.Layout);
+    }
+
+    // Roadmap Scenario 15 acceptance: "Given ClickThroughWithToolbar and no interaction for the
+    // idle time, then the toolbar collapses to a dot." Plan step 5: "dim at once" on entering.
+    [Fact]
+    public void Entering_click_through_with_toolbar_dims_and_starts_the_idle_timer()
+    {
+        var (viewModel, mode, timer) = MakeWithFakeIdleTimer();
+
+        mode.Handle(ModeEvent.ShowToolbar); // Background -> Drawing
+        mode.Handle(ModeEvent.ToggleClickThrough); // Drawing -> ClickThroughWithToolbar
+
+        Assert.True(viewModel.IsDimmed);
+        Assert.False(viewModel.IsCollapsed);
+        Assert.Equal(1, timer.RestartCount);
+    }
+
+    [Fact]
+    public void Idle_timer_elapsing_collapses_the_toolbar_to_a_dot()
+    {
+        var (viewModel, mode, timer) = MakeWithFakeIdleTimer();
+        mode.Handle(ModeEvent.ShowToolbar);
+        mode.Handle(ModeEvent.ToggleClickThrough);
+
+        timer.RaiseElapsed();
+
+        Assert.True(viewModel.IsCollapsed);
+    }
+
+    // Roadmap Scenario 15 acceptance: "when the pointer hovers it, then it expands."
+    [Fact]
+    public void NotifyActivity_expands_the_collapsed_toolbar_and_restarts_the_idle_timer()
+    {
+        var (viewModel, mode, timer) = MakeWithFakeIdleTimer();
+        mode.Handle(ModeEvent.ShowToolbar);
+        mode.Handle(ModeEvent.ToggleClickThrough);
+        timer.RaiseElapsed();
+        Assert.True(viewModel.IsCollapsed);
+
+        viewModel.NotifyActivity();
+
+        Assert.False(viewModel.IsCollapsed);
+        Assert.False(viewModel.IsDimmed);
+        Assert.Equal(2, timer.RestartCount);
+    }
+
+    [Fact]
+    public void NotifyActivity_outside_click_through_with_toolbar_is_a_noop()
+    {
+        var (viewModel, _, timer) = MakeWithFakeIdleTimer();
+
+        viewModel.NotifyActivity();
+
+        Assert.Equal(0, timer.RestartCount);
+    }
+
+    [Fact]
+    public void Leaving_click_through_with_toolbar_undims_and_stops_the_idle_timer()
+    {
+        var (viewModel, mode, timer) = MakeWithFakeIdleTimer();
+        mode.Handle(ModeEvent.ShowToolbar); // Background -> Drawing; also stops the (never-started) timer
+        mode.Handle(ModeEvent.ToggleClickThrough);
+        timer.RaiseElapsed();
+        var stopsSoFar = timer.StopCount;
+
+        mode.Handle(ModeEvent.ToggleClickThrough); // back to Drawing
+
+        Assert.False(viewModel.IsDimmed);
+        Assert.False(viewModel.IsCollapsed);
+        Assert.Equal(stopsSoFar + 1, timer.StopCount);
     }
 }
