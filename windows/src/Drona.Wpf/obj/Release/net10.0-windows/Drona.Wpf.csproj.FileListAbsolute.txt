@@ -62,3 +62,5 @@ C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0
 C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Drona.Wpf.csproj.Up2Date
 C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Drona.Wpf.genruntimeconfig.cache
 C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows\ref\Drona.Wpf.dll
+C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Toolbar\ToolOptionsPopup.baml
+C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Toolbar\ToolOptionsPopup.g.cs

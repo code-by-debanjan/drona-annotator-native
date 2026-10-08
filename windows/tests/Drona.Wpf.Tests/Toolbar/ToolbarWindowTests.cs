@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using Drona.Core.Abstractions;
 using Drona.Core.Application;
+using Drona.Core.Application.ToolOptions;
 using Drona.Core.Domain.Displays;
 using Drona.Core.Domain.History;
 using Drona.Wpf.Toolbar;
@@ -15,6 +16,19 @@ namespace Drona.Wpf.Tests.Toolbar;
 
 public class ToolbarWindowTests
 {
+    private sealed class FakeDisplayService : IDisplayService
+    {
+        private readonly IReadOnlyList<DisplayInfo> _displays;
+
+        public FakeDisplayService(DisplayInfo display) => _displays = [display];
+
+        public IReadOnlyList<DisplayInfo> GetDisplays() => _displays;
+
+        public event EventHandler? DisplaysChanged { add { } remove { } }
+    }
+
+    private static ToolbarWindow MakeWindow(IWindowController controller, DisplayInfo display) =>
+        new(MakeViewModel(), controller, display, new ToolbarGate(), new ToolOptionsController(new ToolbarGate()), new ToolStyleStore(), new FakeDisplayService(display));
     private sealed class RecordingWindowController : IWindowController
     {
         public List<(nint Hwnd, OverlayLayer Layer)> Configured { get; } = [];
@@ -78,7 +92,7 @@ public class ToolbarWindowTests
     {
         var controller = new RecordingWindowController();
         var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1.0, true);
-        var window = new ToolbarWindow(MakeViewModel(), controller, display);
+        var window = MakeWindow(controller, display);
 
         window.Show();
 
@@ -98,7 +112,7 @@ public class ToolbarWindowTests
     {
         var controller = new RecordingWindowController();
         var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1.0, true);
-        var window = new ToolbarWindow(MakeViewModel(), controller, display);
+        var window = MakeWindow(controller, display);
         window.Show();
 
         var buttons = FindButtons(window).ToList();
@@ -124,7 +138,7 @@ public class ToolbarWindowTests
     {
         var controller = new RecordingWindowController();
         var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1.0, true);
-        var window = new ToolbarWindow(MakeViewModel(), controller, display);
+        var window = MakeWindow(controller, display);
         window.Show();
 
         var buttons = FindButtons(window).ToList();
@@ -142,7 +156,7 @@ public class ToolbarWindowTests
     {
         var controller = new RecordingWindowController();
         var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1.0, true);
-        var window = new ToolbarWindow(MakeViewModel(), controller, display);
+        var window = MakeWindow(controller, display);
         window.Show();
 
         var buttons = FindButtons(window).ToList();

@@ -1,0 +1,72 @@
+<Window x:Class="Drona.Wpf.Toolbar.ToolOptionsPopup"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        SizeToContent="WidthAndHeight"
+        ResizeMode="NoResize">
+    <Window.Resources>
+        <!-- Tool options popup spec §8: same design tokens as the toolbar (ToolbarWindow.xaml). -->
+        <SolidColorBrush x:Key="Tb.Bg" Color="#1B1E24" />
+        <SolidColorBrush x:Key="Tb.Border" Color="#333844" />
+        <SolidColorBrush x:Key="Btn.Hover" Color="#2A2F39" />
+        <SolidColorBrush x:Key="Icon.Default" Color="#8A92A3" />
+        <SolidColorBrush x:Key="Icon.Hover" Color="#F2F4F8" />
+        <SolidColorBrush x:Key="Text.Primary" Color="#E6E9EF" />
+        <SolidColorBrush x:Key="Text.Muted" Color="#8A92A3" />
+        <SolidColorBrush x:Key="Focus" Color="#8FB8FF" />
+
+        <!-- §8.1: close cross - neutral hover, never the toolbar's own red (reserved for its Close). -->
+        <Style x:Key="PopupCloseButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource Icon.Default}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid RenderTransformOrigin="0.5,0.5">
+                            <Border x:Name="Bg" CornerRadius="6" Background="{TemplateBinding Background}" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border x:Name="FocusRing" CornerRadius="7" BorderThickness="2"
+                                    BorderBrush="{StaticResource Focus}" Margin="-2" Visibility="Collapsed" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource Btn.Hover}" />
+                                <Setter Property="Foreground" Value="{StaticResource Icon.Hover}" />
+                            </Trigger>
+                            <Trigger Property="IsFocused" Value="True">
+                                <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Border x:Name="Frame" Background="{StaticResource Tb.Bg}" BorderBrush="{StaticResource Tb.Border}"
+            BorderThickness="1" CornerRadius="12" Padding="12" Width="272">
+        <StackPanel>
+            <Grid x:Name="Header" Margin="0,0,0,8" Cursor="SizeAll">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ContentControl x:Name="ToolIconHost" Width="16" Height="16" Foreground="{StaticResource Icon.Default}" />
+                <TextBlock x:Name="ToolNameText" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center"
+                           Foreground="{StaticResource Text.Primary}" FontSize="12" />
+                <Button x:Name="CloseCross" Grid.Column="2" Style="{StaticResource PopupCloseButtonStyle}"
+                        AutomationProperties.Name="Close tool options"
+                        ToolTip="Close  ·  Esc" />
+            </Grid>
+            <StackPanel x:Name="Rows" />
+        </StackPanel>
+    </Border>
+</Window>

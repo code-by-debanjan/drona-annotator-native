@@ -50,6 +50,7 @@ public sealed class AnnotationCanvas : Grid
 
         MouseDown += (_, e) =>
         {
+            _tool.NotifyCanvasPointerDown();
             var position = e.GetPosition(this);
             if (_tool.CurrentTool == Tool.Text)
             {

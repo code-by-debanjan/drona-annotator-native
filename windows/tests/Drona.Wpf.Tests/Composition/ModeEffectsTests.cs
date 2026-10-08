@@ -1,5 +1,6 @@
 using Drona.Core.Abstractions;
 using Drona.Core.Application;
+using Drona.Core.Application.ToolOptions;
 using Drona.Core.Domain.Displays;
 using Drona.Core.Domain.History;
 using Drona.Core.Domain.Input;
@@ -167,12 +168,21 @@ public class ModeEffectsTests
         new(new ToolController(CoreStyle.Create(Swatches.All[0], 1.0, 4, 24)), new UndoCoordinator(), new DisplayCanvasStore(),
             new ModeController(new ModeEffects()));
 
+    private sealed class FakeDisplayService(DisplayInfo display) : IDisplayService
+    {
+        public IReadOnlyList<DisplayInfo> GetDisplays() => [display];
+
+        public event EventHandler? DisplaysChanged { add { } remove { } }
+    }
+
     // contract: C-MODE-2
     [WpfFact]
     public void SetToolbarVisible_shows_and_hides_the_real_toolbar_window()
     {
         var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1.0, true);
-        var toolbarWindow = new ToolbarWindow(MakeToolbarViewModel(), new NoopWindowController(), display);
+        var toolbarWindow = new ToolbarWindow(
+            MakeToolbarViewModel(), new NoopWindowController(), display,
+            new ToolbarGate(), new ToolOptionsController(new ToolbarGate()), new ToolStyleStore(), new FakeDisplayService(display));
         toolbarWindow.Show();
         var effects = new ModeEffects { ToolbarWindow = toolbarWindow };
 

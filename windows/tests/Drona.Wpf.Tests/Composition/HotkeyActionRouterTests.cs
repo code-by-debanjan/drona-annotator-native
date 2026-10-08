@@ -1,4 +1,5 @@
 using Drona.Core.Application;
+using Drona.Core.Application.ToolOptions;
 using Drona.Core.Domain.History;
 using Drona.Core.Domain.Input;
 using Drona.Core.Domain.Style;
@@ -124,5 +125,26 @@ public class HotkeyActionRouterTests
         router.Handle(AppAction.ToggleFrozenBackground);
         router.Handle(AppAction.RefreshBackground);
         router.Handle(AppAction.OpenSettings); // must not throw
+    }
+
+    // Tool options popup spec FR-9: while the popup is open, every toolbar/global shortcut is
+    // ignored except Esc, which closes the popup instead of its usual action (ExitDrawing).
+    [Fact]
+    public void While_locked_every_action_except_escape_is_ignored()
+    {
+        var (router, tool, _, _, _) = MakeRouter();
+        var gate = new ToolbarGate();
+        var toolOptions = new ToolOptionsController(gate);
+        var lockedRouter = new HotkeyActionRouter(new ToolbarViewModel(tool, new UndoCoordinator(), new DisplayCanvasStore(), new ModeController(new ModeEffects())), new ModeController(new ModeEffects()), gate, toolOptions);
+        toolOptions.Open(Tool.Arrow);
+
+        lockedRouter.Handle(AppAction.ToolRectangle);
+
+        Assert.Equal(Tool.Arrow, tool.CurrentTool); // unchanged - the lock blocked it
+
+        Assert.True(toolOptions.IsOpen);
+        lockedRouter.Handle(AppAction.ExitDrawing);
+
+        Assert.False(toolOptions.IsOpen); // Escape closed the popup instead of exiting drawing
     }
 }

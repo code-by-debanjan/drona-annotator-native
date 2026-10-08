@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Drona.Windows.Interop")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9a6fd89ec6af8c2feb644ec843c164b4b5a634f6")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+53b9430ab3d218de02f2989882cb7de2567afd8e")]
 [assembly: System.Reflection.AssemblyProductAttribute("Drona.Windows.Interop")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Drona.Windows.Interop")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

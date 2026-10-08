@@ -8,7 +8,9 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Drona.Core.Abstractions;
+using Drona.Core.Application.ToolOptions;
 using Drona.Core.Domain.Displays;
+using Drona.Core.Domain.Geometry;
 using Drona.Core.Domain.Input;
 using ToolEnum = Drona.Core.Application.Tool;
 using WpfStyle = System.Windows.Style;
@@ -36,17 +38,31 @@ public partial class ToolbarWindow : Window
 
     private readonly IWindowController _controller;
     private readonly ToolbarViewModel _viewModel;
+    private readonly ToolbarGate _gate;
+    private readonly ToolOptionsController _toolOptions;
+    private readonly IDisplayService _displayService;
+    private readonly ToolOptionsPopup _popup;
+    private readonly Dictionary<ToolEnum, RadioButton> _toolButtons = [];
     private ToggleButton? _hideAnnotationsButton;
     private ContentControl? _hideAnnotationsIconHost;
     private FrameworkElement? _dragHandle;
-    private FrameworkElement? _stylePanelBorder;
-    private readonly List<Controls.DialSlider> _sliders = [];
+    private bool _lastOpenWasKeyboard;
 
-    public ToolbarWindow(ToolbarViewModel viewModel, IWindowController controller, DisplayInfo primaryDisplay)
+    public ToolbarWindow(
+        ToolbarViewModel viewModel,
+        IWindowController controller,
+        DisplayInfo primaryDisplay,
+        ToolbarGate gate,
+        ToolOptionsController toolOptions,
+        ToolStyleStore styleStore,
+        IDisplayService displayService)
     {
         InitializeComponent();
         _controller = controller;
         _viewModel = viewModel;
+        _gate = gate;
+        _toolOptions = toolOptions;
+        _displayService = displayService;
         DataContext = viewModel;
 
         Left = (primaryDisplay.Bounds.X / primaryDisplay.Scale) + 24;
@@ -56,6 +72,15 @@ public partial class ToolbarWindow : Window
         ApplyLayout();
         ApplyIdleState();
         SourceInitialized += OnSourceInitialized;
+
+        _popup = new ToolOptionsPopup(new ToolOptionsPopupViewModel(styleStore), controller, this);
+        _popup.CloseRequested += () => _toolOptions.OnCloseCrossClicked();
+
+        _gate.LockChanged += ApplyLockVisuals;
+        _toolOptions.Opened += OnPopupOpened;
+        _toolOptions.Closed += () => _popup.Hide();
+        _toolOptions.BlockedClickCue += () => _popup.FlashCue();
+        LockShield.MouseDown += (_, _) => _toolOptions.OnBlockedToolbarClick();
 
         // Roadmap Scenario 15: any activity over the toolbar keeps it expanded in
         // ClickThroughWithToolbar and restarts the idle-to-collapse countdown.
@@ -77,7 +102,14 @@ public partial class ToolbarWindow : Window
 
     public nint Hwnd { get; private set; }
 
-    public void BringToFront() => _controller.BringToFront(Hwnd, OverlayLayer.Toolbar);
+    public void BringToFront()
+    {
+        _controller.BringToFront(Hwnd, OverlayLayer.Toolbar);
+        if (_toolOptions.IsOpen)
+        {
+            _controller.BringToFront(_popup.Hwnd, OverlayLayer.Dialog);
+        }
+    }
 
     private void BuildContent()
     {
@@ -92,11 +124,35 @@ public partial class ToolbarWindow : Window
                 Style = (WpfStyle)FindResource("ToolButtonStyle"),
                 GroupName = "Tools",
                 Content = icon(),
-                ToolTip = MakeTooltip(name, Shortcut(action)),
+                ToolTip = MakeTooltip(name, Shortcut(action), hint: "Double-click for options"),
                 IsChecked = tool == _viewModel.CurrentTool,
             };
             AutomationProperties.SetName(button, $"Tool: {name}");
             button.Checked += (_, _) => _viewModel.SelectToolCommand.Execute(tool);
+
+            // Tool options popup spec §5.2/§5.3: open on the SECOND pointer-up (not pointer-down).
+            // MouseButtonEventArgs.ClickCount on the UP event is unreliable here (observed stuck at
+            // 1 even on a genuine double-click) - only the DOWN event reliably reports 2, so capture
+            // it there and act on the FOLLOWING up, rather than trusting the up event's own count.
+            var pendingClickCount = 0;
+            button.PreviewMouseLeftButtonDown += (_, e) => pendingClickCount = e.ClickCount;
+            button.PreviewMouseLeftButtonUp += (_, _) =>
+            {
+                _lastOpenWasKeyboard = false;
+                _toolOptions.OnToolPointerUp(tool, pendingClickCount);
+            };
+            button.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Key.F4 || (e.Key == Key.Down && Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Alt))
+                {
+                    _viewModel.SelectToolCommand.Execute(tool);
+                    _lastOpenWasKeyboard = true;
+                    _toolOptions.OnKeyboardOpenRequested(tool);
+                    e.Handled = true;
+                }
+            };
+
+            _toolButtons[tool] = button;
             RootPanel.Children.Add(button);
         }
 
@@ -163,9 +219,6 @@ public partial class ToolbarWindow : Window
         };
         AutomationProperties.SetName(closeButton, "Close");
         RootPanel.Children.Add(closeButton);
-
-        _stylePanelBorder = MakeStylePanel();
-        OuterPanel.Children.Add(_stylePanelBorder);
     }
 
     private void UpdateEyeIcon()
@@ -176,49 +229,80 @@ public partial class ToolbarWindow : Window
         }
     }
 
-    // Spec 3.5/Roadmap Scenario 11: "Settings panel: Weight (or Font size) and Opacity sliders with
-    // live numeric readouts." The primary slider's Minimum/Maximum/Label/Value swap between Weight
-    // and FontSize based on the active tool - same physical control, bound through the view model's
-    // PrimarySlider* properties rather than two separate sliders.
-    private FrameworkElement MakeStylePanel()
+    // Tool options popup spec §7.5/§8.2: exactly one of {toolbar, popup} is interactive. Disabling
+    // RootPanel blocks real interaction outright; the owner tool's own selected look survives
+    // because ToolButtonStyle's triggers key off IsChecked, not IsEnabled. Dividers/the bar border
+    // are left unchanged per §8.2's table.
+    private void ApplyLockVisuals()
     {
-        var primarySlider = new Controls.DialSlider { Unit = string.Empty };
-        primarySlider.SetBinding(Controls.DialSlider.LabelProperty, new System.Windows.Data.Binding(nameof(ToolbarViewModel.PrimarySliderLabel)));
-        primarySlider.SetBinding(Controls.DialSlider.MinimumProperty, new System.Windows.Data.Binding(nameof(ToolbarViewModel.PrimarySliderMinimum)));
-        primarySlider.SetBinding(Controls.DialSlider.MaximumProperty, new System.Windows.Data.Binding(nameof(ToolbarViewModel.PrimarySliderMaximum)));
-        primarySlider.SetBinding(Controls.DialSlider.ValueProperty, new System.Windows.Data.Binding(nameof(ToolbarViewModel.PrimarySliderValue)) { Mode = System.Windows.Data.BindingMode.TwoWay });
+        var locked = _gate.IsLocked;
+        RootPanel.IsEnabled = !locked;
+        LockShield.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
 
-        var opacitySlider = new Controls.DialSlider { Label = "Opacity", Minimum = 10, Maximum = 100, Unit = "%" };
-        opacitySlider.SetBinding(Controls.DialSlider.ValueProperty, new System.Windows.Data.Binding(nameof(ToolbarViewModel.OpacityPercent)) { Mode = System.Windows.Data.BindingMode.TwoWay });
-
-        _sliders.Add(primarySlider);
-        _sliders.Add(opacitySlider);
-
-        // Roadmap Scenario 15 acceptance: "Weight above Opacity and a divider between."
-        var panel = new StackPanel { Margin = new Thickness(10, 0, 0, 0) };
-        panel.Children.Add(primarySlider);
-        panel.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 6, 0, 6), Background = (Brush)FindResource("Tb.Border") });
-        panel.Children.Add(opacitySlider);
-
-        AutomationProperties.SetName(primarySlider, "Style: weight or font size");
-        AutomationProperties.SetName(opacitySlider, "Style: opacity");
-
-        var border = new Border
+        var ownerButton = locked && _gate.OwnerTool is { } owner && _toolButtons.TryGetValue(owner, out var found) ? found : null;
+        foreach (var child in RootPanel.Children)
         {
-            Background = (Brush)FindResource("Tb.Bg"),
-            BorderBrush = (Brush)FindResource("Tb.Border"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(10, 6, 10, 6),
-            Margin = new Thickness(0, 6, 0, 0),
-            Child = panel,
-        };
-        return border;
+            if (child is not FrameworkElement { Tag: not "NoDim" } element)
+            {
+                continue;
+            }
+
+            element.Opacity = locked && !ReferenceEquals(element, ownerButton) ? 0.4 : 1.0;
+        }
+    }
+
+    // §7.2: placement is computed once on open, in device pixels, on the monitor containing the
+    // anchor tool button - then converted to DIP at that monitor's own scale for Window.Left/Top.
+    private void OnPopupOpened(ToolEnum tool)
+    {
+        if (!_toolButtons.TryGetValue(tool, out var button))
+        {
+            return;
+        }
+
+        var anchor = GetScreenRect(button);
+        var bar = GetScreenRect(this);
+        var monitor = _displayService.GetDisplays().FirstOrDefault(d => Contains(d.Bounds, anchor))
+            ?? _displayService.GetDisplays().First(d => d.IsPrimary);
+        var scale = monitor.Scale;
+        var clampRegion = new Rect2(monitor.Bounds.X, monitor.Bounds.Y, monitor.Bounds.Width, monitor.Bounds.Height);
+
+        _popup.BindTool(tool);
+
+        // Show near the anchor FIRST so the popup HWND is created at the correct monitor's DPI
+        // context (same fix OverlayWindow needs for mixed-DPI setups), then move it to the precise
+        // placement once its real measured size is known - staying on the same monitor, so this
+        // second move never crosses a DPI boundary.
+        _popup.ShowAt(anchor.X / scale, anchor.Y / scale, _lastOpenWasKeyboard);
+        BringToFront();
+
+        var vertical = _viewModel.Layout == Drona.Core.Application.ToolbarLayout.Vertical;
+        var popupWidthPx = _popup.ActualWidth * scale;
+        var popupHeightPx = _popup.ActualHeight * scale;
+        var placed = vertical
+            ? PopupPlacement.ForVerticalBar(anchor, bar, clampRegion, popupWidthPx, popupHeightPx, PopupDockSide.Left)
+            : PopupPlacement.ForHorizontalBar(anchor, bar, clampRegion, popupWidthPx, popupHeightPx);
+
+        _popup.Left = placed.X / scale;
+        _popup.Top = placed.Y / scale;
+    }
+
+    private static Rect2 GetScreenRect(FrameworkElement element)
+    {
+        var topLeft = element.PointToScreen(new Point(0, 0));
+        var bottomRight = element.PointToScreen(new Point(element.ActualWidth, element.ActualHeight));
+        return new Rect2(topLeft.X, topLeft.Y, bottomRight.X - topLeft.X, bottomRight.Y - topLeft.Y);
+    }
+
+    private static bool Contains(Drona.Core.Domain.Displays.PixelRect bounds, Rect2 anchor)
+    {
+        var centerX = anchor.X + (anchor.Width / 2);
+        var centerY = anchor.Y + (anchor.Height / 2);
+        return centerX >= bounds.X && centerX < bounds.X + bounds.Width && centerY >= bounds.Y && centerY < bounds.Y + bounds.Height;
     }
 
     // Roadmap Scenario 15 (TBR-3): flips the bar between horizontal and vertical, rotating the drag
-    // handle and the style sliders with it. The style panel itself always stays beside the bar
-    // (OuterPanel is always horizontal) rather than stacking under it.
+    // handle with it.
     private void ApplyLayout()
     {
         var vertical = _viewModel.Layout == Drona.Core.Application.ToolbarLayout.Vertical;
@@ -228,11 +312,6 @@ public partial class ToolbarWindow : Window
         if (_dragHandle is not null)
         {
             _dragHandle.LayoutTransform = vertical ? new RotateTransform(90) : Transform.Identity;
-        }
-
-        foreach (var slider in _sliders)
-        {
-            slider.Orientation = orientation;
         }
     }
 
@@ -270,11 +349,6 @@ public partial class ToolbarWindow : Window
             BarBorder.Visibility = Visibility.Visible;
         }
 
-        if (_stylePanelBorder is not null)
-        {
-            _stylePanelBorder.Visibility = _viewModel.IsCollapsed ? Visibility.Collapsed : Visibility.Visible;
-        }
-
         Opacity = _viewModel.IsCollapsed ? CollapsedDotOpacity : _viewModel.IsDimmed ? DimOpacity : 1.0;
 
         UpdateLayout();
@@ -297,7 +371,9 @@ public partial class ToolbarWindow : Window
         StrokeThickness = 1,
     };
 
-    private void AddDivider() => RootPanel.Children.Add(new Border { Style = (WpfStyle)FindResource("DividerStyle") });
+    // Tool options popup spec §8.2: dividers/the bar border stay unchanged while locked - tagged so
+    // ApplyLockVisuals skips them.
+    private void AddDivider() => RootPanel.Children.Add(new Border { Style = (WpfStyle)FindResource("DividerStyle"), Tag = "NoDim" });
 
     private void AddActionButton(FrameworkElement icon, string name, string? shortcut, ICommand command, Func<bool>? isAvailable = null)
     {
@@ -320,17 +396,25 @@ public partial class ToolbarWindow : Window
         RootPanel.Children.Add(button);
     }
 
-    private static FrameworkElement MakeTooltip(string name, string? shortcut)
+    private static FrameworkElement MakeTooltip(string name, string? shortcut, string? hint = null)
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal };
-        panel.Children.Add(new TextBlock { Text = name });
+        var panel = new StackPanel();
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+        titleRow.Children.Add(new TextBlock { Text = name });
         if (shortcut is not null)
         {
-            panel.Children.Add(new TextBlock
+            titleRow.Children.Add(new TextBlock
             {
                 Text = $"   {shortcut}",
                 Foreground = new SolidColorBrush(Color.FromRgb(0x5B, 0x62, 0x73)),
             });
+        }
+
+        panel.Children.Add(titleRow);
+        if (hint is not null)
+        {
+            // §5.3: mouse discoverability for the double-click gesture.
+            panel.Children.Add(new TextBlock { Text = hint, Foreground = new SolidColorBrush(Color.FromRgb(0x5B, 0x62, 0x73)), FontSize = 11 });
         }
 
         return panel;

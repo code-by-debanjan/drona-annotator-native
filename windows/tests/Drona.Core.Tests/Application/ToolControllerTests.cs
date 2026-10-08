@@ -36,4 +36,18 @@ public class ToolControllerTests
         Assert.Equal(new Vec2(50, 60), arrow.End);
         Assert.Equal(shape.Id, arrow.Id);
     }
+
+    // Tool options popup spec FR-7/S24: AnnotationCanvas raises this before acting on a press, so
+    // a listener can close the popup without the press itself being swallowed.
+    [Fact]
+    public void NotifyCanvasPointerDown_raises_CanvasPointerDown()
+    {
+        var tool = new ToolController(TestStyle);
+        var raised = 0;
+        tool.CanvasPointerDown += () => raised++;
+
+        tool.NotifyCanvasPointerDown();
+
+        Assert.Equal(1, raised);
+    }
 }

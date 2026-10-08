@@ -25,6 +25,12 @@ public sealed class ToolController(Style initialStyle)
 
     public Style CurrentStyle { get; set; } = initialStyle;
 
+    // Tool options popup spec FR-7/S24: a press on the canvas closes the popup without swallowing
+    // the press - the caller (AnnotationCanvas) raises this before acting on the press itself.
+    public event Action? CanvasPointerDown;
+
+    public void NotifyCanvasPointerDown() => CanvasPointerDown?.Invoke();
+
     public Shape BeginDrag(Vec2 point)
     {
         _anchor = point;

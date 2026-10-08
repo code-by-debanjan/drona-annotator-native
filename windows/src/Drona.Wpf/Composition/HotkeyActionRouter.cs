@@ -1,4 +1,5 @@
 using Drona.Core.Application;
+using Drona.Core.Application.ToolOptions;
 using Drona.Core.Domain.Input;
 using Drona.Core.Domain.Style;
 using Drona.Wpf.Toolbar;
@@ -9,10 +10,37 @@ namespace Drona.Wpf.Composition;
 // would cause, through ToolbarViewModel so tool/color selection stays in sync with its UI state.
 // AppAction.ToggleFrozenBackground, RefreshBackground and OpenSettings have no effect yet - they
 // are wired in the scenarios that build the feature they belong to (later, later, 19).
-public sealed class HotkeyActionRouter(ToolbarViewModel toolbar, ModeController mode)
+public sealed class HotkeyActionRouter
 {
+    private readonly ToolbarViewModel _toolbar;
+    private readonly ModeController _mode;
+    private readonly ToolbarGate _gate;
+    private readonly ToolOptionsController _toolOptions;
+
+    public HotkeyActionRouter(ToolbarViewModel toolbar, ModeController mode, ToolbarGate? gate = null, ToolOptionsController? toolOptions = null)
+    {
+        _toolbar = toolbar;
+        _mode = mode;
+        _gate = gate ?? new ToolbarGate();
+        _toolOptions = toolOptions ?? new ToolOptionsController(_gate);
+    }
+
     public void Handle(AppAction action)
     {
+        // Tool options popup spec FR-9: while the popup is open every toolbar/global shortcut is
+        // ignored except Esc, which closes the popup instead of doing its usual thing (ExitDrawing).
+        if (_gate.IsLocked)
+        {
+            if (action == AppAction.ExitDrawing)
+            {
+                _toolOptions.OnEscape();
+            }
+
+            return;
+        }
+
+        var toolbar = _toolbar;
+        var mode = _mode;
         switch (action)
         {
             case AppAction.ToolArrow: toolbar.SelectToolCommand.Execute(Tool.Arrow); break;

@@ -1154,7 +1154,7 @@ private HotkeyResult RegisterNow(AppAction action, KeyCombo combo)
 
 **Acceptance (both apps):**
 
-- **Given** Pen is remapped to `Q`, **when** Pen is active in a Drawing state, **then** the chip shows `Q`.
+- **Given** the default shortcuts (Arrow `A`, Rectangle `R`, Circle `C`, Pen `P`, Text `T`), **when** Pen is active in a Drawing state, **then** the chip shows `P`, the same as its shortcut, not `Q`.
 - **Given** a click-through state, **then** the chip is hidden.
 - **Given** the chip, **then** it never intercepts pointer input (a press passes through to the canvas) and fades in about 100 ms.
 
