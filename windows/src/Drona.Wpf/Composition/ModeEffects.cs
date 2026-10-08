@@ -8,20 +8,22 @@ using Drona.Wpf.Toolbar;
 // Spec 3.1: side effects ModeController drives on every mode change.
 //
 // Roadmap Scenario 12 (OVL-2): OverlaysClickThrough and ToolbarVisible are wired for real.
-// SetHotkeyScopeActive stays a stub until Scenario 14 (KEY-2, global hotkey service); the frozen
-// background capture stays a stub until that later scenario is implemented.
+// Roadmap Scenario 14 (KEY-2): SetHotkeyScopeActive is wired to the real IHotkeyService. The
+// frozen background capture stays a stub until that later scenario is implemented.
 //
-// OverlayManager/ToolbarWindow are assigned via settable properties, not constructor injection,
-// because App.xaml.cs's composition has a real cycle: ToolbarWindow needs a ToolbarViewModel,
-// which needs ModeController, which needs this ModeEffects - so both of those can only exist
-// AFTER ModeController does. Nothing calls into ModeEffects before composition finishes (no mode
-// transition happens until the user interacts with the already-visible toolbar), so the brief
-// window where these are null is never actually observed.
+// OverlayManager/ToolbarWindow/HotkeyService are assigned via settable properties, not constructor
+// injection, because App.xaml.cs's composition has a real cycle: ToolbarWindow needs a
+// ToolbarViewModel, which needs ModeController, which needs this ModeEffects - so both of those can
+// only exist AFTER ModeController does. Nothing calls into ModeEffects before composition finishes
+// (no mode transition happens until the user interacts with the already-visible toolbar), so the
+// brief window where these are null is never actually observed.
 public sealed class ModeEffects : IModeEffects
 {
     public OverlayManager? OverlayManager { get; set; }
 
     public ToolbarWindow? ToolbarWindow { get; set; }
+
+    public IHotkeyService? HotkeyService { get; set; }
 
     public void SetOverlaysClickThrough(bool enabled)
     {
@@ -50,9 +52,7 @@ public sealed class ModeEffects : IModeEffects
         }
     }
 
-    public void SetHotkeyScopeActive(HotkeyScope scope, bool active)
-    {
-    }
+    public void SetHotkeyScopeActive(HotkeyScope scope, bool active) => HotkeyService?.SetScopeActive(scope, active);
 
     public void BeginFrozenBackgroundCapture()
     {

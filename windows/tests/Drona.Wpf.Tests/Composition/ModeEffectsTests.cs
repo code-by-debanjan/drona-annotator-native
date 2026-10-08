@@ -2,6 +2,7 @@ using Drona.Core.Abstractions;
 using Drona.Core.Application;
 using Drona.Core.Domain.Displays;
 using Drona.Core.Domain.History;
+using Drona.Core.Domain.Input;
 using Drona.Wpf.Composition;
 using Drona.Wpf.Overlay;
 using Drona.Wpf.Toolbar;
@@ -13,9 +14,35 @@ namespace Drona.Wpf.Tests.Composition;
 
 // Roadmap Scenario 12 (OVL-2): ModeEffects is the real wiring between ModeController's state
 // machine and the overlay/toolbar windows - click-through on every monitor together, and toolbar
-// show/hide.
+// show/hide. Roadmap Scenario 14 (KEY-2): SetHotkeyScopeActive delegates to the real IHotkeyService.
 public class ModeEffectsTests
 {
+    private sealed class FakeHotkeyService : IHotkeyService
+    {
+        public List<(HotkeyScope Scope, bool Active)> ScopeCalls { get; } = [];
+
+        public event EventHandler<AppAction>? Pressed;
+
+        public HotkeyResult Register(AppAction action, KeyCombo combo, HotkeyScope scope) => HotkeyResult.Ok;
+
+        public void Unregister(AppAction action)
+        {
+        }
+
+        public void SetScopeActive(HotkeyScope scope, bool active) => ScopeCalls.Add((scope, active));
+
+        public void SuspendAll()
+        {
+        }
+
+        public void ResumeAll()
+        {
+        }
+
+        // Never invoked by these tests; keeps the compiler happy about the unused event.
+        public void RaisePressed(AppAction action) => Pressed?.Invoke(this, action);
+    }
+
     private sealed class FakeOverlayWindow : IOverlayWindow
     {
         private static int _nextHandle = 1;
@@ -142,5 +169,25 @@ public class ModeEffectsTests
         var effects = new ModeEffects();
 
         effects.SetToolbarVisible(true); // must not throw
+    }
+
+    // contract: C-MODE-2
+    [Fact]
+    public void SetHotkeyScopeActive_delegates_to_the_real_hotkey_service()
+    {
+        var hotkeys = new FakeHotkeyService();
+        var effects = new ModeEffects { HotkeyService = hotkeys };
+
+        effects.SetHotkeyScopeActive(HotkeyScope.Drawing, true);
+
+        Assert.Equal([(HotkeyScope.Drawing, true)], hotkeys.ScopeCalls);
+    }
+
+    [Fact]
+    public void SetHotkeyScopeActive_is_a_noop_before_the_hotkey_service_is_assigned()
+    {
+        var effects = new ModeEffects();
+
+        effects.SetHotkeyScopeActive(HotkeyScope.Drawing, true); // must not throw
     }
 }

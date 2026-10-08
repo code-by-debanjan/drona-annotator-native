@@ -5,14 +5,17 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using Drona.Core.Abstractions;
 using Drona.Core.Application;
+using Drona.Core.Application.Shortcuts;
 using Drona.Core.Diagnostics;
 using Drona.Core.Domain.History;
 using Drona.Windows.Interop.Displays;
+using Drona.Windows.Interop.Hotkeys;
 using Drona.Windows.Interop.Paths;
 using Drona.Windows.Interop.Windowing;
 using Drona.Wpf.Composition;
 using Drona.Wpf.Overlay;
 using Drona.Wpf.Toolbar;
+using DefaultShortcuts = Drona.Core.Domain.Input.DefaultShortcuts;
 using CoreStyle = Drona.Core.Domain.Style.Style;
 using Swatches = Drona.Core.Domain.Style.Swatches;
 
@@ -28,6 +31,7 @@ public partial class App : Application
     private TopmostWatcher? _topmostWatcher;
     private OverlayManager? _overlayManager;
     private ToolbarWindow? _toolbarWindow;
+    private WindowsHotkeyService? _hotkeyService;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -64,6 +68,29 @@ public partial class App : Application
         modeEffects.OverlayManager = overlayManager;
         modeEffects.ToolbarWindow = toolbarWindow;
 
+        // Scenario 14 (KEY-2): real global hotkeys. Always is active from startup (Spec 3.6);
+        // Drawing follows ModeController through modeEffects.HotkeyService, assigned below.
+        var hotkeyService = new WindowsHotkeyService(new Win32HotkeyNativeApi(), messageWindow, messageWindow.Handle);
+        foreach (var (action, combo) in DefaultShortcuts.Windows)
+        {
+            if (combo is null)
+            {
+                continue;
+            }
+
+            var result = hotkeyService.Register(action, combo, ShortcutScopes.For(action));
+            if (result != HotkeyResult.Ok)
+            {
+                log.Warn("Hotkeys", $"Could not register default shortcut for {action} ({combo}): {result}.");
+            }
+        }
+
+        hotkeyService.SetScopeActive(HotkeyScope.Always, true);
+        modeEffects.HotkeyService = hotkeyService;
+
+        var hotkeyRouter = new HotkeyActionRouter(toolbarViewModel, mode);
+        hotkeyService.Pressed += (_, action) => hotkeyRouter.Handle(action);
+
         void ReconcileAndReorder()
         {
             overlayManager.Reconcile(displayService.GetDisplays());
@@ -77,6 +104,7 @@ public partial class App : Application
         _overlayManager = overlayManager;
         _topmostWatcher = topmostWatcher;
         _toolbarWindow = toolbarWindow;
+        _hotkeyService = hotkeyService;
 
         displayService.DisplaysChanged += (_, _) => Dispatcher.Invoke(ReconcileAndReorder);
 
