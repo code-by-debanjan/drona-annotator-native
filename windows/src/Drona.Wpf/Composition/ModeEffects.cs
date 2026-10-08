@@ -25,6 +25,8 @@ public sealed class ModeEffects : IModeEffects
 
     public IHotkeyService? HotkeyService { get; set; }
 
+    // Spec 3.1 (as amended): click-through also hides the drawn marks - "Hide annotations" means
+    // what it says, not just "let clicks through while marks stay visible".
     public void SetOverlaysClickThrough(bool enabled)
     {
         if (OverlayManager is null)
@@ -35,6 +37,7 @@ public sealed class ModeEffects : IModeEffects
         foreach (var window in OverlayManager.Windows.Values)
         {
             window.SetClickThrough(enabled);
+            window.SetAnnotationsVisible(!enabled);
         }
     }
 

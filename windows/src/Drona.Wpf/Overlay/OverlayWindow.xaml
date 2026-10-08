@@ -8,5 +8,5 @@
         Topmost="True"
         ResizeMode="NoResize"
         ShowActivated="False">
-    <Grid x:Name="RootGrid" />
+    <Grid x:Name="RootGrid" Background="#01000000" />
 </Window>

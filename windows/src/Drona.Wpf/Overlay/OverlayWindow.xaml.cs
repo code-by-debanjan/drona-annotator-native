@@ -12,6 +12,7 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost
     private const int WM_DPICHANGED = 0x02E0;
 
     private readonly IWindowController _controller;
+    private readonly AnnotationCanvas _canvas;
     private readonly DispatcherTimer _clickThroughKeepAlive;
     private DisplayInfo _display;
     private bool _clickThroughEnabled;
@@ -24,7 +25,8 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost
         InitializeComponent();
         _controller = controller;
         _display = display;
-        RootGrid.Children.Add(canvasFactory(this));
+        _canvas = canvasFactory(this);
+        RootGrid.Children.Add(_canvas);
 
         // Scenario 2 spike finding: the HWND must be created at the TARGET monitor's own DPI
         // context (DIP = physical / scale), or WPF rescales it wrongly once moved cross-DPI.
@@ -63,6 +65,10 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost
             _clickThroughKeepAlive.Stop();
         }
     }
+
+    // Toolbar "Hide annotations" (eye) toggle: hides the drawn marks themselves.
+    public void SetAnnotationsVisible(bool visible) =>
+        _canvas.Visibility = visible ? Visibility.Visible : Visibility.Hidden;
 
     // Spec 3.1/Roadmap Scenario 12: a click-through overlay can't normally receive keyboard focus;
     // briefly make it activatable while a text box is open, and hand focus back to whatever had it

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Drona.Core.Application;
 using Drona.Core.Domain.Geometry;
 using Drona.Core.Domain.History;
@@ -35,6 +36,11 @@ public sealed class AnnotationCanvas : Grid
         _tool = tool;
         _displayId = displayId;
         _textInputHost = textInputHost;
+
+        // A fully transparent (alpha=0) brush is click-through at the OS/DWM level on an
+        // AllowsTransparency window, regardless of WS_EX_TRANSPARENT - alpha=1 is visually
+        // invisible but keeps the window hit-testable everywhere.
+        Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
 
         Children.Add(_committedHost);
         Children.Add(_liveLayer);
