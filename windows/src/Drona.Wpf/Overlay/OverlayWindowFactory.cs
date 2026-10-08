@@ -9,9 +9,10 @@ public sealed class OverlayWindowFactory(
     DisplayCanvasStore store, UndoCoordinator undo, ToolController tool, IWindowController controller)
     : IOverlayWindowFactory
 {
-    public IOverlayWindow Create(DisplayInfo display)
-    {
-        var canvas = new Rendering.AnnotationCanvas(store, undo, tool, display.Id);
-        return new OverlayWindow(display, controller, canvas);
-    }
+    public IOverlayWindow Create(DisplayInfo display) =>
+        new OverlayWindow(
+            display,
+            controller,
+            textInputHost => new Rendering.AnnotationCanvas(store, undo, tool, display.Id, textInputHost));
+
 }

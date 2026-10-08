@@ -38,6 +38,12 @@ public class ToolbarWindowTests
         public void BringToFront(nint hwnd, OverlayLayer layer) => BroughtToFront.Add((hwnd, layer));
 
         public IDisposable ExcludeFromCapture(nint hwnd) => throw new NotSupportedException();
+
+        public nint GetForegroundWindow() => nint.Zero;
+
+        public void RestoreForegroundWindow(nint hwnd)
+        {
+        }
     }
 
     private static ToolbarViewModel MakeViewModel() =>

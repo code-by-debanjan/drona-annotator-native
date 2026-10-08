@@ -21,11 +21,15 @@ public class OverlayManagerTests
 
         public DisplayInfo? LastDisplay { get; private set; }
 
+        public List<bool> ClickThroughCalls { get; } = [];
+
         public void Show() => ShowCount++;
 
         public void Close() => CloseCount++;
 
         public void UpdateDisplay(DisplayInfo display) => LastDisplay = display;
+
+        public void SetClickThrough(bool enabled) => ClickThroughCalls.Add(enabled);
     }
 
     private sealed class FakeOverlayWindowFactory : IOverlayWindowFactory
@@ -63,6 +67,12 @@ public class OverlayManagerTests
         public void BringToFront(nint hwnd, OverlayLayer layer) => BroughtToFront.Add(hwnd);
 
         public IDisposable ExcludeFromCapture(nint hwnd) => new NoopDisposable();
+
+        public nint GetForegroundWindow() => nint.Zero;
+
+        public void RestoreForegroundWindow(nint hwnd)
+        {
+        }
 
         private sealed class NoopDisposable : IDisposable
         {

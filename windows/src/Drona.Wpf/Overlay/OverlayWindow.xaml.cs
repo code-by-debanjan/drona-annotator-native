@@ -7,7 +7,7 @@ using Drona.Wpf.Rendering;
 
 namespace Drona.Wpf.Overlay;
 
-public partial class OverlayWindow : Window, IOverlayWindow
+public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost
 {
     private const int WM_DPICHANGED = 0x02E0;
 
@@ -15,13 +15,16 @@ public partial class OverlayWindow : Window, IOverlayWindow
     private readonly DispatcherTimer _clickThroughKeepAlive;
     private DisplayInfo _display;
     private bool _clickThroughEnabled;
+    private nint _previousForegroundWindow;
 
-    public OverlayWindow(DisplayInfo display, IWindowController controller, AnnotationCanvas canvas)
+    // Takes a canvas factory (not a pre-built canvas) so the AnnotationCanvas can receive this
+    // window itself as its ITextInputHost (Scenario 12/OVL-2) without a construction-order cycle.
+    public OverlayWindow(DisplayInfo display, IWindowController controller, Func<ITextInputHost, AnnotationCanvas> canvasFactory)
     {
         InitializeComponent();
         _controller = controller;
         _display = display;
-        RootGrid.Children.Add(canvas);
+        RootGrid.Children.Add(canvasFactory(this));
 
         // Scenario 2 spike finding: the HWND must be created at the TARGET monitor's own DPI
         // context (DIP = physical / scale), or WPF rescales it wrongly once moved cross-DPI.
@@ -59,6 +62,21 @@ public partial class OverlayWindow : Window, IOverlayWindow
         {
             _clickThroughKeepAlive.Stop();
         }
+    }
+
+    // Spec 3.1/Roadmap Scenario 12: a click-through overlay can't normally receive keyboard focus;
+    // briefly make it activatable while a text box is open, and hand focus back to whatever had it
+    // before so the previous foreground app isn't left stuck behind our topmost overlay.
+    public void BeginTextInput()
+    {
+        _previousForegroundWindow = _controller.GetForegroundWindow();
+        _controller.SetActivatable(Hwnd, true);
+    }
+
+    public void EndTextInput()
+    {
+        _controller.SetActivatable(Hwnd, false);
+        _controller.RestoreForegroundWindow(_previousForegroundWindow);
     }
 
     private void ApplyDipPosition()

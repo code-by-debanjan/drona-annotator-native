@@ -45,7 +45,8 @@ public partial class App : Application
         var store = new DisplayCanvasStore();
         var undo = new UndoCoordinator();
         var tool = new ToolController(initialStyle);
-        var mode = new ModeController(new ModeEffects());
+        var modeEffects = new ModeEffects();
+        var mode = new ModeController(modeEffects);
         IWindowController controller = new WindowController();
 
         var messageWindow = new MessageWindow();
@@ -57,6 +58,11 @@ public partial class App : Application
         var primaryDisplay = displayService.GetDisplays().First(display => display.IsPrimary);
         var toolbarWindow = new ToolbarWindow(toolbarViewModel, controller, primaryDisplay);
         toolbarWindow.Show();
+
+        // Scenario 12 (OVL-2): now that both exist, give ModeEffects the real references it needs
+        // to drive click-through/toolbar-visibility side effects from ModeController transitions.
+        modeEffects.OverlayManager = overlayManager;
+        modeEffects.ToolbarWindow = toolbarWindow;
 
         void ReconcileAndReorder()
         {

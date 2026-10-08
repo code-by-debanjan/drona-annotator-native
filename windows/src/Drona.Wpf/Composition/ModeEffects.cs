@@ -1,19 +1,53 @@
 namespace Drona.Wpf.Composition;
 
+using System.Windows;
 using Drona.Core.Abstractions;
+using Drona.Wpf.Overlay;
+using Drona.Wpf.Toolbar;
 
-// Spec 3.1: side effects ModeController drives on every mode change. Stub for now - real overlay
-// click-through / toolbar visibility wiring is Scenario 12 (OVL-2); hotkey scope is Scenario 14;
-// frozen background capture is a later scenario still. Lets ModeController/ToolbarViewModel work
-// today without pulling those unfinished pieces in early.
+// Spec 3.1: side effects ModeController drives on every mode change.
+//
+// Roadmap Scenario 12 (OVL-2): OverlaysClickThrough and ToolbarVisible are wired for real.
+// SetHotkeyScopeActive stays a stub until Scenario 14 (KEY-2, global hotkey service); the frozen
+// background capture stays a stub until that later scenario is implemented.
+//
+// OverlayManager/ToolbarWindow are assigned via settable properties, not constructor injection,
+// because App.xaml.cs's composition has a real cycle: ToolbarWindow needs a ToolbarViewModel,
+// which needs ModeController, which needs this ModeEffects - so both of those can only exist
+// AFTER ModeController does. Nothing calls into ModeEffects before composition finishes (no mode
+// transition happens until the user interacts with the already-visible toolbar), so the brief
+// window where these are null is never actually observed.
 public sealed class ModeEffects : IModeEffects
 {
+    public OverlayManager? OverlayManager { get; set; }
+
+    public ToolbarWindow? ToolbarWindow { get; set; }
+
     public void SetOverlaysClickThrough(bool enabled)
     {
+        if (OverlayManager is null)
+        {
+            return;
+        }
+
+        foreach (var window in OverlayManager.Windows.Values)
+        {
+            window.SetClickThrough(enabled);
+        }
     }
 
     public void SetToolbarVisible(bool visible)
     {
+        if (ToolbarWindow is null)
+        {
+            return;
+        }
+
+        ToolbarWindow.Visibility = visible ? Visibility.Visible : Visibility.Hidden;
+        if (visible)
+        {
+            ToolbarWindow.BringToFront();
+        }
     }
 
     public void SetHotkeyScopeActive(HotkeyScope scope, bool active)

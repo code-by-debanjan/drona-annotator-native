@@ -66,6 +66,16 @@ public sealed class WindowController : IWindowController
         return new CaptureExclusionScope(hwnd);
     }
 
+    public nint GetForegroundWindow() => NativeMethods.GetForegroundWindow();
+
+    public void RestoreForegroundWindow(nint hwnd)
+    {
+        if (hwnd != nint.Zero)
+        {
+            SetForegroundWindow(hwnd);
+        }
+    }
+
     private static void ReassertFrameChanged(nint hwnd) =>
         SetWindowPos(hwnd, nint.Zero, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 
