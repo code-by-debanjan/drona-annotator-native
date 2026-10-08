@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "eVdWgcN5mwQ=",
+  "dgSpecHash": "2uO7RkKmI7E=",
   "success": true,
-  "projectFilePath": "C:\\git_debanjan\\drona-annotator-win\\windows\\src\\Drona.Core\\Drona.Core.csproj",
+  "projectFilePath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj",
   "expectedPackageFiles": [],
   "logs": []
 }

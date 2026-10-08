@@ -179,7 +179,11 @@ public class ToolbarWindowTests
         for (var i = 0; i < childCount; i++)
         {
             var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
-            if (child is ButtonBase button)
+
+            // RepeatButton is a ButtonBase too, but here it only ever appears deep inside a
+            // Slider's own default template (Track.DecreaseRepeatButton/IncreaseRepeatButton) -
+            // not a toolbar action we added, so it never gets (or needs) an automation name.
+            if (child is ButtonBase button and not RepeatButton)
             {
                 yield return button;
             }

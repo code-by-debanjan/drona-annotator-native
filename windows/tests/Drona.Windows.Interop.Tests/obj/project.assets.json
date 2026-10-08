@@ -953,11 +953,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\git_debanjan\\drona-annotator-win\\windows\\tests\\Drona.Windows.Interop.Tests\\Drona.Windows.Interop.Tests.csproj",
+      "projectUniqueName": "C:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Windows.Interop.Tests\\Drona.Windows.Interop.Tests.csproj",
       "projectName": "Drona.Windows.Interop.Tests",
-      "projectPath": "C:\\git_debanjan\\drona-annotator-win\\windows\\tests\\Drona.Windows.Interop.Tests\\Drona.Windows.Interop.Tests.csproj",
+      "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Windows.Interop.Tests\\Drona.Windows.Interop.Tests.csproj",
       "packagesPath": "C:\\Users\\Debanjan.B\\.nuget\\packages\\",
-      "outputPath": "C:\\git_debanjan\\drona-annotator-win\\windows\\tests\\Drona.Windows.Interop.Tests\\obj\\",
+      "outputPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Windows.Interop.Tests\\obj\\",
       "projectStyle": "PackageReference",
       "centralPackageVersionsManagementEnabled": true,
       "configFilePaths": [
@@ -974,8 +974,8 @@
           "framework": "net10.0-windows7.0",
           "targetAlias": "net10.0-windows",
           "projectReferences": {
-            "C:\\git_debanjan\\drona-annotator-win\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj": {
-              "projectPath": "C:\\git_debanjan\\drona-annotator-win\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj"
+            "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj": {
+              "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj"
             }
           }
         }

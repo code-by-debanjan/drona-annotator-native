@@ -33,13 +33,6 @@ public partial class ToolbarWindow : Window
         (ToolEnum.Text, ToolbarIcons.Text, AppAction.ToolText, "Text"),
     ];
 
-    private static readonly (double Weight, double Diameter, string Name)[] StrokeWeights =
-    [
-        (2, 6, "Thin"),
-        (4, 9, "Medium"),
-        (8, 13, "Thick"),
-    ];
-
     private readonly IWindowController _controller;
     private readonly ToolbarViewModel _viewModel;
     private ToggleButton? _hideAnnotationsButton;
@@ -147,7 +140,7 @@ public partial class ToolbarWindow : Window
         AutomationProperties.SetName(closeButton, "Close");
         RootPanel.Children.Add(closeButton);
 
-        RootPanel.Children.Add(MakeStrokeFlyout());
+        RootPanel.Children.Add(MakeStylePanel());
     }
 
     private void UpdateEyeIcon()
@@ -158,33 +151,27 @@ public partial class ToolbarWindow : Window
         }
     }
 
-    private FrameworkElement MakeStrokeFlyout()
+    // Spec 3.5/Roadmap Scenario 11: "Settings panel: Weight (or Font size) and Opacity sliders with
+    // live numeric readouts." The primary slider's Minimum/Maximum/Label/Value swap between Weight
+    // and FontSize based on the active tool - same physical control, bound through the view model's
+    // PrimarySlider* properties rather than two separate sliders.
+    private FrameworkElement MakeStylePanel()
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0) };
-        var label = new TextBlock
-        {
-            Text = "Stroke",
-            Foreground = (Brush)FindResource("Icon.Muted"),
-            FontSize = 12,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0),
-        };
-        panel.Children.Add(label);
+        var primarySlider = new Controls.DialSlider { Unit = string.Empty };
+        primarySlider.SetBinding(Controls.DialSlider.LabelProperty, new System.Windows.Data.Binding(nameof(ToolbarViewModel.PrimarySliderLabel)));
+        primarySlider.SetBinding(Controls.DialSlider.MinimumProperty, new System.Windows.Data.Binding(nameof(ToolbarViewModel.PrimarySliderMinimum)));
+        primarySlider.SetBinding(Controls.DialSlider.MaximumProperty, new System.Windows.Data.Binding(nameof(ToolbarViewModel.PrimarySliderMaximum)));
+        primarySlider.SetBinding(Controls.DialSlider.ValueProperty, new System.Windows.Data.Binding(nameof(ToolbarViewModel.PrimarySliderValue)) { Mode = System.Windows.Data.BindingMode.TwoWay });
 
-        foreach (var (weight, diameter, name) in StrokeWeights)
-        {
-            var dot = new RadioButton
-            {
-                Style = (WpfStyle)FindResource("StrokeDotStyle"),
-                GroupName = "StrokeWeight",
-                Tag = diameter,
-                ToolTip = MakeTooltip($"Stroke: {name}", null),
-                IsChecked = Math.Abs(_viewModel.CurrentWeight - weight) < 0.1,
-            };
-            AutomationProperties.SetName(dot, $"Stroke width: {name}");
-            dot.Checked += (_, _) => _viewModel.SelectWeightCommand.Execute(weight);
-            panel.Children.Add(dot);
-        }
+        var opacitySlider = new Controls.DialSlider { Label = "Opacity", Minimum = 10, Maximum = 100, Unit = "%" };
+        opacitySlider.SetBinding(Controls.DialSlider.ValueProperty, new System.Windows.Data.Binding(nameof(ToolbarViewModel.OpacityPercent)) { Mode = System.Windows.Data.BindingMode.TwoWay });
+
+        var panel = new StackPanel { Margin = new Thickness(10, 0, 0, 0) };
+        panel.Children.Add(primarySlider);
+        panel.Children.Add(opacitySlider);
+
+        AutomationProperties.SetName(primarySlider, "Style: weight or font size");
+        AutomationProperties.SetName(opacitySlider, "Style: opacity");
 
         var border = new Border
         {
@@ -192,12 +179,13 @@ public partial class ToolbarWindow : Window
             BorderBrush = (Brush)FindResource("Tb.Border"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(8, 4, 8, 4),
+            Padding = new Thickness(10, 6, 10, 6),
             Margin = new Thickness(0, 6, 0, 0),
             Child = panel,
         };
         return border;
     }
+
 
     private void AddDivider() => RootPanel.Children.Add(new Border { Style = (WpfStyle)FindResource("DividerStyle") });
 

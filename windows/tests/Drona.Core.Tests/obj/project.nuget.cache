@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "MDOcylT5qY0=",
+  "dgSpecHash": "BypK45xNc34=",
   "success": true,
-  "projectFilePath": "C:\\git_debanjan\\drona-annotator-win\\windows\\tests\\Drona.Core.Tests\\Drona.Core.Tests.csproj",
+  "projectFilePath": "C:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Core.Tests\\Drona.Core.Tests.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\Debanjan.B\\.nuget\\packages\\coverlet.collector\\6.0.4\\coverlet.collector.6.0.4.nupkg.sha512",
     "C:\\Users\\Debanjan.B\\.nuget\\packages\\microsoft.codecoverage\\17.14.1\\microsoft.codecoverage.17.14.1.nupkg.sha512",

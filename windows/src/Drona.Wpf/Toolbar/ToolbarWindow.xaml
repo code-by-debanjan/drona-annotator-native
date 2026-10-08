@@ -207,30 +207,6 @@
             <Setter Property="Margin" Value="7,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-
-        <Style x:Key="StrokeDotStyle" TargetType="RadioButton">
-            <Setter Property="Focusable" Value="True" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Width" Value="28" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Grid>
-                            <Ellipse x:Name="Dot" Fill="{StaticResource Icon.Default}" Width="{TemplateBinding Tag}" Height="{TemplateBinding Tag}" />
-                            <Ellipse x:Name="Ring" Stroke="{StaticResource Icon.Muted}" StrokeThickness="2"
-                                     Width="{TemplateBinding Tag}" Height="{TemplateBinding Tag}" Margin="-4" Visibility="Collapsed" />
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Dot" Property="Fill" Value="{StaticResource Icon.Active}" />
-                                <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Window.Resources>
     <Border Background="{StaticResource Tb.Bg}" BorderBrush="{StaticResource Tb.Border}" BorderThickness="1"
             CornerRadius="16" Padding="8,6">

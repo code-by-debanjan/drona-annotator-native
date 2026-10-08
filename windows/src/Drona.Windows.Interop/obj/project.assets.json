@@ -32,11 +32,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\git_debanjan\\drona-annotator-win\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj",
+      "projectUniqueName": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj",
       "projectName": "Drona.Windows.Interop",
-      "projectPath": "C:\\git_debanjan\\drona-annotator-win\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj",
+      "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj",
       "packagesPath": "C:\\Users\\Debanjan.B\\.nuget\\packages\\",
-      "outputPath": "C:\\git_debanjan\\drona-annotator-win\\windows\\src\\Drona.Windows.Interop\\obj\\",
+      "outputPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\obj\\",
       "projectStyle": "PackageReference",
       "centralPackageVersionsManagementEnabled": true,
       "configFilePaths": [
@@ -53,8 +53,8 @@
           "framework": "net10.0-windows7.0",
           "targetAlias": "net10.0-windows",
           "projectReferences": {
-            "C:\\git_debanjan\\drona-annotator-win\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
-              "projectPath": "C:\\git_debanjan\\drona-annotator-win\\windows\\src\\Drona.Core\\Drona.Core.csproj"
+            "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
+              "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj"
             }
           }
         }
