@@ -26,6 +26,9 @@ public sealed class WindowController : IWindowController
     // Scenario 2 finding: WS_EX_LAYERED can get silently stripped some time after creation, for
     // both the AllowsTransparency and DWM-glass approaches - re-assert both bits every time this is
     // called, not just once, and the caller (OverlayWindow) re-calls this periodically while on.
+    // Do NOT call SetLayeredWindowAttributes(..., LWA_ALPHA) here: on an AllowsTransparency window
+    // (Approach A, chosen in docs/DECISIONS.md), WPF already manages per-pixel alpha itself: forcing
+    // a constant-alpha blend mode instead makes the whole window opaque, blacking out the monitor.
     public void SetClickThrough(nint hwnd, bool enabled)
     {
         var exStyle = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
@@ -33,7 +36,6 @@ public sealed class WindowController : IWindowController
         {
             exStyle |= WS_EX_TRANSPARENT | WS_EX_LAYERED;
             SetWindowLongPtr(hwnd, GWL_EXSTYLE, (nint)exStyle);
-            SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
         }
         else
         {

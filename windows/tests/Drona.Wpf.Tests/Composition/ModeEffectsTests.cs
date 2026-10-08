@@ -53,6 +53,8 @@ public class ModeEffectsTests
 
         public List<bool> ClickThroughCalls { get; } = [];
 
+        public List<bool> AnnotationsVisibleCalls { get; } = [];
+
         public void Show()
         {
         }
@@ -66,6 +68,8 @@ public class ModeEffectsTests
         }
 
         public void SetClickThrough(bool enabled) => ClickThroughCalls.Add(enabled);
+
+        public void SetAnnotationsVisible(bool visible) => AnnotationsVisibleCalls.Add(visible);
     }
 
     private sealed class FakeOverlayWindowFactory : IOverlayWindowFactory
@@ -131,6 +135,24 @@ public class ModeEffectsTests
         effects.SetOverlaysClickThrough(false);
 
         Assert.All(factory.Created, window => Assert.Equal([true, false], window.ClickThroughCalls));
+    }
+
+    // "Hide annotations" means the marks disappear, not just that clicks pass through.
+    [Fact]
+    public void SetOverlaysClickThrough_hides_and_shows_the_drawn_marks_together_with_click_through()
+    {
+        var factory = new FakeOverlayWindowFactory();
+        var manager = new OverlayManager(factory, new NoopWindowController());
+        manager.Reconcile([MakeDisplay("A", 0), MakeDisplay("B", 1920)]);
+        var effects = new ModeEffects { OverlayManager = manager };
+
+        effects.SetOverlaysClickThrough(true);
+
+        Assert.All(factory.Created, window => Assert.Equal([false], window.AnnotationsVisibleCalls));
+
+        effects.SetOverlaysClickThrough(false);
+
+        Assert.All(factory.Created, window => Assert.Equal([false, true], window.AnnotationsVisibleCalls));
     }
 
     [Fact]

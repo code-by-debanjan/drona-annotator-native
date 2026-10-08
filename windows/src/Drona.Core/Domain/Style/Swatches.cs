@@ -4,13 +4,13 @@ public static class Swatches
 {
     public static IReadOnlyList<SwatchColor> All { get; } =
     [
-        new SwatchColor("Red", "#E5484D", "#1A1300", "1"),
-        new SwatchColor("Orange", "#F76B15", "#1A1300", "2"),
-        new SwatchColor("Yellow", "#F5D90A", "#1A1300", "3"),
-        new SwatchColor("Green", "#30A46C", "#1A1300", "4"),
-        new SwatchColor("Cyan", "#00A2C7", "#1A1300", null),
-        new SwatchColor("Blue", "#3E63DD", "#FFFFFF", null),
-        new SwatchColor("Purple", "#8E4EC6", "#FFFFFF", null),
-        new SwatchColor("White", "#FFFFFF", "#1A1300", null),
+        new SwatchColor("Red", "#D40007", "#FFFFFF", "1"),
+        new SwatchColor("Orange", "#C54B00", "#FFFFFF", "2"),
+        new SwatchColor("Yellow", "#FEE000", "#1A1300", "3"),
+        new SwatchColor("Green", "#2A7350", "#FFFFFF", "4"),
+        new SwatchColor("Cyan", "#006880", "#FFFFFF", "5"),
+        new SwatchColor("Blue", "#103AC4", "#FFFFFF", "6"),
+        new SwatchColor("Purple", "#6B22AA", "#FFFFFF", "7"),
+        new SwatchColor("White", "#FFFFFF", "#1A1300", "8"),
     ];
 }

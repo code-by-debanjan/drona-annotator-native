@@ -23,6 +23,8 @@ public class OverlayManagerTests
 
         public List<bool> ClickThroughCalls { get; } = [];
 
+        public List<bool> AnnotationsVisibleCalls { get; } = [];
+
         public void Show() => ShowCount++;
 
         public void Close() => CloseCount++;
@@ -30,6 +32,8 @@ public class OverlayManagerTests
         public void UpdateDisplay(DisplayInfo display) => LastDisplay = display;
 
         public void SetClickThrough(bool enabled) => ClickThroughCalls.Add(enabled);
+
+        public void SetAnnotationsVisible(bool visible) => AnnotationsVisibleCalls.Add(visible);
     }
 
     private sealed class FakeOverlayWindowFactory : IOverlayWindowFactory

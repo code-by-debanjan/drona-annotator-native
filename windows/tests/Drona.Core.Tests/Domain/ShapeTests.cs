@@ -34,6 +34,6 @@ public class ShapeTests
     {
         Assert.Equal(8, Swatches.All.Count);
         var defaultKeys = Swatches.All.Select(s => s.DefaultKey).ToList();
-        Assert.Equal(new[] { "1", "2", "3", "4", null, null, null, null }, defaultKeys);
+        Assert.Equal(new[] { "1", "2", "3", "4", "5", "6", "7", "8" }, defaultKeys);
     }
 }
