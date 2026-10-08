@@ -6,6 +6,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using Drona.Core.Abstractions;
 using Drona.Core.Domain.Displays;
 using Drona.Core.Domain.Input;
@@ -237,10 +238,38 @@ public partial class ToolbarWindow : Window
 
     // Roadmap Scenario 15: dim at once on entering ClickThroughWithToolbar, collapse to a dot after
     // the idle timer elapses; the style panel collapses with the bar so nothing is left floating.
+    //
+    // The dot is built fresh in code the first time it's needed, not declared Visibility="Collapsed"
+    // in XAML from startup - an element that starts hidden and is never measured on its first real
+    // layout pass left this AllowsTransparency window's layered surface stale (logic/size/hit-testing
+    // all correct, but its pixels never painted, even after UpdateLayout/InvalidateVisual and even
+    // after swapping Grid.Children instead of toggling Visibility).
     private void ApplyIdleState()
     {
-        BarBorder.Visibility = _viewModel.IsCollapsed ? Visibility.Collapsed : Visibility.Visible;
-        CollapsedDot.Visibility = _viewModel.IsCollapsed ? Visibility.Visible : Visibility.Collapsed;
+        if (_viewModel.IsCollapsed)
+        {
+            BarHost.Children.Remove(BarBorder);
+            var dot = EnsureCollapsedDot();
+            if (!BarHost.Children.Contains(dot))
+            {
+                BarHost.Children.Add(dot);
+            }
+        }
+        else
+        {
+            if (_collapsedDot is not null)
+            {
+                BarHost.Children.Remove(_collapsedDot);
+            }
+
+            if (!BarHost.Children.Contains(BarBorder))
+            {
+                BarHost.Children.Add(BarBorder);
+            }
+
+            BarBorder.Visibility = Visibility.Visible;
+        }
+
         if (_stylePanelBorder is not null)
         {
             _stylePanelBorder.Visibility = _viewModel.IsCollapsed ? Visibility.Collapsed : Visibility.Visible;
@@ -248,28 +277,25 @@ public partial class ToolbarWindow : Window
 
         Opacity = _viewModel.IsCollapsed ? CollapsedDotOpacity : _viewModel.IsDimmed ? DimOpacity : 1.0;
 
-        // A SizeToContent AllowsTransparency window shrinking this drastically (full bar -> a 24px
-        // dot) doesn't always repaint its layered surface from SizeToContent alone; give it the
-        // explicit target size itself so there is nothing left for SizeToContent to get wrong.
-        if (_viewModel.IsCollapsed)
-        {
-            Width = CollapsedDot.Width;
-            Height = CollapsedDot.Height;
-        }
-        else
-        {
-            Width = double.NaN;
-            Height = double.NaN;
-        }
-
         UpdateLayout();
         InvalidateVisual();
     }
 
-    // Spec appendix C design tokens: motion.dimOpacity and sizes.collapsedDot.alpha.
+    // Spec appendix C design tokens: motion.dimOpacity and sizes.collapsedDot.alpha/diameter.
     private const double DimOpacity = 0.60;
     private const double CollapsedDotOpacity = 0.85;
+    private const double CollapsedDotSize = 24;
 
+    private Ellipse? _collapsedDot;
+
+    private Ellipse EnsureCollapsedDot() => _collapsedDot ??= new Ellipse
+    {
+        Width = CollapsedDotSize,
+        Height = CollapsedDotSize,
+        Fill = (Brush)FindResource("Tb.Bg"),
+        Stroke = (Brush)FindResource("Tb.Border"),
+        StrokeThickness = 1,
+    };
 
     private void AddDivider() => RootPanel.Children.Add(new Border { Style = (WpfStyle)FindResource("DividerStyle") });
 

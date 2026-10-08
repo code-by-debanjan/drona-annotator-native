@@ -214,8 +214,6 @@
                     CornerRadius="16" Padding="8,6">
                 <StackPanel x:Name="RootPanel" Orientation="Horizontal" />
             </Border>
-            <Ellipse x:Name="CollapsedDot" Width="24" Height="24" Fill="{StaticResource Tb.Bg}"
-                     Stroke="{StaticResource Tb.Border}" StrokeThickness="1" Visibility="Collapsed" />
         </Grid>
     </StackPanel>
 </Window>
