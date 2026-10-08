@@ -43,4 +43,21 @@ public class KeyComboTests
         Assert.Null(DefaultShortcuts.Windows[AppAction.QuickAnnotate]);
         Assert.Null(DefaultShortcuts.Windows[AppAction.SelectColor5]);
     }
+
+    // Given shortcuts.json, then every parse/format round trip gives the expected result. The
+    // "Cmd"-prefixed entries are macOS-only and are exercised by DronaCore's own tests once that
+    // app exists (shared/phase.json still marks macos "pending").
+    [Fact]
+    public void Round_trips_the_shared_vector_combos()
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(SharedVectors.Path("shortcuts.json")));
+        var roundTrip = document.RootElement.GetProperty("roundTrip").EnumerateArray()
+            .Select(e => e.GetString()!)
+            .Where(text => !text.StartsWith("Cmd", StringComparison.Ordinal));
+
+        foreach (var text in roundTrip)
+        {
+            Assert.Equal(text, KeyCombo.Parse(text).ToString());
+        }
+    }
 }

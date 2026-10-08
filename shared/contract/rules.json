@@ -8,6 +8,7 @@
     { "id": "C-TOOL-5", "rule": "Style is fixed on each shape at creation", "section": "3.2" },
     { "id": "C-SET-3", "rule": "Themes (System, Light, Dark); the swatches never change", "section": "3.10" },
     { "id": "C-KEY-2", "rule": "Default bindings per OS", "section": "3.6" },
+    { "id": "C-KEY-3", "rule": "Duplicate and reserved combos are rejected", "section": "3.6" },
     { "id": "C-HIST-1", "rule": "Undo removes the most recent mark on any display", "section": "3.3" },
     { "id": "C-HIST-2", "rule": "A new mark clears Redo", "section": "3.3" },
     { "id": "C-HIST-3", "rule": "Clear all is one undo step", "section": "3.3" },
