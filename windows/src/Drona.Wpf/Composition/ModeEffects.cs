@@ -25,6 +25,8 @@ public sealed class ModeEffects : IModeEffects
 
     public IHotkeyService? HotkeyService { get; set; }
 
+    public bool FrozenBackgroundEnabled { get; set; } = true;
+
     // Spec 3.1 (as amended): click-through also hides the drawn marks - "Hide annotations" means
     // what it says, not just "let clicks through while marks stay visible".
     public void SetOverlaysClickThrough(bool enabled)

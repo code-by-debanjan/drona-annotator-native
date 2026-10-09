@@ -6,9 +6,11 @@ using System.Windows;
 using Drona.Core.Abstractions;
 using Drona.Core.Application;
 using Drona.Core.Application.Shortcuts;
+using Drona.Core.Application.Settings;
 using Drona.Core.Application.ToolOptions;
 using Drona.Core.Diagnostics;
 using Drona.Core.Domain.History;
+using Drona.Core.Domain.Input;
 using Drona.Windows.Interop.Displays;
 using Drona.Windows.Interop.Hotkeys;
 using Drona.Windows.Interop.Paths;
@@ -34,6 +36,8 @@ public partial class App : Application
     private ToolbarWindow? _toolbarWindow;
     private WindowsHotkeyService? _hotkeyService;
     private ToolStyleStore? _styleStore;
+    private JsonSettingsStore? _settingsStore;
+    private SettingsBinding? _settingsBinding;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -53,7 +57,9 @@ public partial class App : Application
         // Spec 3.11 defaults: Arrow, swatch 1, weight 4, font size 24, opacity 1.0. ToolStyleStore
         // (tool options popup) now owns the real per-tool weight/font-size/opacity defaults; this is
         // just ToolController's bootstrap value before ToolbarViewModel's constructor overwrites it.
-        var initialStyle = CoreStyle.Create(Swatches.All[0], opacity: 1.0, weight: 4, fontSize: 24);
+        var settingsStore = new JsonSettingsStore(paths, log);
+        var saved = settingsStore.Current;
+        var initialStyle = CoreStyle.Create(Swatches.All[saved.ColorIndex], saved.Opacity, saved.Weight, saved.FontSize);
 
         var store = new DisplayCanvasStore();
         var undo = new UndoCoordinator();
@@ -61,20 +67,32 @@ public partial class App : Application
         var modeEffects = new ModeEffects();
         var mode = new ModeController(modeEffects);
         IWindowController controller = new WindowController();
-        var styleStore = new ToolStyleStore(new JsonToolStyleRepository(paths));
+        var styleStore = new ToolStyleStore();
         var gate = new ToolbarGate();
         var toolOptions = new ToolOptionsController(gate);
 
         var messageWindow = new MessageWindow();
         var displayService = new WindowsDisplayService(new Win32DisplayNativeApi(), messageWindow);
         var shortcuts = new ShortcutMap(DefaultShortcuts.Windows);
+        var toolbarViewModel = new ToolbarViewModel(tool, undo, store, mode, styleStore: styleStore);
+        var settingsBinding = new SettingsBinding(settingsStore, toolbarViewModel, shortcuts);
+        modeEffects.FrozenBackgroundEnabled = toolbarViewModel.FrozenBackground;
+        toolbarViewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ToolbarViewModel.FrozenBackground))
+            {
+                modeEffects.FrozenBackgroundEnabled = toolbarViewModel.FrozenBackground;
+            }
+        };
         var factory = new OverlayWindowFactory(store, undo, tool, controller, shortcuts);
         var overlayManager = new OverlayManager(factory, controller);
 
-        var toolbarViewModel = new ToolbarViewModel(tool, undo, store, mode, styleStore: styleStore);
-        var primaryDisplay = displayService.GetDisplays().First(display => display.IsPrimary);
-        var toolbarWindow = new ToolbarWindow(toolbarViewModel, controller, primaryDisplay, gate, toolOptions, styleStore, displayService);
+        var toolbarDisplay = ToolbarPlacement.ResolveDisplay(saved.Toolbar, displayService.GetDisplays());
+        var toolbarWindow = new ToolbarWindow(toolbarViewModel, controller, toolbarDisplay, gate, toolOptions, styleStore, displayService,
+            saved.Toolbar, shortcuts);
         toolbarWindow.Show();
+        settingsBinding.AttachWindow(toolbarWindow, displayService);
+        toolOptions.Closed += settingsStore.Flush;
 
         // Tool options popup spec FR-7/S24: a press on the canvas closes the popup, without
         // swallowing it - the stroke still begins normally right after.
@@ -92,6 +110,7 @@ public partial class App : Application
         // Scenario 14 (KEY-2): real global hotkeys. Always is active from startup (Spec 3.6);
         // Drawing follows ModeController through modeEffects.HotkeyService, assigned below.
         var hotkeyService = new WindowsHotkeyService(new Win32HotkeyNativeApi(), messageWindow, messageWindow.Handle);
+        var registered = new Dictionary<AppAction, KeyCombo?>();
         foreach (var (action, combo) in shortcuts.Bindings)
         {
             if (combo is null)
@@ -104,7 +123,38 @@ public partial class App : Application
             {
                 log.Warn("Hotkeys", $"Could not register default shortcut for {action} ({combo}): {result}.");
             }
+            else
+            {
+                registered[action] = combo;
+            }
         }
+
+        var restoringShortcut = false;
+        shortcuts.Changed += (_, _) =>
+        {
+            if (restoringShortcut) { return; }
+            foreach (var (action, combo) in shortcuts.Bindings.ToArray())
+            {
+                registered.TryGetValue(action, out var previous);
+                if (previous == combo) { continue; }
+                if (combo is null)
+                {
+                    hotkeyService.Unregister(action);
+                    registered[action] = null;
+                }
+                else if (hotkeyService.Register(action, combo, ShortcutScopes.For(action)) == HotkeyResult.Ok)
+                {
+                    registered[action] = combo;
+                }
+                else
+                {
+                    log.Warn("Hotkeys", $"Could not register shortcut for {action}; retaining previous binding.");
+                    restoringShortcut = true;
+                    try { shortcuts.Set(action, previous); }
+                    finally { restoringShortcut = false; }
+                }
+            }
+        };
 
         hotkeyService.SetScopeActive(HotkeyScope.Always, true);
         modeEffects.HotkeyService = hotkeyService;
@@ -138,11 +188,17 @@ public partial class App : Application
         _toolbarWindow = toolbarWindow;
         _hotkeyService = hotkeyService;
         _styleStore = styleStore;
+        _settingsStore = settingsStore;
+        _settingsBinding = settingsBinding;
 
         displayService.DisplaysChanged += (_, _) =>
         {
             toolOptions.OnDisplayChanged();
-            Dispatcher.Invoke(ReconcileAndReorder);
+            Dispatcher.Invoke(() =>
+            {
+                ReconcileAndReorder();
+                mode.Reapply();
+            });
         };
 
         ReconcileAndReorder();
@@ -153,6 +209,8 @@ public partial class App : Application
     {
         // Tool options popup spec §12: flush on exit, not just on the 300ms debounce.
         _styleStore?.Flush();
+        _settingsBinding?.Dispose();
+        _settingsStore?.Dispose();
         base.OnExit(e);
     }
 }

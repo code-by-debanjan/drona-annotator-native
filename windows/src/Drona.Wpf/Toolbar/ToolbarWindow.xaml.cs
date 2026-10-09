@@ -9,6 +9,8 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using Drona.Core.Abstractions;
 using Drona.Core.Application.ToolOptions;
+using Drona.Core.Application.Settings;
+using Drona.Core.Application.Shortcuts;
 using Drona.Core.Domain.Displays;
 using Drona.Core.Domain.Geometry;
 using Drona.Core.Domain.Input;
@@ -41,6 +43,7 @@ public partial class ToolbarWindow : Window
     private readonly ToolbarGate _gate;
     private readonly ToolOptionsController _toolOptions;
     private readonly IDisplayService _displayService;
+    private readonly ShortcutMap _shortcuts;
     private readonly ToolOptionsPopup _popup;
     private readonly Dictionary<ToolEnum, RadioButton> _toolButtons = [];
     private ToggleButton? _hideAnnotationsButton;
@@ -55,7 +58,9 @@ public partial class ToolbarWindow : Window
         ToolbarGate gate,
         ToolOptionsController toolOptions,
         ToolStyleStore styleStore,
-        IDisplayService displayService)
+        IDisplayService displayService,
+        ToolbarSettings? savedToolbar = null,
+        ShortcutMap? shortcuts = null)
     {
         InitializeComponent();
         _controller = controller;
@@ -63,10 +68,21 @@ public partial class ToolbarWindow : Window
         _gate = gate;
         _toolOptions = toolOptions;
         _displayService = displayService;
+        _shortcuts = shortcuts ?? new ShortcutMap(DefaultShortcuts.Windows);
         DataContext = viewModel;
 
-        Left = (primaryDisplay.Bounds.X / primaryDisplay.Scale) + 24;
-        Top = (primaryDisplay.Bounds.Y / primaryDisplay.Scale) + 24;
+        var position = savedToolbar ?? new ToolbarSettings { X = 24, Y = 24 };
+        MaxWidth = primaryDisplay.Bounds.Width / primaryDisplay.Scale;
+        MaxHeight = primaryDisplay.Bounds.Height / primaryDisplay.Scale;
+        var initialPosition = ToolbarPlacement.Restore(position, primaryDisplay, 1, 1);
+        Left = initialPosition.X;
+        Top = initialPosition.Y;
+        Loaded += (_, _) =>
+        {
+            var restored = ToolbarPlacement.Restore(position, primaryDisplay, ActualWidth, ActualHeight);
+            Left = restored.X;
+            Top = restored.Y;
+        };
 
         BuildContent();
         ApplyLayout();
@@ -96,6 +112,13 @@ public partial class ToolbarWindow : Window
             else if (e.PropertyName is nameof(ToolbarViewModel.IsDimmed) or nameof(ToolbarViewModel.IsCollapsed))
             {
                 ApplyIdleState();
+            }
+            else if (e.PropertyName == nameof(ToolbarViewModel.CurrentTool))
+            {
+                foreach (var (tool, button) in _toolButtons)
+                {
+                    button.IsChecked = tool == _viewModel.CurrentTool;
+                }
             }
         };
     }
@@ -129,6 +152,7 @@ public partial class ToolbarWindow : Window
             };
             AutomationProperties.SetName(button, $"Tool: {name}");
             button.Checked += (_, _) => _viewModel.SelectToolCommand.Execute(tool);
+            _shortcuts.Changed += (_, _) => button.ToolTip = MakeTooltip(name, Shortcut(action), "Double-click for options");
 
             // Tool options popup spec §5.2/§5.3: open on the SECOND pointer-up (not pointer-down).
             // MouseButtonEventArgs.ClickCount on the UP event is unreliable here (observed stuck at
@@ -237,6 +261,7 @@ public partial class ToolbarWindow : Window
     {
         var locked = _gate.IsLocked;
         RootPanel.IsEnabled = !locked;
+        ToolbarViewport.IsEnabled = !locked;
         LockShield.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
 
         var ownerButton = locked && _gate.OwnerTool is { } owner && _toolButtons.TryGetValue(owner, out var found) ? found : null;
@@ -459,8 +484,7 @@ public partial class ToolbarWindow : Window
         return button;
     }
 
-    private static string? Shortcut(AppAction action) =>
-        DefaultShortcuts.Windows.TryGetValue(action, out var combo) ? combo?.ToString() : null;
+    private string? Shortcut(AppAction action) => _shortcuts.Get(action)?.ToString();
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {

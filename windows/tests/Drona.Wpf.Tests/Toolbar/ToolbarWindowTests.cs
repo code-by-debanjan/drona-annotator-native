@@ -2,9 +2,11 @@ using System.Windows;
 using System.Windows.Controls.Primitives;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using Drona.Core.Abstractions;
 using Drona.Core.Application;
 using Drona.Core.Application.ToolOptions;
+using Drona.Core.Application.Settings;
 using Drona.Core.Domain.Displays;
 using Drona.Core.Domain.History;
 using Drona.Wpf.Toolbar;
@@ -62,6 +64,37 @@ public class ToolbarWindowTests
 
     private static ToolbarViewModel MakeViewModel() =>
         new(new ToolController(CoreStyle.Create(Swatches.All[0], 1.0, 4, 24)), new UndoCoordinator(), new DisplayCanvasStore(), new ModeController(new NoopModeEffects()));
+
+    [WpfFact]
+    public async Task Saved_vertical_toolbar_is_restored_fully_inside_the_display()
+    {
+        var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 320, 240), 1, true);
+        var saved = new ToolbarSettings { Layout = ToolbarLayout.Vertical, DisplayId = "removed", X = 9000, Y = -50 };
+        var selectedDisplay = ToolbarPlacement.ResolveDisplay(saved, [display]);
+        var model = MakeViewModel();
+        model.Layout = saved.Layout;
+        var gate = new Drona.Core.Application.ToolOptions.ToolbarGate();
+        var window = new ToolbarWindow(model, new RecordingWindowController(), selectedDisplay, gate,
+            new ToolOptionsController(gate), model.StyleStore, new FakeDisplayService(display), saved);
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.InRange(window.Left, 0, 320 - window.ActualWidth);
+            Assert.InRange(window.Top, 0, 240 - window.ActualHeight);
+            Assert.True(window.ActualHeight <= 240);
+            var root = Assert.IsType<Grid>(window.Content);
+            var viewport = Assert.IsType<ScrollViewer>(root.Children[0]);
+            gate.Lock(Tool.Arrow);
+            Assert.False(viewport.IsEnabled);
+            gate.Unlock();
+            Assert.True(viewport.IsEnabled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 
     private sealed class NoopModeEffects : IModeEffects
     {

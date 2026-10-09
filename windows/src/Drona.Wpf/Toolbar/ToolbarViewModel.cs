@@ -3,8 +3,10 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Drona.Core.Application;
 using Drona.Core.Application.ToolOptions;
+using Drona.Core.Application.Settings;
 using Drona.Core.Domain.History;
 using SwatchColor = Drona.Core.Domain.Style.SwatchColor;
+using ThemeMode = Drona.Core.Application.Settings.ThemeMode;
 
 namespace Drona.Wpf.Toolbar;
 
@@ -67,6 +69,12 @@ public sealed partial class ToolbarViewModel : ObservableObject
     // Roadmap Scenario 15 (TBR-3).
     [ObservableProperty]
     public partial ToolbarLayout Layout { get; set; }
+
+    [ObservableProperty]
+    public partial ThemeMode Theme { get; set; }
+
+    [ObservableProperty]
+    public partial bool FrozenBackground { get; set; } = true;
 
     [ObservableProperty]
     public partial bool IsDimmed { get; set; }

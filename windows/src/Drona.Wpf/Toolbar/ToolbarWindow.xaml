@@ -208,18 +208,18 @@
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
     </Window.Resources>
+    <Grid>
+    <ScrollViewer x:Name="ToolbarViewport" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" CanContentScroll="False">
     <StackPanel x:Name="OuterPanel" Orientation="Horizontal">
         <Grid x:Name="BarHost">
             <Border x:Name="BarBorder" Background="{StaticResource Tb.Bg}" BorderBrush="{StaticResource Tb.Border}" BorderThickness="1"
                     CornerRadius="16" Padding="8,6">
                 <StackPanel x:Name="RootPanel" Orientation="Horizontal" />
             </Border>
-            <!-- Tool options popup spec §7.5: hit-test shield above the bar while a popup is open -
-                 swallows clicks (cueing the popup instead of doing anything) and shows a plain arrow
-                 cursor; RootPanel.IsEnabled=False already blocks real interaction, this just catches
-                 the click so a "blocked click" cue can be shown instead of it silently going nowhere. -->
-            <Border x:Name="LockShield" Background="Transparent" Visibility="Collapsed" Cursor="Arrow" />
         </Grid>
     </StackPanel>
+    </ScrollViewer>
+    <Border x:Name="LockShield" Background="Transparent" Visibility="Collapsed" Cursor="Arrow" />
+    </Grid>
 </Window>
 

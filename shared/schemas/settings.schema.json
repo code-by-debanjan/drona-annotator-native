@@ -25,6 +25,18 @@
     },
     "theme": { "type": "string", "enum": ["System", "Light", "Dark"] },
     "frozenBackground": { "type": "boolean" },
+    "toolStyles": {
+      "type": "object",
+      "description": "Per-tool popup values. Weight is font size for Text; missing tools inherit the global weight/fontSize and opacity.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "weight": { "type": "number", "minimum": 1, "maximum": 72 },
+          "opacity": { "type": "number", "minimum": 0.1, "maximum": 1.0 }
+        }
+      }
+    },
     "shortcuts": {
       "type": "object",
       "additionalProperties": { "type": ["string", "null"] }
