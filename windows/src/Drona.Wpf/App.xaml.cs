@@ -19,6 +19,7 @@ using Drona.Wpf.Composition;
 using Drona.Wpf.Overlay;
 using Drona.Wpf.Toolbar;
 using Drona.Wpf.Themes;
+using Drona.Wpf.Settings;
 using DefaultShortcuts = Drona.Core.Domain.Input.DefaultShortcuts;
 using CoreStyle = Drona.Core.Domain.Style.Style;
 using Swatches = Drona.Core.Domain.Style.Swatches;
@@ -40,6 +41,9 @@ public partial class App : Application
     private JsonSettingsStore? _settingsStore;
     private SettingsBinding? _settingsBinding;
     private ThemeService? _themeService;
+    private ShortcutBindingCoordinator? _shortcutBindings;
+    private SettingsDialogService? _settingsDialog;
+    private SettingsTrayIcon? _trayIcon;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -118,51 +122,20 @@ public partial class App : Application
         // Scenario 14 (KEY-2): real global hotkeys. Always is active from startup (Spec 3.6);
         // Drawing follows ModeController through modeEffects.HotkeyService, assigned below.
         var hotkeyService = new WindowsHotkeyService(new Win32HotkeyNativeApi(), messageWindow, messageWindow.Handle);
-        var registered = new Dictionary<AppAction, KeyCombo?>();
-        foreach (var (action, combo) in shortcuts.Bindings)
+        var shortcutBindings = new ShortcutBindingCoordinator(shortcuts, hotkeyService);
+        var shortcutEditor = new ShortcutEditorViewModel(shortcuts, hotkeyService, shortcutBindings);
+        var settingsDialog = new SettingsDialogService(toolbarViewModel, toolbarWindow, shortcutEditor, shortcuts, controller, displayService, gate, settingsStore.Flush);
+        toolbarViewModel.SettingsRequested += () =>
         {
-            if (combo is null)
-            {
-                continue;
-            }
-
-            var result = hotkeyService.Register(action, combo, ShortcutScopes.For(action));
-            if (result != HotkeyResult.Ok)
-            {
-                log.Warn("Hotkeys", $"Could not register default shortcut for {action} ({combo}): {result}.");
-            }
-            else
-            {
-                registered[action] = combo;
-            }
-        }
-
-        var restoringShortcut = false;
-        shortcuts.Changed += (_, _) =>
-        {
-            if (restoringShortcut) { return; }
-            foreach (var (action, combo) in shortcuts.Bindings.ToArray())
-            {
-                registered.TryGetValue(action, out var previous);
-                if (previous == combo) { continue; }
-                if (combo is null)
-                {
-                    hotkeyService.Unregister(action);
-                    registered[action] = null;
-                }
-                else if (hotkeyService.Register(action, combo, ShortcutScopes.For(action)) == HotkeyResult.Ok)
-                {
-                    registered[action] = combo;
-                }
-                else
-                {
-                    log.Warn("Hotkeys", $"Could not register shortcut for {action}; retaining previous binding.");
-                    restoringShortcut = true;
-                    try { shortcuts.Set(action, previous); }
-                    finally { restoringShortcut = false; }
-                }
-            }
+            if (gate.IsLocked) { return; }
+            settingsDialog.Open();
         };
+        settingsDialog.Attach(toolbarWindow);
+        var trayIcon = new SettingsTrayIcon(Dispatcher, () =>
+        {
+            toolOptions.Close();
+            settingsDialog.Open();
+        }, Shutdown);
 
         hotkeyService.SetScopeActive(HotkeyScope.Always, true);
         modeEffects.HotkeyService = hotkeyService;
@@ -179,12 +152,22 @@ public partial class App : Application
         mode.Handle(ModeEvent.ShowToolbar);
 
         var hotkeyRouter = new HotkeyActionRouter(toolbarViewModel, mode, gate, toolOptions);
-        hotkeyService.Pressed += (_, action) => hotkeyRouter.Handle(action);
+        hotkeyService.Pressed += (_, action) =>
+        {
+            if (settingsDialog.IsOpen && action == AppAction.ExitDrawing)
+            {
+                settingsDialog.HandleEscape();
+                return;
+            }
+            hotkeyRouter.Handle(action);
+        };
 
         void ReconcileAndReorder()
         {
             overlayManager.Reconcile(displayService.GetDisplays());
+            foreach (var overlay in overlayManager.Windows.Values.OfType<Window>()) { settingsDialog.Attach(overlay); }
             toolbarWindow.BringToFront(); // Spec 3.4: layer order overlays < toolbar < dialogs
+            settingsDialog.BringToFront();
         }
 
         var topmostWatcher = new TopmostWatcher(ReconcileAndReorder);
@@ -198,6 +181,9 @@ public partial class App : Application
         _styleStore = styleStore;
         _settingsStore = settingsStore;
         _settingsBinding = settingsBinding;
+        _shortcutBindings = shortcutBindings;
+        _settingsDialog = settingsDialog;
+        _trayIcon = trayIcon;
 
         displayService.DisplaysChanged += (_, _) =>
         {
@@ -206,6 +192,8 @@ public partial class App : Application
             {
                 ReconcileAndReorder();
                 mode.Reapply();
+                settingsDialog.DisplaysChanged();
+                settingsDialog.BringToFront();
             });
         };
 
@@ -215,11 +203,15 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _settingsDialog?.Dispose();
+        _trayIcon?.Dispose();
+        _shortcutBindings?.Dispose();
         // Tool options popup spec §12: flush on exit, not just on the 300ms debounce.
         _styleStore?.Flush();
         _settingsBinding?.Dispose();
         _settingsStore?.Dispose();
         _themeService?.Dispose();
+        _hotkeyService?.Dispose();
         base.OnExit(e);
     }
 }

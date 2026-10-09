@@ -9,6 +9,21 @@ namespace Drona.Core.Tests.Application;
 
 public class SettingsTests
 {
+    [Fact]
+    public void Light_is_default_but_an_explicit_saved_theme_is_preserved()
+    {
+        Assert.Equal(ThemeMode.Light, new AppSettings().Normalize().Theme);
+        using var paths = new TestPaths();
+        File.WriteAllText(paths.SettingsFilePath, "{\"schemaVersion\":1}");
+        using (var store = new JsonSettingsStore(paths, new TestLog()))
+        {
+            Assert.Equal(ThemeMode.Light, store.Current.Theme);
+        }
+        File.WriteAllText(paths.SettingsFilePath, "{\"schemaVersion\":1,\"theme\":\"System\"}");
+        using var existing = new JsonSettingsStore(paths, new TestLog());
+        Assert.Equal(ThemeMode.System, existing.Current.Theme);
+    }
+
     private sealed class TestPaths : IAppPaths, IDisposable
     {
         public string AppDataDirectory { get; } = Path.Combine(Path.GetTempPath(), "DronaSettingsTests", Guid.NewGuid().ToString());

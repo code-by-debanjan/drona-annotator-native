@@ -4,17 +4,17 @@
 winexe
 C#
 .cs
-C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows\
+c:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows\
 Drona.Wpf
 none
 false
 TRACE;RELEASE;NET;NET10_0;NETCOREAPP;WINDOWS;WINDOWS7_0;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NET9_0_OR_GREATER;NET10_0_OR_GREATER;NETCOREAPP1_0_OR_GREATER;NETCOREAPP1_1_OR_GREATER;NETCOREAPP2_0_OR_GREATER;NETCOREAPP2_1_OR_GREATER;NETCOREAPP2_2_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER;WINDOWS7_0_OR_GREATER
-C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\App.xaml
-81836491146
+c:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\App.xaml
+91632580002
 
-30907279262
-209-897288107
-Overlay\CursorIndicator.xaml;Overlay\OverlayWindow.xaml;Themes\Controls.xaml;Themes\Tokens.Dark.xaml;Themes\Tokens.Light.xaml;Toolbar\Controls\DialSlider.xaml;Toolbar\ToolbarWindow.xaml;Toolbar\ToolOptionsPopup.xaml;
+362080920922
+216-1777034083
+Overlay\CursorIndicator.xaml;Overlay\OverlayWindow.xaml;Settings\SettingsWindow.xaml;Themes\Controls.xaml;Themes\Tokens.Dark.xaml;Themes\Tokens.Light.xaml;Toolbar\Controls\DialSlider.xaml;Toolbar\ToolbarWindow.xaml;Toolbar\ToolOptionsPopup.xaml;
 
 False
 

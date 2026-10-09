@@ -53,8 +53,8 @@
           "framework": "net10.0-windows7.0",
           "targetAlias": "net10.0-windows",
           "projectReferences": {
-            "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
-              "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj"
+            "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
+              "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj"
             }
           }
         }

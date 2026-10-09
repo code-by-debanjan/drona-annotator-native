@@ -23,7 +23,7 @@
         "y": { "type": "number" }
       }
     },
-    "theme": { "type": "string", "enum": ["System", "Light", "Dark"] },
+    "theme": { "type": "string", "enum": ["System", "Light", "Dark"], "default": "Light" },
     "frozenBackground": { "type": "boolean" },
     "toolStyles": {
       "type": "object",

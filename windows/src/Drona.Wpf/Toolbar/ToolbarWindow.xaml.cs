@@ -108,6 +108,7 @@ public partial class ToolbarWindow : Window
             if (e.PropertyName == nameof(ToolbarViewModel.Layout))
             {
                 ApplyLayout();
+                ClampAfterLayoutChange();
             }
             else if (e.PropertyName is nameof(ToolbarViewModel.IsDimmed) or nameof(ToolbarViewModel.IsCollapsed))
             {
@@ -189,9 +190,9 @@ public partial class ToolbarWindow : Window
 
         AddDivider();
 
-        AddActionButton(ToolbarIcons.Undo(), "Undo", Shortcut(AppAction.Undo), _viewModel.UndoCommand, () => _viewModel.CanUndo);
-        AddActionButton(ToolbarIcons.Redo(), "Redo", Shortcut(AppAction.Redo), _viewModel.RedoCommand, () => _viewModel.CanRedo);
-        AddActionButton(ToolbarIcons.Trash(), "Clear all", Shortcut(AppAction.ClearAll), _viewModel.ClearAllCommand, () => _viewModel.HasShapes);
+        AddActionButton(ToolbarIcons.Undo(), "Undo", Shortcut(AppAction.Undo), _viewModel.UndoCommand, () => _viewModel.CanUndo, AppAction.Undo);
+        AddActionButton(ToolbarIcons.Redo(), "Redo", Shortcut(AppAction.Redo), _viewModel.RedoCommand, () => _viewModel.CanRedo, AppAction.Redo);
+        AddActionButton(ToolbarIcons.Trash(), "Clear all", Shortcut(AppAction.ClearAll), _viewModel.ClearAllCommand, () => _viewModel.HasShapes, AppAction.ClearAll);
 
         AddDivider();
 
@@ -209,6 +210,7 @@ public partial class ToolbarWindow : Window
             IsChecked = _viewModel.IsClickThroughOn,
         };
         AutomationProperties.SetName(_hideAnnotationsButton, "Hide annotations");
+        _shortcuts.Changed += (_, _) => _hideAnnotationsButton.ToolTip = MakeTooltip("Hide annotations", Shortcut(AppAction.ToggleClickThrough));
         _viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ToolbarViewModel.IsClickThroughOn))
@@ -228,7 +230,7 @@ public partial class ToolbarWindow : Window
         AutomationProperties.SetName(freezeBackground, "Freeze background (coming soon)");
         RootPanel.Children.Add(freezeBackground);
 
-        AddActionButton(ToolbarIcons.Settings(), "Settings", Shortcut(AppAction.OpenSettings), _viewModel.OpenSettingsCommand);
+        AddActionButton(ToolbarIcons.Settings(), "Settings", Shortcut(AppAction.OpenSettings), _viewModel.OpenSettingsCommand, action: AppAction.OpenSettings);
 
         AddDivider();
 
@@ -260,6 +262,7 @@ public partial class ToolbarWindow : Window
     private void ApplyLockVisuals()
     {
         var locked = _gate.IsLocked;
+        _viewModel.SetInteractionLocked(locked);
         RootPanel.IsEnabled = !locked;
         ToolbarViewport.IsEnabled = !locked;
         LockShield.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
@@ -400,7 +403,7 @@ public partial class ToolbarWindow : Window
     // ApplyLockVisuals skips them.
     private void AddDivider() => RootPanel.Children.Add(new Border { Style = (WpfStyle)FindResource("DividerStyle"), Tag = "NoDim" });
 
-    private void AddActionButton(FrameworkElement icon, string name, string? shortcut, ICommand command, Func<bool>? isAvailable = null)
+    private void AddActionButton(FrameworkElement icon, string name, string? shortcut, ICommand command, Func<bool>? isAvailable = null, AppAction? action = null)
     {
         var button = new Button
         {
@@ -410,6 +413,10 @@ public partial class ToolbarWindow : Window
             ToolTip = MakeTooltip(name, shortcut),
         };
         AutomationProperties.SetName(button, name);
+        if (action is { } shortcutAction)
+        {
+            _shortcuts.Changed += (_, _) => button.ToolTip = MakeTooltip(name, Shortcut(shortcutAction));
+        }
 
         if (isAvailable is not null)
         {
@@ -473,20 +480,38 @@ public partial class ToolbarWindow : Window
 
     private RadioButton MakeSwatchButton(SwatchColor swatch)
     {
+        var action = (AppAction)((int)AppAction.SelectColor1 + Swatches.All.ToList().IndexOf(swatch));
         var button = new RadioButton
         {
             Style = (WpfStyle)FindResource("SwatchButtonStyle"),
             GroupName = "Colors",
             Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(swatch.Hex)),
             IsChecked = Equals(swatch, _viewModel.CurrentColor),
-            ToolTip = MakeTooltip(swatch.Name, swatch.DefaultKey),
+            ToolTip = MakeTooltip(swatch.Name, Shortcut(action)),
         };
         AutomationProperties.SetName(button, $"Color: {swatch.Name}");
         button.Checked += (_, _) => _viewModel.SelectColorCommand.Execute(swatch);
+        _shortcuts.Changed += (_, _) => button.ToolTip = MakeTooltip(swatch.Name, Shortcut(action));
         return button;
     }
 
     private string? Shortcut(AppAction action) => _shortcuts.Get(action)?.ToString();
+
+    private void ClampAfterLayoutChange()
+    {
+        if (Hwnd == nint.Zero || _viewModel.IsCollapsed) { return; }
+        UpdateLayout();
+        var anchor = GetScreenRect(this) with { Width = 1, Height = 1 };
+        var displays = _displayService.GetDisplays();
+        var display = displays.FirstOrDefault(candidate => Contains(candidate.Bounds, anchor)) ?? displays.First(candidate => candidate.IsPrimary);
+        MaxWidth = display.Bounds.Width / display.Scale;
+        MaxHeight = display.Bounds.Height / display.Scale;
+        UpdateLayout();
+        var position = new ToolbarSettings { X = Left - display.Bounds.X / display.Scale, Y = Top - display.Bounds.Y / display.Scale };
+        var placed = ToolbarPlacement.Restore(position, display, ActualWidth, ActualHeight);
+        Left = placed.X;
+        Top = placed.Y;
+    }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {

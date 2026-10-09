@@ -225,6 +225,25 @@ public class ToolbarViewModelTests
         Assert.True(viewModel.IsCollapsed);
     }
 
+    [Fact]
+    public void A_locked_toolbar_ignores_hover_and_idle_collapse_until_unlocked()
+    {
+        var (viewModel, mode, timer) = MakeWithFakeIdleTimer();
+        mode.Handle(ModeEvent.ShowToolbar);
+        mode.Handle(ModeEvent.ToggleClickThrough);
+        viewModel.SetInteractionLocked(true);
+        var restarts = timer.RestartCount;
+        timer.RaiseElapsed();
+        viewModel.NotifyActivity();
+        Assert.False(viewModel.IsCollapsed);
+        Assert.True(viewModel.IsDimmed);
+        Assert.Equal(restarts, timer.RestartCount);
+        viewModel.SetInteractionLocked(false);
+        Assert.Equal(restarts + 1, timer.RestartCount);
+        timer.RaiseElapsed();
+        Assert.True(viewModel.IsCollapsed);
+    }
+
     // Roadmap Scenario 15 acceptance: "when the pointer hovers it, then it expands."
     [Fact]
     public void NotifyActivity_expands_the_collapsed_toolbar_and_restarts_the_idle_timer()

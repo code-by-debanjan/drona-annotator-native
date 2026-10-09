@@ -30,7 +30,7 @@ public sealed record AppSettings
     public double FontSize { get; init; } = 24;
     public double Opacity { get; init; } = 1;
     public ToolbarSettings Toolbar { get; init; } = new();
-    public ThemeMode Theme { get; init; }
+    public ThemeMode Theme { get; init; } = ThemeMode.Light;
     public bool FrozenBackground { get; init; } = true;
     public Dictionary<string, string?> Shortcuts { get; init; } = [];
     public Dictionary<string, ToolStyleSetting> ToolStyles { get; init; } = [];
@@ -74,7 +74,7 @@ public sealed record AppSettings
             Weight = Clamp(Weight, 1, 20, 4, true),
             FontSize = Clamp(FontSize, 14, 72, 24, true),
             Opacity = Clamp(Opacity, 0.1, 1, 1),
-            Theme = Enum.IsDefined(Theme) ? Theme : ThemeMode.System,
+            Theme = Enum.IsDefined(Theme) ? Theme : ThemeMode.Light,
             Toolbar = toolbar with
             {
                 Layout = Enum.IsDefined(toolbar.Layout) ? toolbar.Layout : ToolbarLayout.Horizontal,

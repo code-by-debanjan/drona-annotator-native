@@ -66,6 +66,29 @@ public class ToolbarWindowTests
         new(new ToolController(CoreStyle.Create(Swatches.All[0], 1.0, 4, 24)), new UndoCoordinator(), new DisplayCanvasStore(), new ModeController(new NoopModeEffects()));
 
     [WpfFact]
+    public async Task Changing_layout_keeps_the_toolbar_inside_a_short_display()
+    {
+        var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 320, 240), 1, true);
+        var model = MakeViewModel();
+        var gate = new ToolbarGate();
+        var window = new ToolbarWindow(model, new RecordingWindowController(), display, gate,
+            new ToolOptionsController(gate), model.StyleStore, new FakeDisplayService(display));
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            model.Layout = ToolbarLayout.Vertical;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.InRange(window.Left, 0, 320 - window.ActualWidth);
+            Assert.InRange(window.Top, 0, 240 - window.ActualHeight);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [WpfFact]
     public async Task Saved_vertical_toolbar_is_restored_fully_inside_the_display()
     {
         var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 320, 240), 1, true);

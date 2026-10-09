@@ -8,6 +8,7 @@
     { "id": "C-TOOL-5", "rule": "Style is fixed on each shape at creation", "section": "3.2" },
     { "id": "C-SET-3", "rule": "Themes (System, Light, Dark); the swatches never change", "section": "3.10" },
     { "id": "C-SET-2", "rule": "Persistence is atomic, debounced and migrates old versions; corrupt files are backed up", "section": "3.11" },
+    { "id": "C-SET-1", "rule": "The settings sections (no Screens section)", "section": "3.10" },
     { "id": "C-KEY-2", "rule": "Default bindings per OS", "section": "3.6" },
     { "id": "C-KEY-3", "rule": "Duplicate and reserved combos are rejected", "section": "3.6" },
     { "id": "C-KEY-1", "rule": "The Drawing scope is registered only in Drawing states", "section": "3.6" },

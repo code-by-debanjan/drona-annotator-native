@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\Drona.Wpf.csproj": {}
+    "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\Drona.Wpf.csproj": {}
   },
   "projects": {
-    "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
+    "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj",
+        "projectUniqueName": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj",
         "projectName": "Drona.Core",
-        "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj",
+        "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj",
         "packagesPath": "C:\\Users\\Debanjan.B\\.nuget\\packages\\",
-        "outputPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\obj\\",
+        "outputPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\obj\\",
         "projectStyle": "PackageReference",
         "centralPackageVersionsManagementEnabled": true,
         "configFilePaths": [
@@ -349,14 +349,14 @@
         }
       }
     },
-    "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj": {
+    "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj",
+        "projectUniqueName": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj",
         "projectName": "Drona.Windows.Interop",
-        "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj",
+        "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj",
         "packagesPath": "C:\\Users\\Debanjan.B\\.nuget\\packages\\",
-        "outputPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\obj\\",
+        "outputPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\obj\\",
         "projectStyle": "PackageReference",
         "centralPackageVersionsManagementEnabled": true,
         "configFilePaths": [
@@ -373,8 +373,8 @@
             "framework": "net10.0-windows7.0",
             "targetAlias": "net10.0-windows",
             "projectReferences": {
-              "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
-                "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj"
+              "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
+                "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj"
               }
             }
           }
@@ -698,14 +698,14 @@
         }
       }
     },
-    "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\Drona.Wpf.csproj": {
+    "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\Drona.Wpf.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\Drona.Wpf.csproj",
+        "projectUniqueName": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\Drona.Wpf.csproj",
         "projectName": "Drona.Wpf",
-        "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\Drona.Wpf.csproj",
+        "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\Drona.Wpf.csproj",
         "packagesPath": "C:\\Users\\Debanjan.B\\.nuget\\packages\\",
-        "outputPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\obj\\",
+        "outputPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\obj\\",
         "projectStyle": "PackageReference",
         "centralPackageVersionsManagementEnabled": true,
         "configFilePaths": [
@@ -722,11 +722,11 @@
             "framework": "net10.0-windows7.0",
             "targetAlias": "net10.0-windows",
             "projectReferences": {
-              "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
-                "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj"
+              "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
+                "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj"
               },
-              "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj": {
-                "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj"
+              "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj": {
+                "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj"
               }
             }
           }
@@ -777,6 +777,9 @@
           "frameworkReferences": {
             "Microsoft.NETCore.App": {
               "privateAssets": "all"
+            },
+            "Microsoft.WindowsDesktop.App.WindowsForms": {
+              "privateAssets": "none"
             },
             "Microsoft.WindowsDesktop.App.WPF": {
               "privateAssets": "none"

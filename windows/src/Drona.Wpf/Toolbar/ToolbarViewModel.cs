@@ -24,6 +24,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     private readonly ModeController _mode;
     private readonly IIdleTimer _idleTimer;
     private readonly ToolStyleStore _styleStore;
+    private bool _interactionLocked;
 
     public ToolbarViewModel(ToolController tool, UndoCoordinator undo, DisplayCanvasStore store, ModeController mode, IIdleTimer? idleTimer = null, ToolStyleStore? styleStore = null)
     {
@@ -32,7 +33,10 @@ public sealed partial class ToolbarViewModel : ObservableObject
         _store = store;
         _mode = mode;
         _idleTimer = idleTimer ?? new DispatcherIdleTimer(TimeSpan.FromMilliseconds(CollapseIdleMilliseconds));
-        _idleTimer.Elapsed += (_, _) => IsCollapsed = true;
+        _idleTimer.Elapsed += (_, _) =>
+        {
+            if (!_interactionLocked) { IsCollapsed = true; }
+        };
         _styleStore = styleStore ?? new ToolStyleStore();
 
         CurrentTool = tool.CurrentTool;
@@ -71,7 +75,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     public partial ToolbarLayout Layout { get; set; }
 
     [ObservableProperty]
-    public partial ThemeMode Theme { get; set; }
+    public partial ThemeMode Theme { get; set; } = ThemeMode.Light;
 
     [ObservableProperty]
     public partial bool FrozenBackground { get; set; } = true;
@@ -129,7 +133,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     // keeps it expanded and restarts the idle-to-collapse countdown; a no-op in every other state.
     public void NotifyActivity()
     {
-        if (_mode.Current != AppMode.ClickThroughWithToolbar)
+        if (_interactionLocked || _mode.Current != AppMode.ClickThroughWithToolbar)
         {
             return;
         }
@@ -137,6 +141,14 @@ public sealed partial class ToolbarViewModel : ObservableObject
         IsDimmed = false;
         IsCollapsed = false;
         _idleTimer.Restart();
+    }
+
+    public void SetInteractionLocked(bool locked)
+    {
+        if (_interactionLocked == locked) { return; }
+        _interactionLocked = locked;
+        if (locked) { _idleTimer.Stop(); }
+        else if (_mode.Current == AppMode.ClickThroughWithToolbar) { _idleTimer.Restart(); }
     }
 
     // Dims immediately on entering ClickThroughWithToolbar (Spec 3.5); the idle timer then
@@ -148,7 +160,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
         if (_mode.Current == AppMode.ClickThroughWithToolbar)
         {
             IsDimmed = true;
-            _idleTimer.Restart();
+            if (!_interactionLocked) { _idleTimer.Restart(); }
         }
         else
         {
@@ -164,11 +176,10 @@ public sealed partial class ToolbarViewModel : ObservableObject
     [RelayCommand]
     private void Quit() => Application.Current.Shutdown();
 
+    public event Action? SettingsRequested;
+
     [RelayCommand]
-    private void OpenSettings()
-    {
-        // No SettingsWindow yet (Scenario 19).
-    }
+    private void OpenSettings() => SettingsRequested?.Invoke();
 
     [RelayCommand]
     private void SaveScreenshot()

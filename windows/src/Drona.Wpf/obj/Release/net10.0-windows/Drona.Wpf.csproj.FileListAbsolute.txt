@@ -69,3 +69,6 @@ c:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0
 c:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Themes\Controls.baml
 c:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Themes\Tokens.Dark.baml
 c:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Themes\Tokens.Light.baml
+c:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Settings\SettingsWindow.g.cs
+c:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows\GeneratedInternalTypeHelper.g.cs
+c:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows\Settings\SettingsWindow.baml

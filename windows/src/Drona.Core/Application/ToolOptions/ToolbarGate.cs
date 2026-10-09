@@ -11,7 +11,7 @@ public sealed class ToolbarGate
 
     public event Action? LockChanged;
 
-    public void Lock(Tool owner)
+    public void Lock(Tool? owner = null)
     {
         IsLocked = true;
         OwnerTool = owner;

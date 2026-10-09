@@ -1,0 +1,234 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Drona.Core.Abstractions;
+using Drona.Core.Application;
+using Drona.Core.Application.ToolOptions;
+using Drona.Core.Application.Shortcuts;
+using Drona.Core.Domain.Displays;
+using Drona.Core.Domain.History;
+using Drona.Core.Domain.Input;
+using Drona.Core.Domain.Style;
+using Drona.Wpf.Composition;
+using Drona.Wpf.Settings;
+using Drona.Wpf.Themes;
+using Drona.Wpf.Toolbar;
+using Xunit;
+using ThemeMode = Drona.Core.Application.Settings.ThemeMode;
+
+namespace Drona.Wpf.Tests.Settings;
+
+public class SettingsWindowTests
+{
+    [WpfFact]
+    public async Task Settings_locks_toolbar_and_hotkey_actions_until_closed()
+    {
+        var controller = new Controller();
+        var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var displays = new Displays(display);
+        var store = new DisplayCanvasStore();
+        var tool = new ToolController(Drona.Core.Domain.Style.Style.Create(Swatches.All[0], 1, 4, 24));
+        var mode = new ModeController(new ModeEffects());
+        var model = new ToolbarViewModel(tool, new UndoCoordinator(), store, mode);
+        var map = new ShortcutMap(DefaultShortcuts.Windows);
+        var hotkeys = new Hotkeys();
+        var gate = new ToolbarGate();
+        var options = new ToolOptionsController(gate);
+        using var bindings = new ShortcutBindingCoordinator(map, hotkeys);
+        var editor = new ShortcutEditorViewModel(map, hotkeys, bindings);
+        var owner = new ToolbarWindow(model, controller, display, gate, options, model.StyleStore, displays);
+        using var service = new SettingsDialogService(model, owner, editor, map, controller, displays, gate);
+        var router = new HotkeyActionRouter(model, mode, gate, options);
+        try
+        {
+            owner.Show();
+            service.Open();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(service.IsOpen);
+            Assert.True(gate.IsLocked);
+            Assert.Null(gate.OwnerTool);
+            var panel = (StackPanel)owner.FindName("RootPanel");
+            Assert.False(panel.IsEnabled);
+            Assert.Equal(Visibility.Visible, ((Border)owner.FindName("LockShield")).Visibility);
+            router.Handle(AppAction.ToolRectangle);
+            router.Handle(AppAction.SelectColor2);
+            router.Handle(AppAction.ToggleLayout);
+            router.Handle(AppAction.ToggleClickThrough);
+            Assert.Equal(Tool.Arrow, model.CurrentTool);
+            Assert.Equal(Swatches.All[0], model.CurrentColor);
+            Assert.Equal(ToolbarLayout.Horizontal, model.Layout);
+            Assert.Equal(AppMode.Background, mode.Current);
+            service.Open();
+            Assert.True(gate.IsLocked);
+            editor.BeginRecording(editor.Rows[0]);
+            service.HandleEscape();
+            Assert.True(service.IsOpen);
+            Assert.True(gate.IsLocked);
+            Assert.False(hotkeys.Suspended);
+            service.HandleEscape();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.False(service.IsOpen);
+            Assert.False(gate.IsLocked);
+            Assert.True(panel.IsEnabled);
+            Assert.Equal(Visibility.Collapsed, ((Border)owner.FindName("LockShield")).Visibility);
+            router.Handle(AppAction.ToolRectangle);
+            Assert.Equal(Tool.Rectangle, model.CurrentTool);
+        }
+        finally
+        {
+            service.Dispose();
+            owner.Close();
+        }
+    }
+
+    [WpfFact]
+    public void A_failed_settings_open_releases_the_toolbar_lock()
+    {
+        var controller = new Controller();
+        var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var displays = new Displays(display);
+        var model = new ToolbarViewModel(new ToolController(Drona.Core.Domain.Style.Style.Create(Swatches.All[0], 1, 4, 24)),
+            new UndoCoordinator(), new DisplayCanvasStore(), new ModeController(new ModeEffects()));
+        var map = new ShortcutMap(DefaultShortcuts.Windows);
+        var hotkeys = new Hotkeys();
+        var gate = new ToolbarGate();
+        var owner = new ToolbarWindow(model, controller, display, gate, new ToolOptionsController(gate), model.StyleStore, displays);
+        using var bindings = new ShortcutBindingCoordinator(map, hotkeys);
+        using var service = new SettingsDialogService(model, owner, new ShortcutEditorViewModel(map, hotkeys, bindings), map, controller, displays, gate);
+        try
+        {
+            Assert.Throws<InvalidOperationException>(service.Open);
+            Assert.False(gate.IsLocked);
+            Assert.True(((StackPanel)owner.FindName("RootPanel")).IsEnabled);
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    private sealed class Controller : IWindowController
+    {
+        public List<OverlayLayer> Layers { get; } = [];
+        public void Configure(nint hwnd, OverlayLayer layer) => Layers.Add(layer);
+        public void SetBounds(nint hwnd, DisplayInfo display) { }
+        public void SetClickThrough(nint hwnd, bool enabled) { }
+        public void SetActivatable(nint hwnd, bool activatable) { }
+        public void BringToFront(nint hwnd, OverlayLayer layer) { }
+        public IDisposable ExcludeFromCapture(nint hwnd) => throw new NotSupportedException();
+        public nint GetForegroundWindow() => nint.Zero;
+        public void RestoreForegroundWindow(nint hwnd) { }
+    }
+    private sealed class Displays(DisplayInfo display) : IDisplayService
+    {
+        public IReadOnlyList<DisplayInfo> GetDisplays() => [display];
+        public event EventHandler? DisplaysChanged { add { } remove { } }
+    }
+    private sealed class Hotkeys : IHotkeyService
+    {
+        public bool Suspended { get; private set; }
+        public HotkeyResult Register(AppAction action, KeyCombo combo, HotkeyScope scope) => HotkeyResult.Ok;
+        public void Unregister(AppAction action) { }
+        public void SetScopeActive(HotkeyScope scope, bool active) { }
+        public void SuspendAll() => Suspended = true;
+        public void ResumeAll() => Suspended = false;
+        public event EventHandler<AppAction>? Pressed { add { } remove { } }
+    }
+    private sealed class SystemTheme : ISystemThemeSource
+    {
+        public bool IsLight => true;
+        public bool IsHighContrast => false;
+        public event EventHandler? Changed { add { } remove { } }
+        public void Dispose() { }
+    }
+
+    // contract: C-SET-1,C-KEY-4
+    [WpfFact]
+    public async Task Four_sections_are_keyboard_reachable_recording_cancels_and_theme_choices_update_state()
+    {
+        var resources = new ResourceDictionary();
+        using var theme = new ThemeService(resources, new SystemTheme(), ThemeMode.Light);
+        var model = new ToolbarViewModel(new ToolController(Drona.Core.Domain.Style.Style.Create(Swatches.All[0], 1, 4, 24)),
+            new UndoCoordinator(), new DisplayCanvasStore(), new ModeController(new ModeEffects()));
+        var map = new ShortcutMap(DefaultShortcuts.Windows);
+        var hotkeys = new Hotkeys();
+        using var bindings = new ShortcutBindingCoordinator(map, hotkeys);
+        using var editor = new ShortcutEditorViewModel(map, hotkeys, bindings);
+        var owner = new Window { Left = 100, Top = 100, Width = 100, Height = 100 };
+        owner.Show();
+        var controller = new Controller();
+        var dialog = new SettingsWindow(model, editor, owner, controller,
+            new Displays(new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true)));
+        dialog.Resources.MergedDictionaries.Add(resources);
+        try
+        {
+            dialog.Show();
+            dialog.Activate();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Contains(OverlayLayer.Dialog, controller.Layers);
+            var sections = (TabControl)dialog.FindName("Sections");
+            Assert.Equal(new[] { "Shortcuts", "Appearance", "Layout", "Drawing" }, sections.Items.Cast<TabItem>().Select(tab => tab.Header));
+            var recorder = Descendants(dialog).OfType<ShortcutRecorder>().First();
+            Assert.True(recorder.Focus());
+            Assert.True(recorder.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
+            recorder.Command.Execute(recorder.CommandParameter);
+            Assert.True(hotkeys.Suspended);
+            dialog.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(dialog), 0, Key.Escape)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            Assert.False(hotkeys.Suspended);
+            Assert.True(dialog.IsVisible);
+            SaveScreenshot(dialog, "settings-shortcuts-light");
+            sections.SelectedIndex = 1;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var choices = Descendants(dialog).OfType<RadioButton>().ToArray();
+            Assert.Equal(3, choices.Length);
+            var dark = choices.Single(choice => Equals(choice.Content, "Dark"));
+            Assert.True(dark.Focus());
+            dark.IsChecked = true;
+            Assert.Equal(ThemeMode.Dark, model.Theme);
+            SaveScreenshot(dialog, "settings-light");
+            theme.SetMode(ThemeMode.Dark);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            SaveScreenshot(dialog, "settings-dark");
+            foreach (var tab in sections.Items.Cast<TabItem>())
+            {
+                tab.Focus();
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                Assert.True(tab.IsKeyboardFocusWithin || (tab.IsSelected && ((FrameworkElement)tab.Content).IsKeyboardFocusWithin),
+                    $"Keyboard focus did not reach {tab.Header}.");
+            }
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
+        }
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            yield return child;
+            foreach (var descendant in Descendants(child)) { yield return descendant; }
+        }
+    }
+
+    private static void SaveScreenshot(SettingsWindow dialog, string name)
+    {
+        var visual = (FrameworkElement)dialog.Content;
+        var image = new RenderTargetBitmap((int)visual.ActualWidth, (int)visual.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        image.Render(visual);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        var directory = Path.Combine(Path.GetTempPath(), "DronaThemeReview");
+        Directory.CreateDirectory(directory);
+        using var output = File.Create(Path.Combine(directory, name + ".png"));
+        encoder.Save(output);
+    }
+}

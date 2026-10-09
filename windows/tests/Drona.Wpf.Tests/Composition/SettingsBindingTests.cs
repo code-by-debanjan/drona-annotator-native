@@ -8,12 +8,53 @@ using Drona.Core.Domain.Input;
 using Drona.Core.Domain.Style;
 using Drona.Wpf.Composition;
 using Drona.Wpf.Toolbar;
+using Drona.Wpf.Settings;
 using Xunit;
 
 namespace Drona.Wpf.Tests.Composition;
 
 public class SettingsBindingTests
 {
+    private sealed class Hotkeys : IHotkeyService
+    {
+        public HotkeyResult Register(AppAction action, KeyCombo combo, HotkeyScope scope) => HotkeyResult.Ok;
+        public void Unregister(AppAction action) { }
+        public void SetScopeActive(HotkeyScope scope, bool active) { }
+        public void SuspendAll() { }
+        public void ResumeAll() { }
+        public event EventHandler<AppAction>? Pressed { add { } remove { } }
+    }
+
+    [Fact]
+    public void Every_action_rebound_through_the_editor_survives_a_restart()
+    {
+        using var paths = new TestPaths();
+        var expected = new Dictionary<AppAction, KeyCombo>();
+        using (var settings = new JsonSettingsStore(paths, new TestLog()))
+        {
+            var toolbar = MakeToolbar();
+            var map = new ShortcutMap(DefaultShortcuts.Windows);
+            using var persistence = new SettingsBinding(settings, toolbar, map);
+            var hotkeys = new Hotkeys();
+            using var coordinator = new ShortcutBindingCoordinator(map, hotkeys);
+            using var editor = new ShortcutEditorViewModel(map, hotkeys, coordinator);
+            var index = 0;
+            foreach (var row in editor.Rows)
+            {
+                var combo = new KeyCombo(ModifierKeys.Ctrl | ModifierKeys.Alt | ModifierKeys.Shift, KeyCode.A + index++);
+                editor.BeginRecording(row);
+                editor.Capture(combo);
+                Assert.Equal(string.Empty, editor.Status);
+                expected[row.Action] = combo;
+            }
+            settings.Flush();
+        }
+        using var reloaded = new JsonSettingsStore(paths, new TestLog());
+        var restoredMap = new ShortcutMap(DefaultShortcuts.Windows);
+        using var restoredBinding = new SettingsBinding(reloaded, MakeToolbar(), restoredMap);
+        foreach (var (action, combo) in expected) { Assert.Equal(combo, restoredMap.Get(action)); }
+    }
+
     private sealed class TestPaths : IAppPaths, IDisposable
     {
         public string AppDataDirectory { get; } = Path.Combine(Path.GetTempPath(), "DronaBindingTests", Guid.NewGuid().ToString());
