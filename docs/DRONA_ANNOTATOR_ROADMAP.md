@@ -2,7 +2,7 @@
 
 ### Scenario-by-scenario build plan: Windows in C# + WPF, macOS in Swift
 
-Version 0.5 (Native) · Draft · October 2026
+Version 0.7 (Native) · Draft · October 2026
 Companion to `DRONA_ANNOTATOR_TECH_SPEC.md` (called **Spec** below). References like "Spec 5.4.3" point to its sections.
 
 ---
@@ -14,8 +14,8 @@ Companion to `DRONA_ANNOTATOR_TECH_SPEC.md` (called **Spec** below). References 
 3. **Every scenario has the same shape:** a shared **Goal** and shared **Acceptance** criteria (both apps must pass them), then a **Windows (WPF)** block and a **macOS (Swift)** block, each with its own folders, implementation plan and checks.
 4. **Three phases:**
    - **Phase 0: macOS feasibility (first macOS work, scheduled for next year).** Do the small macOS part of Scenario 1 and the **macOS (Swift)** block of **Scenario 2**, including the **App Review submission**, before any other macOS scenario. It is delayed to next year because it needs a Mac and an Apple Developer Program membership, neither of which exist yet. Windows work proceeds now and is not blocked by it; once Mac access exists, Phase 0 runs before Scenario 3 onward for macOS, and the Mac plan is decided from its result.
-   - **Phase 1: Windows.** Do only the **Windows (WPF)** block of Scenarios 1 to 28. Skip the macOS blocks.
-   - **Phase 2: macOS (next year).** Do the **macOS (Swift)** block of Scenario 1 (the remaining steps) and of Scenarios 3 to 28, in the same order (Scenario 2 was done in Phase 0). Use the finished Windows app, `docs/PARITY.md` and `docs/PARITY-PENDING.md` as the reference for behavior.
+   - **Phase 1: Windows.** Do only the **Windows (WPF)** block of Scenarios 1 to 35. Skip the macOS blocks. Scenarios 1 to 28 end in the first release (Scenario 28); Scenarios 29 to 35 are the **final feature set** and end in the feature-complete release (see the final release gate after Scenario 35).
+   - **Phase 2: macOS (next year).** Do the **macOS (Swift)** block of Scenario 1 (the remaining steps) and of Scenarios 3 to 35, in the same order (Scenario 2 was done in Phase 0). Use the finished Windows app, `docs/PARITY.md` and `docs/PARITY-PENDING.md` as the reference for behavior.
 5. **Gates.** Scenario 2 is a spike for each OS. If it fails, stop, record the decision in `docs/DECISIONS.md`, and revisit the approach before building on top.
 6. **Acceptance criteria** use Given / When / Then, so they can become manual checks or automated tests.
 7. **Parity.** Any behavior that differs between the apps is written into `docs/PARITY.md` when the scenario is finished. If a scenario changes behavior, update Spec section 3 and the shared vectors **first**.
@@ -46,6 +46,7 @@ S: 1 to 3 days. M: 4 to 7 days. L: 1 to 2 weeks. XL: 2+ weeks. Planning guesses,
 - [ ] If behavior differs from the contract or from the other app: Spec section 3 (and 3.14, `rules.json`) and `docs/PARITY.md` are updated.
 - [ ] Tests carry the `// contract: C-XXXX-N` tags of the rules they cover, and the parity guard and coverage check pass in CI.
 - [ ] Key events of the scenario are written to the **local diagnostic log** (never content), and any self-check it needs exists.
+- [ ] If the scenario adds a setting: its default value, its entry in `settings.schema.json`, its place in the Settings dialog and a regression check with the setting **Off** all exist.
 - [ ] For scenarios listed in section 4 (Verification Plan): a **hands-on record** exists in `docs/qa/records/` (machine, OS build, monitors, steps, result). Synthetic clicks or keystrokes are not accepted as proof.
 
 ### 1.4 Working agreements
@@ -92,12 +93,21 @@ S: 1 to 3 days. M: 4 to 7 days. L: 1 to 2 weeks. XL: 2+ weeks. Planning guesses,
 | 26  | DSP-2  | Monitor hot-plug                                  | 8, 10          | M      | S      |      |
 | 27  | QA-1   | Hardening, accessibility, soak                    | 1 to 26        | L      | L      |      |
 | 28  | PKG-1  | Packaging, signing, release                       | 27             | L      | XL     |      |
+| 29  | SET-5  | Launch at login                                   | 19, 22, 28     | M      | S      |      |
+| 30  | TBR-5  | Custom color picker                               | 3, 10, 13, 17  | M      | M      |      |
+| 31  | SEL-1  | Select, move and delete a shape (setting)         | 4, 6, 12, 13, 17, 19 | L | L    |      |
+| 32  | CORE-4 | Per-display undo (setting)                        | 4, 10, 17, 19, 31 | S   | S      |      |
+| 33  | CAP-4  | Copy screenshot to the clipboard                  | 23, 24         | S      | S      |      |
+| 34  | WBD-1  | Whiteboard mode                                   | 4, 8, 9, 10, 12, 23, 26, 31, 32, 33 | L | M |  |
+| 35  | CAP-5  | Live background drawing without a full freeze (setting) | 19, 24, 25, 26, 34 | L | L | Yes (spike) |
 
 Scenario 2's macOS block is done first, in Phase 0, once a Mac and an Apple Developer Program membership exist (currently planned for next year); every other macOS block follows it in Phase 2.
 
 **Phase 0 exit (macOS feasibility):** the sandboxed spike has run from TestFlight, the App Review result is recorded in `docs/DECISIONS.md`, and the Mac distribution plan (store or notarized download) is decided.
-**Phase 1 exit (Windows):** Windows v1.0 published (Scenario 28), the Windows checklist archived, `docs/PARITY.md` has the Windows baseline.
-**Phase 2 exit (macOS):** macOS v1.0 live on the Mac App Store and the parity table has no unexplained difference.
+**Phase 1 exit (Windows):** Windows v1.0 published (Scenario 28); then Scenarios 29 to 35 built and the feature-complete Windows release published through the same workflow (final release gate after Scenario 35); the Windows checklist archived; `docs/PARITY.md` has the Windows baseline.
+**Phase 2 exit (macOS):** the macOS app (Scenarios 1 to 35) live on the Mac App Store and the parity table has no unexplained difference. Because the macOS port starts from the finished Windows app, its first public release already contains the full feature set.
+
+**Scope freeze:** Scenarios 29 to 35 are the last features (Spec 1.5, section 8 below). After them there is no further feature development in either app.
 
 ---
 
@@ -1771,6 +1781,518 @@ xcodebuild -exportArchive -archivePath build/Drona.xcarchive \
 
 ---
 
+### Scenario 29 · Launch at login
+
+**ID:** `SET-5` · **Module:** SET · **Size:** W: M / M: S · **Builds on:** Scenarios 19, 22, 28
+
+**Goal:** A **Launch at login** switch (Settings > General, default Off) that starts the app silently in Background after the user signs in (Spec 3.16, rules `C-LOGIN-1` to `C-LOGIN-3`). Final-feature-set scenario (Spec 1.5).
+
+**Acceptance (both apps):**
+
+- **Given** a fresh install, **then** Settings > General shows **Launch at login** Off and nothing is registered with the OS (`C-LOGIN-1`). The app never turns it on by itself, not even at first run.
+- **Given** the user turns the switch On, **when** they sign out and back in (or restart), **then** the app starts in Background: only the tray / menu-bar icon, no toolbar, no window, no dialog (`C-LOGIN-3`). **When** they turn it Off, **then** the OS entry is removed and the next sign-in does not start the app.
+- **Given** the user disabled the entry in the OS (Windows: Task Manager > Startup apps; macOS: System Settings > General > Login Items), **when** Settings opens, **then** the switch shows **Off**, a note explains it was turned off in the system settings, and a button opens that OS page. The app does **not** re-enable it silently (`C-LOGIN-2`).
+- **Given** the switch is toggled, **then** it takes effect with no restart, and the page always shows the **OS's real state** (it is read each time the page opens; it is **not** stored in `settings.json`).
+- **Given** the OS refuses or the feature is unavailable (policy, app not in a valid location), **then** the switch is disabled with a one-line reason; no crash, no network, no new permission.
+- **Given** the app is updated or moved, **then** an enabled entry still points at the running app (Windows: self-heal of the registered path; macOS: the OS tracks the bundle).
+
+#### Windows (WPF)
+
+**Touches:** `Drona.Core/Abstractions/IStartupService.cs`, `Drona.Core/Application/Settings/GeneralSettingsViewModel.cs`, `Drona.Windows.Interop/Startup/` (`RegistryStartupService`, `PackagedStartupService`, `StartupServiceFactory`), `Drona.Wpf/Settings/GeneralView.xaml`, `Drona.Windows.Package/Package.appxmanifest`, `windows/packaging` (installer uninstall step).
+
+**Implementation plan:**
+
+1. Core: `enum StartupState { Disabled, Enabled, DisabledByUser, DisabledByPolicy, Unavailable }` and `IStartupService { StartupState GetState(); Task<StartupState> SetEnabledAsync(bool enabled); void OpenSystemSettings(); }`. `GeneralSettingsViewModel` reads the state when the page opens, calls `SetEnabledAsync`, then **re-reads** the state and shows what the OS says (never assumes success). Tests use a fake service for every state.
+2. **Direct installer / unpackaged build:** `RegistryStartupService` writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `DronaAnnotator` = `"<full exe path>" --startup`. State: value present and `HKCU\...\Explorer\StartupApproved\Run` not marked disabled = `Enabled`; marked disabled (first byte odd; verify the byte layout on Windows 10 and 11) = `DisabledByUser`. Never write the `StartupApproved` key: that is the user's choice.
+3. **Microsoft Store (MSIX) build:** `PackagedStartupService` uses `Windows.ApplicationModel.StartupTask.GetAsync("DronaStartup")`, `RequestEnableAsync()` and `Disable()`; map `StartupTaskState` (`Enabled`, `Disabled`, `DisabledByUser`, `DisabledByPolicy`). Add the manifest extension `desktop:StartupTask` (`TaskId="DronaStartup"`, `Enabled="false"`, `Executable="Drona.Wpf.exe"`, `EntryPoint="Windows.FullTrustApplication"`, display name "Drona Annotator"); `Enabled="false"` is what keeps the default Off. Reference the WinRT API through the Windows 10 TFM (for example `net8.0-windows10.0.19041.0`; no new package).
+4. `StartupServiceFactory` picks the implementation at run time (packaged when `GetCurrentPackageFullName` succeeds, else registry); `CompositionRoot` registers it.
+5. `--startup`: the app already starts in Background, so the flag only suppresses the one-time Windows 11 tray hint dialog (Spec 5.4.7) so no dialog appears at login. In the packaged build, detect the startup activation instead of a flag (verify the activation API).
+6. Self-heal: at every start, if the registry entry exists and its path differs from the running exe path, rewrite it (an update to a different folder must not leave a dead entry). Do nothing if the user-disabled flag is set.
+7. `GeneralView.xaml`: a new **General** section (first in the nav, Design 7.8) with the switch; when `DisabledByUser` or `DisabledByPolicy` show the note and an **Open startup settings** button (`ms-settings:startupapps`).
+8. Installer (Scenario 28 script): remove the `Run` value on uninstall. MSIX removes its task on uninstall (verify).
+9. Tests: view-model with the fake; `RegistryStartupService` against a temporary registry sub-key (inject the root key); path self-heal; the three tags `// contract: C-LOGIN-1`, `-2`, `-3`.
+10. Hands-on (Section 4): sign out and in on Windows 10 and 11, packaged and unpackaged; disable in Task Manager and re-open Settings; uninstall and confirm nothing starts.
+
+**Key code (registry service, sketch):**
+
+```csharp
+const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+public StartupState GetState()
+{
+    using var run = Registry.CurrentUser.OpenSubKey(RunKey);
+    if (run?.GetValue("DronaAnnotator") is not string) return StartupState.Disabled;
+    return IsDisabledInStartupApproved() ? StartupState.DisabledByUser : StartupState.Enabled;
+}
+public Task<StartupState> SetEnabledAsync(bool on)
+{
+    using var run = Registry.CurrentUser.CreateSubKey(RunKey);
+    if (on) run.SetValue("DronaAnnotator", $"\"{Environment.ProcessPath}\" --startup");
+    else run.DeleteValue("DronaAnnotator", throwOnMissingValue: false);
+    return Task.FromResult(GetState());
+}
+```
+
+#### macOS (Swift)
+
+**Touches:** `DronaCore/.../Abstractions/LoginItemControlling.swift`, `DronaAnnotator/Platform/LoginItemService.swift`, `DronaAnnotator/Settings/GeneralView.swift`.
+
+**Implementation plan:**
+
+1. `LoginItemControlling` protocol and `StartupState` enum in `DronaCore` with the same cases and the same `GeneralSettingsViewModel` logic and tests as Windows.
+2. `LoginItemService` wraps `SMAppService.mainApp`: `register()` / `unregister()`; map `status`: `.enabled` to Enabled, `.notRegistered` to Disabled, `.requiresApproval` to DisabledByUser (note: "Approve Drona Annotator in System Settings > General > Login Items"), `.notFound` to Unavailable. Open the OS page with `SMAppService.openSystemSettingsLoginItems()`.
+3. No new entitlement is needed and it works in the sandbox (macOS 13 and later; the minimum is 14). Verify in the TestFlight sandboxed build, and with the app in `/Applications` and in another folder (record what `status` returns).
+4. `GeneralView` (SwiftUI `Toggle`, switch style) with the same note and button.
+5. The app is already an agent (no Dock icon), so a login start shows only the status icon; confirm no Screen Recording prompt appears at login (nothing is captured until Drawing starts).
+6. Tests as on Windows. Hands-on: log out and in; disable in System Settings and reopen Settings.
+
+**Do not proceed until:** a sign-out and sign-in start in Background, turning the switch Off stops it, and a user-disabled entry is shown honestly and never re-enabled, in the app you are building.
+
+**Done when:** every acceptance item above passes and the Definition of Done in section 1.3 is ticked.
+
+---
+
+### Scenario 30 · Custom color picker
+
+**ID:** `TBR-5` · **Module:** TBR · **Size:** W: M / M: M · **Builds on:** Scenarios 3, 10, 13, 17
+
+**Goal:** A ninth, user-defined color next to the 8 fixed swatches, chosen with an in-app picker (saturation/brightness square, hue slider, hex field) and remembered (Spec 3.2, rules `C-COL-1` to `C-COL-3`). Final-feature-set scenario.
+
+**Acceptance (both apps):**
+
+- **Given** the toolbar, **then** a **Custom color** cell follows the 8 swatches. Before the user picks anything it shows a rainbow ring; after, it shows the chosen color. **When** it is clicked and has no color yet (or is already selected), **then** the picker panel opens; **when** it has a color and is not selected, **then** the first click only selects it.
+- **Given** the picker, **when** the user drags in the square or the hue slider, or types a valid hex (`#RRGGBB`, `RRGGBB`, `#RGB`, any case), **then** the current color changes live and the next mark uses it. **Given** an invalid hex, **then** the field shows an error state and the last valid color stays.
+- **Given** a mark drawn in the custom color, **when** the custom color or the selected color changes, **then** that mark does not change (`C-TOOL-5`). Opacity, weight and the Text tool work with it exactly as with a swatch.
+- **Given** a restart, **then** `customColor` and the selection (`colorIndex` 8) are restored; **given** `colorIndex` 8 with no `customColor`, **then** Red is selected.
+- **Given** any custom color, **then** the check mark inside the selected cell uses the dark ink `#1A1300` or white, whichever has the higher contrast ratio (`C-COL-3`; ties go to dark), the same rule that gives the 8 existing swatches their inks.
+- **Given** the hex field has focus, **when** keys such as `A`, `R` or `1` are typed, **then** they type into the field and no tool or color changes; global hotkeys are suspended while the picker panel is open and resume when it closes.
+- **Given** the picker is open, **then** `Esc` closes **only** the panel (it does not leave Drawing); a click outside also closes it; every control is reachable and operable by keyboard.
+- **Given** a theme change, **then** the custom color itself never changes (only the picker chrome).
+
+**Vectors** (`custom-color.json`):
+
+```json
+{
+  "parse": [
+    { "input": "#ff6b00", "expected": "#FF6B00" },
+    { "input": "FF6B00",  "expected": "#FF6B00" },
+    { "input": "#f60",    "expected": "#FF6600" },
+    { "input": "#GG0000", "expected": null },
+    { "input": "#12345",  "expected": null }
+  ],
+  "checkInk": [
+    { "hex": "#000000", "ink": "#FFFFFF" }, { "hex": "#808080", "ink": "#1A1300" },
+    { "hex": "#777777", "ink": "#FFFFFF" }, { "hex": "#FF6B00", "ink": "#1A1300" },
+    { "hex": "#1E3A8A", "ink": "#FFFFFF" }, { "hex": "#3E63DD", "ink": "#FFFFFF" }
+  ],
+  "hsvRoundTrip": [ { "hex": "#E5484D", "tolerance": 1 } ]
+}
+```
+
+(The eight fixed swatches are also run through `checkInk`; the expected inks are the ones in Design 3.3, which proves the rule.)
+
+#### Windows (WPF)
+
+**Touches:** `Drona.Core/Domain/Style` (`CustomColor`, `Hsv`, `CheckInk`), `Drona.Core/Application/AppState.cs`, `Drona.Wpf/Toolbar/Controls/ColorSwatchRow.xaml` (extend), `ColorPickerPanel.xaml` (new), `Drona.Core.Tests`.
+
+**Implementation plan:**
+
+1. Core: `CustomColor.TryParse(string, out SwatchColor)` (accepts 6 or 3 hex digits, optional `#`, any case; returns normalized `#RRGGBB` uppercase), `Hsv` with `FromRgb` and `ToRgb`, and `CheckInk.For(hex)` (WCAG relative-luminance contrast against `#1A1300` and `#FFFFFF`; the higher wins, ties go to dark). `SwatchColor` gains `IsCustom`; `Swatches.Custom(hex)` builds the ninth value. Write the vector tests first.
+2. `AppState`: `CustomColor` (nullable hex) and `SelectedColorIndex` 0 to 8; `CurrentStyle` uses the custom value when index 8. `Style.Create` is unchanged (it takes any `SwatchColor`).
+3. `ColorSwatchRow`: add the ninth cell (24 x 32, 20 px circle, Design 3.3a): rainbow ring placeholder, the color when set, 2 px selection ring and check when selected; same roving-arrow-key behavior.
+4. `ColorPickerPanel`: **inside the toolbar window**, not a WPF `Popup`, because a `Popup` is a separate top-level window and would fight the layer order of Spec 5.4.3. It appears below the settings panel (horizontal) or beside it (vertical), same placement rules as messages (Design 5.8). Parts: saturation/brightness square (200 x 140), hue slider, hex field, preview, **Done**. Arrow keys move the square by 1% (Shift: 10%).
+5. Keyboard and hotkeys: when the panel opens call `SetActivatable(toolbarHwnd, true)` (same exception as text editing, Spec 5.4.3) and `IHotkeyService.SuspendAll()`; when it closes call `ResumeAll()`, `SetActivatable(false)` and restore the previous foreground window. The panel's own `Esc` handling closes it and marks the key as handled.
+6. Persistence (Scenario 17): add `customColor`; `colorIndex` range becomes 0 to 8; update `settings.schema.json` and add `settings/v1-custom-color.json` to the migration vectors (a file without the new fields loads with defaults).
+7. Vertical layout and compact wrap: the ninth cell joins the swatch column (5 rows in compact wrap, Design 5.2); the panel opens beside the bar.
+8. Tests: parse, ink, HSV round trip, view-model (select, persist, invalid hex keeps the last color), tags `// contract: C-COL-1`, `-2`, `-3`. Hands-on: picker on a second monitor at 150%; type `a`, `r`, `1` in the hex field in a Drawing state; `Esc` closes only the panel.
+
+**Key code (ink rule, sketch):**
+
+```csharp
+public static string For(string hex)
+{
+    double dark = Contrast(hex, "#1A1300"), light = Contrast(hex, "#FFFFFF");
+    return dark >= light ? "#1A1300" : "#FFFFFF";
+}
+```
+
+#### macOS (Swift)
+
+**Touches:** `DronaCore/.../Domain/Style`, `DronaAnnotator/Toolbar/Controls/ColorSwatchRow.swift` (extend), `ColorPickerPanel.swift` (new), `DronaCoreTests`.
+
+**Implementation plan:**
+
+1. Same Core types and the same `custom-color.json` tests (`accuracy` 1 on the HSV round trip).
+2. Do **not** use `NSColorPanel` or SwiftUI `ColorPicker`: they open a separate system panel whose level can sit under the overlay and whose look differs from Windows. Build the same SwiftUI panel (square, hue slider, hex field) inside `ToolbarView`.
+3. Use the **sRGB** color space everywhere (`NSColor(srgbRed:...)`, `CGColorSpace.sRGB`) so a hex value looks the same as on Windows.
+4. Typing: while the panel is open set the toolbar panel's `allowsKey = true` and make it key (same technique as text editing, Spec 6.4.3), call `suspendAll()` on the Carbon service, and restore both on close.
+5. Persistence, vertical layout and tests as on Windows. Hands-on: Retina and non-Retina, typing letters in the hex field in a Drawing state.
+
+**Do not proceed until:** the vectors pass, a custom-colored mark keeps its color after the custom color changes, and typing in the hex field never triggers a shortcut.
+
+**Done when:** every acceptance item above passes and the Definition of Done in section 1.3 is ticked.
+
+---
+
+### Scenario 31 · Select, move and delete a shape (setting)
+
+**ID:** `SEL-1` · **Module:** SEL · **Size:** W: L / M: L · **Builds on:** Scenarios 4, 6, 12, 13, 17, 19
+
+**Goal:** An optional **Select tool** that picks a committed shape, moves it and deletes it, controlled by the setting **Allow selecting and moving shapes** (Settings > Drawing, default **Off**) (Spec 3.2a, rules `C-SEL-1` to `C-SEL-5`). Final-feature-set scenario. Resizing, rotating, re-styling, copy/paste and multi-select are **not** part of it.
+
+**Acceptance (both apps):**
+
+- **Given** the setting is Off (default), **then** there is no Select tool in the toolbar, no Select or Delete shortcut rows, nothing registered for them, and drawing behaves exactly as before (`C-SEL-1`).
+- **Given** the setting is On, **then** a sixth tool, **Select**, appears after Text (default key `S`, Drawing scope).
+- **Given** the Select tool, **when** the user presses on a shape's stroke (arrow shaft or head, rectangle or ellipse outline, pen path, or a text shape's bounds) within the tolerance, **then** the **topmost** such shape is selected and shown with a dashed outline and a small delete chip (`C-SEL-2`). **Given** a press on empty space, **then** the selection clears and nothing is drawn.
+- **Given** a drag that starts on a shape, **then** the shape is selected and follows the pointer; it stays on its display and at least 24 DIP of its bounds stay inside it; **when** released, **then** exactly **one** undo step exists; Undo puts it back; its style and size never change (`C-SEL-3`).
+- **Given** a selected shape, **when** the user presses Delete (`Delete` on Windows, `Backspace` on macOS) or clicks the delete chip, **then** it is removed; Undo restores it at its **original z-order position** (`C-SEL-4`).
+- **Given** a selection, **when** `Esc` is pressed, **then** the selection clears and the app stays in Drawing; **when** nothing is selected, **then** `Esc` exits Drawing as before (`C-SEL-5`). The selection also clears on tool change, leaving Drawing, Undo, Redo and Clear all.
+- **Given** the setting is turned Off while Select is active or a shape is selected, **then** the tool falls back to Arrow, the selection clears, and the Select UI disappears; earlier move and delete steps stay undoable.
+- **Given** 2,000 shapes, **then** finding the shape under the pointer takes under 5 ms; dragging stays within one frame.
+- **Given** an export, **then** the outline and the delete chip are never in the image.
+- **Given** `hit-testing.json`, `move-clamp.json` and the extended `history-sequences.json`, **then** both apps produce the same results.
+
+**Vectors** (`hit-testing.json`, excerpt; tolerance = `6 + weight / 2` DIP; ellipse = polyline of 64 segments; pen = polyline through the kept points):
+
+```json
+{
+  "tolerance": { "base": 6, "perHalfWeight": 1 },
+  "cases": [
+    { "shapes": [ { "id": "a1", "type": "arrow", "start": [100,100], "end": [200,100], "weight": 4 } ],
+      "point": [150,104], "expect": "a1" },
+    { "shapes": [ { "id": "a1", "type": "arrow", "start": [100,100], "end": [200,100], "weight": 4 } ],
+      "point": [150,110], "expect": null },
+    { "shapes": [ { "id": "r1", "type": "rect", "x": 100, "y": 100, "w": 100, "h": 50, "weight": 4 } ],
+      "point": [150,125], "expect": null },
+    { "shapes": [ { "id": "r1", "type": "rect", "x": 100, "y": 100, "w": 100, "h": 50, "weight": 4 } ],
+      "point": [104,125], "expect": "r1" },
+    { "shapes": [ { "id": "e1", "type": "ellipse", "x": 100, "y": 100, "w": 100, "h": 50, "weight": 4 } ],
+      "point": [150,100], "expect": "e1" },
+    { "shapes": [ { "id": "p1", "type": "pen", "points": [[0,0],[100,0],[100,100]], "weight": 2 } ],
+      "point": [105,50], "expect": "p1" },
+    { "shapes": [ { "id": "r1", "type": "rect", "x": 100, "y": 100, "w": 100, "h": 100, "weight": 4 },
+                  { "id": "r2", "type": "rect", "x": 100, "y": 100, "w": 100, "h": 100, "weight": 4 } ],
+      "point": [100,150], "expect": "r2" },
+    { "shapes": [ { "id": "t1", "type": "text", "bounds": [10,10,80,24] } ],
+      "point": [50,20], "expect": "t1" }
+  ]
+}
+```
+
+(Text bounds depend on the platform's font measuring, so the vector passes the measured bounds in; each app tests its own measuring separately with a tolerance.)
+
+#### Windows (WPF)
+
+**Touches:** `Drona.Core/Domain/Geometry/ShapeHitTester.cs`, `ShapeTranslator.cs`, `Drona.Core/Domain/History` (`MoveShapeCommand`, `DeleteShapeCommand`), `Drona.Core/Application/SelectionController.cs`, `Drona.Core/Domain/Input` (new actions), `Drona.Wpf/Overlay/SelectionLayer.cs`, `Drona.Wpf/Rendering/AnnotationCanvas.cs` (route input), `Drona.Wpf/Toolbar` (Select tool button), `Drona.Wpf/Settings/DrawingView.xaml`.
+
+**Implementation plan:**
+
+1. Core `ShapeHitTester.HitTest(shapes /* in z-order */, point, ITextBounds)`: scan from the top (last drawn) down; a cheap bounding-box test first, then exact distance: point-to-segment for the arrow (shaft and the two head edges), distance to the four edges for the rectangle, distance to a 64-segment polyline for the ellipse, distance to the kept-point polyline for the pen, and the measured bounds inflated by 4 DIP for text. Unfilled shapes are **not** selectable from their inside (otherwise they would block the shapes beneath). Tolerance `6 + weight / 2`.
+2. `ShapeTranslator.Translate(shape, delta)` returns a new immutable shape (arrow: both ends; rectangle and ellipse: origin; pen: every point; text: origin). Style is copied untouched (`C-TOOL-5`). `MoveClamp.Clamp(bounds, delta, displayBounds, minVisible: 24)` is pure and covered by `move-clamp.json`.
+3. Commands: `MoveShapeCommand(store, displayId, shapeId, delta)` and `DeleteShapeCommand(store, displayId, shape, index)` (the index is what restores the z-order). Both go through `UndoCoordinator.Execute`.
+4. `SelectionController` (Core): `PointerDown`, `PointerMove` (accumulates the clamped delta, no commit), `PointerUp` (one `MoveShapeCommand` if the delta is not zero), `Clear()`, `DeleteSelected()`, `HasSelection`, `Changed`. It holds the shape **id** and display id, never a reference.
+5. `ToolType.Select`. `ToolController` ignores Select; `AnnotationCanvas` sends pointer events to `SelectionController` when the tool is Select. The tool is unavailable while `AppState.ShapeSelectionEnabled` is false.
+6. Rendering: during a drag apply a `TranslateTransform` to that shape's `DrawingVisual` (no rebuild per mouse move); on release replace the visual once with the committed geometry. `SelectionLayer` is a separate `DrawingVisual` above the shapes and below the cursor chip: a 1 px dashed outline in `accent` around the shape's bounds inflated by 6 DIP, plus the **delete chip** (a 32 x 32 button at the outline's top-right, clamped into the display; Design 4.19). Hit-testing stays in Core: the visual host keeps `IsHitTestVisible = false` (Spec 5.4.2).
+7. Cursor: `Cursors.SizeAll` over a selectable shape and while dragging; the system arrow elsewhere (throttle the hit test on mouse move).
+8. Shortcuts (Scenario 13 and 14): `AppAction.ToolSelect` (default `S`, Drawing scope, registered only while the setting is On) and `AppAction.DeleteSelected` (default `Delete`, Drawing scope, **registered only while a shape is selected** so it can never take the key from another app or from text typing). The editor lists both rows only while the setting is On. Add both to `shortcuts.json` (defaults and a duplicate case).
+9. `Esc`: the handler checks `SelectionController.HasSelection` first; if true it clears the selection and consumes the key, otherwise the normal `Escape` event goes to `ModeController` (`C-SEL-5`; `mode-transitions.json` is unchanged).
+10. Settings (Scenario 19 Drawing section): switch **Allow selecting and moving shapes**, stored as `shapeSelection` (default false). Turning it off calls `AppState.SetShapeSelection(false)`: tool to Arrow, selection cleared, hotkeys unregistered.
+11. Extend `history-sequences.json` with `move` and `delete` steps (shape ids and positions after each step, including the z-order restore), add `hit-testing.json` and `move-clamp.json`.
+12. Tests: vectors, controller (select, drag, one undo step, Esc rules, setting off), 2,000-shape performance, registration counts (the self-check of Spec 3.13 expects `DeleteSelected` only with a selection), tags `C-SEL-1` to `C-SEL-5`.
+13. Hands-on: overlapping shapes (topmost wins), drag toward the display edge on two monitors, delete and undo, `Delete` typed in another app while only Select is active (must not be hijacked), screen share (outline visible to viewers is fine).
+
+#### macOS (Swift)
+
+**Touches:** same Core files under `DronaCore`; `DronaAnnotator/Overlay/SelectionLayer.swift`, `CanvasView.swift` (route input), `DronaAnnotator/Toolbar`, `DronaAnnotator/Settings/DrawingView.swift`.
+
+**Implementation plan:**
+
+1. Same Core types and vectors (`accuracy` 0.01 for geometry).
+2. Drag: move the shape's layer with `CATransaction.setDisableActions(true)` and `layer.position`; on release rebuild the layer once from the committed shape.
+3. `SelectionLayer`: a `CAShapeLayer` with `lineDashPattern` in `accent`, plus the delete chip as a small `NSButton` subview of the canvas view; the cursor is `NSCursor.openHand` over a shape and `closedHand` while dragging.
+4. Carbon registration: `ToolSelect` default `S`; `DeleteSelected` default `Backspace` (the key labeled delete; `kVK_Delete`), registered only while a selection exists. Text typing and other apps are never affected.
+5. `Esc`, settings switch, history commands and tests as on Windows. Hands-on: Retina and non-Retina, two displays.
+
+**Do not proceed until:** the hit-test and clamp vectors pass, one drag equals one undo step, Undo of a delete restores the z-order, and `Delete` or `Backspace` is never intercepted when nothing is selected.
+
+**Done when:** every acceptance item above passes and the Definition of Done in section 1.3 is ticked.
+
+---
+
+### Scenario 32 · Per-display undo (setting)
+
+**ID:** `CORE-4` · **Module:** CORE · **Size:** W: S / M: S · **Builds on:** Scenarios 4, 10, 17, 19, 31
+
+**Goal:** An optional **Undo each display separately** setting (Settings > Drawing, default **Off**). Off keeps the global history of decision D5; On makes Undo, Redo and Clear all act on one display (Spec 3.3, rules `C-HIST-6` to `C-HIST-8`). Final-feature-set scenario.
+
+**Acceptance (both apps):**
+
+- **Given** the setting is Off (default), **then** every `history-sequences.json` case from Scenario 4 still passes unchanged (global undo).
+- **Given** the setting is On and marks `s1` on A, `s2` on B, `s3` on A, **when** Undo targets A twice, **then** `s3` then `s1` are removed and `s2` on B is untouched; **when** Undo targets B, **then** `s2` is removed (`C-HIST-6`).
+- **Given** the setting is On, **then** the **target display** is the display under the pointer when a shortcut is pressed, and the display that holds the toolbar when a toolbar button is clicked (the pointer is on the toolbar then). If the pointer position is unknown, the toolbar's display is used.
+- **Given** the setting is On, **then** Redo restores only the target display's last undone step, and a new mark on A clears A's Redo only, never B's (`C-HIST-8`); the depth cap of 200 applies **per display**.
+- **Given** the setting is On, **when** Clear all runs, **then** it clears **only the target display** and is one undo step for that display; the button's tooltip reads "Clear this display" while the setting is On.
+- **Given** the user changes the setting, **then** Undo and Redo history is **reset** on every display (the marks stay on screen) and a message says so (`C-HIST-7`, M13).
+- **Given** a display is unplugged and replugged, **then** its marks and its own history return with it (`C-HIST-5` extended).
+- **Given** the Select tool is enabled (Scenario 31), **then** move and delete steps belong to the display of the shape.
+- **Given** the toolbar, **then** the Undo, Redo and Clear all enabled states reflect the toolbar's display while the setting is On.
+
+**Vector** (`history-sequences.json`, new case; `target` names the display the action applies to):
+
+```json
+{
+  "name": "per-display: undo A, B untouched",
+  "perDisplayUndo": true,
+  "steps": [
+    { "op": "commit", "display": "A", "id": "s1" },
+    { "op": "commit", "display": "B", "id": "s2" },
+    { "op": "commit", "display": "A", "id": "s3" },
+    { "op": "undo", "target": "A" },
+    { "op": "undo", "target": "A" },
+    { "op": "undo", "target": "A" },
+    { "op": "redo", "target": "A" }
+  ],
+  "after": [
+    { "A": ["s1"], "B": [] },
+    { "A": ["s1"], "B": ["s2"] },
+    { "A": ["s1", "s3"], "B": ["s2"] },
+    { "A": ["s1"], "B": ["s2"] },
+    { "A": [], "B": ["s2"] },
+    { "A": [], "B": ["s2"] },
+    { "A": ["s1"], "B": ["s2"] }
+  ]
+}
+```
+
+#### Windows (WPF)
+
+**Touches:** `Drona.Core/Domain/History` (`IHistoryCommand`, `UndoCoordinator`, `ClearDisplayCommand`), `Drona.Core/Application/UndoTargetResolver.cs`, `Drona.Windows.Interop/Displays` (pointer to display), `Drona.Wpf/Toolbar/ToolbarViewModel.cs`, `Drona.Wpf/Settings/DrawingView.xaml`.
+
+**Implementation plan:**
+
+1. Add `IReadOnlySet<string> DisplayIds { get; }` to `IHistoryCommand`; `CommitShapeCommand`, `MoveShapeCommand` and `DeleteShapeCommand` return their one display; the global `ClearAllCommand` returns every display it cleared; new `ClearDisplayCommand(store, displayId)`.
+2. `UndoCoordinator` keeps **one ordered list** plus the redo stack and gets `bool PerDisplay`. Global mode is unchanged. In per-display mode: `Undo(displayId)` takes the **last command whose `DisplayIds` contains** that display; `Redo(displayId)` takes the top-most redo entry for that display; `Execute` clears only that display's redo entries and trims that display's commands to 200; `CanUndo(displayId)` and `CanRedo(displayId)` answer per display. `SetPerDisplay(bool)` clears both lists and raises `Changed`.
+3. `UndoTargetResolver.Resolve(pointerDisplayId?, toolbarDisplayId)` (pure, tested). In Interop add `IPointerLocator` (`GetCursorPos`, then `MonitorFromPoint`, then the stable display id); the hotkey handler calls the resolver; the toolbar view model always passes its own display.
+4. Per-display `Clear all`: `ToolbarViewModel` and the shortcut handler create `ClearDisplayCommand` when the setting is On, `ClearAllCommand` otherwise; the tooltip text switches.
+5. Settings (Drawing section): switch **Undo each display separately**, stored as `perDisplayUndo` (default false). Changing it calls `SetPerDisplay`, then shows M13 (once per change).
+6. Extend the history test runner for `perDisplayUndo` and `target`; add the new vector; keep every Scenario 4 vector passing.
+7. Hands-on: two monitors, `Ctrl+Z` with the pointer on each; toolbar buttons from each display; unplug the second monitor and plug it back.
+
+#### macOS (Swift)
+
+**Touches:** `DronaCore/.../Domain/History`, `.../Application/UndoTargetResolver.swift`, `DronaAnnotator/Platform` (pointer to display), `DronaAnnotator/Toolbar`, `DronaAnnotator/Settings/DrawingView.swift`.
+
+**Implementation plan:**
+
+1. Same `displayIds` on `HistoryCommand`, same `UndoCoordinator` rules and `ClearDisplayCommand`; same vectors.
+2. Pointer display: `NSEvent.mouseLocation` mapped to the `NSScreen` that contains it, then to the stable display UUID.
+3. Settings switch and message as on Windows. Hands-on with two displays.
+
+**Do not proceed until:** all Scenario 4 vectors and the new per-display vector pass, and switching the setting never leaves a stale Undo entry.
+
+**Done when:** every acceptance item above passes and the Definition of Done in section 1.3 is ticked.
+
+---
+
+### Scenario 33 · Copy screenshot to the clipboard
+
+**ID:** `CAP-4` · **Module:** CAP · **Size:** W: S / M: S · **Builds on:** Scenarios 23, 24
+
+**Goal:** A **Copy screenshot** toolbar button that puts the same image as Save screenshot on the clipboard instead of writing a file (Spec 3.9, rule `C-EXP-3`). Final-feature-set scenario.
+
+**Acceptance (both apps):**
+
+- **Given** the toolbar, **then** a **Copy screenshot** button sits right after Save screenshot, with the same enabled rules.
+- **Given** a click, **then** the app captures the same display, with the same exclusions and compositing, as Save screenshot and puts a PNG-quality image at the display's physical resolution (screen plus that display's marks) on the clipboard. **No file is written.** The message M10 "Screenshot copied to the clipboard." appears (`C-EXP-3`).
+- **Given** a paste into an image editor, a word processor and a chat app, **then** the image appears with correct colors and no black or transparent background.
+- **Given** the clipboard is locked by another app, **then** the copy is retried briefly (about 3 tries over 300 ms) and, if it still fails, M11 shows the reason; the app stays responsive.
+- **Given** the capture is not possible (macOS permission missing), **then** the same explanation flow and messages as Save screenshot appear; drawing is unaffected.
+- **Given** the app, **then** it **never reads** the clipboard (`C-PRIV-1` extended in Spec 3.12).
+- **Given** a 4K display, **then** encoding and clipboard work run off the UI thread except the final clipboard call, and memory returns to baseline afterwards.
+
+#### Windows (WPF)
+
+**Touches:** `Drona.Core/Abstractions/IClipboardService.cs`, `Drona.Core/Application/Export/ExportService.cs`, `Drona.Wpf/Overlay/WpfClipboardService.cs`, `Drona.Wpf/Toolbar` (button and view-model command).
+
+**Implementation plan:**
+
+1. Refactor `ExportService` into `ComposeAsync(display)` (capture, then compositor, returning the opaque image) plus two finishers: `SaveAsync` (PNG to `Pictures/Drona`, unchanged) and `CopyAsync` (clipboard). Both finishers share one path, so the two buttons can never differ.
+2. `IClipboardService.SetImage(CapturedImage image, byte[] png)`; `WpfClipboardService` runs on an STA thread and builds a `DataObject` with the registered `PNG` format (the PNG bytes in a `MemoryStream`), and a `BitmapSource` converted to **opaque** `Bgr32` for the classic bitmap format (an alpha channel shows as black in some apps). Call `Clipboard.SetDataObject(data, copy: true)` so the image outlives the app.
+3. Retry on `CLIPBRD_E_CANT_OPEN` (0x800401D0) with short waits; map to M11.
+4. Toolbar: button (icon `content_copy`, tooltip "Copy screenshot"), command, enable rules shared with Save. Messages M10 and M11.
+5. Dispose the large bitmaps after the call; verify memory.
+6. Tests: fake clipboard; the compositor golden images from Scenario 23 still match (no new golden needed); retry logic; tag `// contract: C-EXP-3`.
+7. Hands-on: paste into Paint, Word, Teams chat, a browser-based editor; with and without marks; on a second monitor at 150%.
+
+#### macOS (Swift)
+
+**Touches:** `DronaCore/.../Abstractions/ClipboardWriting.swift`, `DronaAnnotator/Platform/PasteboardService.swift`, `DronaAnnotator/Toolbar`.
+
+**Implementation plan:**
+
+1. Same `ExportService` split.
+2. `PasteboardService`: `NSPasteboard.general.clearContents()`, then `setData(png, forType: .png)` and also write an `NSImage` so apps that only read TIFF still work. Writing needs no permission (verify there is no prompt in the sandboxed build).
+3. Same button, messages and permission flow as Save screenshot (Scenario 24).
+4. Tests and hands-on as on Windows (paste into Preview, Pages or Keynote, Messages).
+
+**Do not proceed until:** the pasted image is correct in at least three different apps and no file is created.
+
+**Done when:** every acceptance item above passes and the Definition of Done in section 1.3 is ticked.
+
+---
+
+### Scenario 34 · Whiteboard mode
+
+**ID:** `WBD-1` · **Module:** WBD · **Size:** W: L / M: M · **Builds on:** Scenarios 4, 8, 9, 10, 12, 23, 26, 31, 32, 33
+
+**Goal:** A **Whiteboard** toolbar button that lets the user pick a display and replaces that display's screen with a blank white board to draw on (Spec 3.15, rules `C-WB-1` to `C-WB-6`). Final-feature-set scenario.
+
+**Acceptance (both apps):**
+
+- **Given** the toolbar in a Drawing state, **then** a **Whiteboard** button is in the mode group. **When** it is clicked with two or more displays, **then** a chooser lists every connected display by its friendly name (with "Primary" and "Toolbar is here" hints); **when** the user picks one, **then** a whiteboard opens on **that display only** (`C-WB-1`). With one display the board opens at once.
+- **Given** a board is open, **then** the button shows the active (amber) state; clicking it opens the same chooser with the current display checked and a **Close whiteboard** item; choosing another display **moves** the board there (only one board exists at a time, `C-WB-2`).
+- **Given** a board, **then** it is an opaque white surface exactly covering that display's overlay, beneath the marks; no screen capture, frozen background or live background runs for that display; other displays keep their mode.
+- **Given** marks drawn on the board, **then** they belong to the board, not to the screen layer. **While a board is open** Undo, Redo and Clear all act on **the board's own history** (depth 200) regardless of the per-display setting (`C-WB-3`). The Select tool, if enabled, works on board shapes.
+- **Given** the user toggles click-through (the eye), **then** the board is **hidden** (content kept) so the screen is usable, and returns when drawing resumes. **Given** Esc, Hide toolbar or Quick Annotate off (Background), **then** the board is **closed**; opening a board on that display again in the same session restores its marks (`C-WB-4`). Nothing is ever saved to disk.
+- **Given** the board's display is unplugged, **then** the board closes with a message and its marks return when the display returns (`C-WB-5`); the toolbar moves to the primary display as before.
+- **Given** Save or Copy screenshot while a board is open on a display, **then** the image for that display is the white board plus its marks, with no screen capture and no permission needed (`C-WB-6`).
+- **Given** Quick Drawing (no toolbar), **then** no board can be opened.
+- **Given** a restart, **then** no board exists (session only).
+
+**Vector** (`whiteboard.json`, excerpt; each step lists the expected state after it):
+
+```json
+{
+  "steps": [
+    { "op": "open", "display": "B",       "after": { "board": "B", "visible": true,  "mode": "Drawing" } },
+    { "op": "commit", "display": "B", "id": "w1", "after": { "boardShapes": { "B": ["w1"] }, "screenShapes": { "B": [] } } },
+    { "op": "toggleClickThrough",        "after": { "board": "B", "visible": false, "mode": "ClickThroughWithToolbar" } },
+    { "op": "toggleClickThrough",        "after": { "board": "B", "visible": true,  "mode": "Drawing" } },
+    { "op": "escape",                    "after": { "board": null, "mode": "Background" } },
+    { "op": "open", "display": "B",       "after": { "board": "B", "visible": true, "boardShapes": { "B": ["w1"] } } },
+    { "op": "open", "display": "A",       "after": { "board": "A", "visible": true } }
+  ]
+}
+```
+
+#### Windows (WPF)
+
+**Touches:** `Drona.Core/Domain/Boards/WhiteboardState.cs`, `Drona.Core/Application/HistoryRouter.cs`, `ModeController`/`IModeEffects` (extend), `DisplayCanvasStore` (board surfaces), `Drona.Wpf/Overlay/WhiteboardLayer.cs`, `OverlayWindow.xaml` (second shape host), `FrozenBackgroundService` (skip), `Drona.Wpf/Toolbar/Controls/WhiteboardButton.xaml`, `DisplayChooserPanel.xaml`, `ExportService` (board path).
+
+**Implementation plan:**
+
+1. Core: `WhiteboardState { string? DisplayId; bool Visible; }` inside `AppState`. `DisplayCanvasStore` holds, per display id, a **screen** shape list and a **board** shape list. A board has its own `UndoCoordinator` per display (depth 200).
+2. `HistoryRouter` decides which coordinator the Undo, Redo and Clear commands use: the open and visible board's coordinator if there is one, else the screen coordinator (global or per-display, Scenario 32). Toolbar enable states and shortcuts both go through it.
+3. `ModeController`: add the rules of `C-WB-4` through `IModeEffects.SetWhiteboardVisible(displayId, visible)`: visible in `Drawing` only; hidden in `ClickThroughWithToolbar`; closed on the way to `Background`. `whiteboard.json` drives a runner test, plus an `Open` request that is ignored in `QuickDrawing` and `Background`.
+4. Overlay: each `OverlayWindow` has **two** `ShapeVisualHost` elements (screen and board) and a `WhiteboardLayer` (a solid `#FFFFFF` rectangle from `tokens.json`, `board.background`); toggling visibility swaps them instantly with no rebuild. `FrozenBackgroundService` skips the board display and releases its bitmap if the board opens after the capture. The input gate treats a board display as always ready.
+5. Toolbar: `WhiteboardButton` (icon `edit_square`) in the mode group; `DisplayChooserPanel` is shown **inside the toolbar window** like the color picker panel of Scenario 30 (no separate popup window), listing `IDisplayService.GetDisplays()` by friendly name.
+6. Hot-plug (Scenario 26): on removal of the board's display call `Close(keepContent: true)` and show M15; the board store entry is never deleted.
+7. Export (Scenario 23 and 33): `ExportService.ComposeAsync(display)` checks the board state; for a board display it skips capture and the compositor fills white, then draws the board's shapes.
+8. Tests: the runner for `whiteboard.json`; `HistoryRouter` (board versus screen, per-display on and off); export golden image of a board; hot-plug; tags `C-WB-1` to `C-WB-6`.
+9. Hands-on (two monitors, mixed DPI): open on the second display, draw, click Done, resume, Esc, reopen; unplug the board's display; copy a board screenshot.
+
+#### macOS (Swift)
+
+**Touches:** same Core files; `DronaAnnotator/Overlay/WhiteboardView.swift`, `OverlayPanel` (second layer group), `DronaAnnotator/Toolbar`, `ExportService`.
+
+**Implementation plan:**
+
+1. Same state, router, vectors and tests.
+2. `WhiteboardView`: a layer-backed `NSView` with a white `backgroundColor` below the canvas; two committed-layer groups per overlay (screen and board) toggled with `isHidden`.
+3. Chooser inside `ToolbarView` (SwiftUI list), display names from `NSScreen.localizedName`.
+4. Skip capture for a board display (no Screen Recording needed for a board-only screenshot).
+5. Hands-on: Spaces and full-screen apps, notch display, unplugging the board's display.
+
+**Do not proceed until:** `whiteboard.json` passes, the board's history is separate from the screen's, and a board screenshot needs no capture.
+
+**Done when:** every acceptance item above passes and the Definition of Done in section 1.3 is ticked.
+
+---
+
+### Scenario 35 · Live background drawing without a full freeze (setting)
+
+**ID:** `CAP-5` · **Module:** CAP · **Size:** W: L / M: L · **Builds on:** Scenarios 19, 24, 25, 26, 34 · **Gate:** research spike first
+
+**Goal:** An optional **Live background** setting (Settings > Drawing, default **Off**) so that while drawing, the content behind the marks keeps moving and video does **not** go black, instead of being frozen (Spec 3.8a, rules `C-LIVE-1` to `C-LIVE-4`). This is the last feature scenario; it starts with a short research spike because Windows has a real conflict between live capture and screen sharing (Spec RW5, RW9).
+
+**Acceptance (both apps):**
+
+- **Given** Live background is Off (default), **then** behavior is exactly Scenario 25.
+- **Given** Live background is On and a video plays in a browser and in a media player, **when** Drawing starts, **then** the video **keeps playing visibly** under the marks (not black, not frozen), the marks stay put and ink latency is unchanged (within one frame); **when** Drawing ends, **then** the live feed stops and CPU, GPU and memory return to baseline (`C-LIVE-2`).
+- **Given** Live background and Freeze background are both On, **then** Live wins (`C-LIVE-1`): no freeze capture runs, the snowflake and Refresh are disabled with the tooltip "Live background is on", and the Freeze setting keeps its stored value.
+- **Given** the live source is unavailable or fails (permission, GPU, duplication already in use, display change), **then** the app falls back to the frozen background if Freeze is On, else to a transparent overlay, shows M14 once, and drawing keeps working (`C-LIVE-3`).
+- **Given** Drona's own windows, **then** they never appear in the live picture (no feedback tunnel, no doubled marks).
+- **Given** a display with a whiteboard open (Scenario 34), **then** no live feed runs on it.
+- **Given** display hot-plug during Drawing (Scenario 26), **then** the feed starts on a new display and stops on a removed one.
+- **Given** the setting, **then** it is stored as `liveBackground` (default false) and round-trips (`C-LIVE-4`).
+- **Given** DRM-protected video, **then** a black area is acceptable and documented (the OS blocks capture).
+- **Given** `background-policy.json`, **then** both apps choose the same strategy (Transparent, Frozen, Live or Board) for every input combination.
+
+**Vector** (`background-policy.json`, excerpt):
+
+```json
+{
+  "cases": [
+    { "frozen": true,  "live": false, "board": false, "liveAvailable": true,  "expect": "Frozen" },
+    { "frozen": false, "live": false, "board": false, "liveAvailable": true,  "expect": "Transparent" },
+    { "frozen": true,  "live": true,  "board": false, "liveAvailable": true,  "expect": "Live" },
+    { "frozen": false, "live": true,  "board": false, "liveAvailable": true,  "expect": "Live" },
+    { "frozen": true,  "live": true,  "board": false, "liveAvailable": false, "expect": "Frozen" },
+    { "frozen": false, "live": true,  "board": false, "liveAvailable": false, "expect": "Transparent" },
+    { "frozen": true,  "live": true,  "board": true,  "liveAvailable": true,  "expect": "Board" }
+  ]
+}
+```
+
+#### Windows (WPF)
+
+**Touches:** `Drona.Core/Application/BackgroundPolicy.cs`, `Drona.Core/Abstractions/ILiveBackgroundSource.cs`, `Drona.Windows.Interop/Capture/DxgiLiveCapture.cs`, `Drona.Wpf/Composition/LiveBackgroundService.cs`, `Drona.Wpf/Overlay/FrozenBackgroundLayer.cs` (reused), `Drona.Wpf/Toolbar` (snowflake state), `Drona.Wpf/Settings/DrawingView.xaml`, `spikes/live-background/`.
+
+**Implementation plan:**
+
+1. **Spike (gate, time-box about 3 days; record in `docs/DECISIONS.md`).** On the test lab (integrated and discrete GPU), measure these candidates against the acceptance list:
+   - **A. Live mirror.** Under the marks, show a continuous copy of the display from DXGI Desktop Duplication (`AcquireNextFrame` loop, capped at 30 fps, only the dirty rectangles copied), with Drona's windows excluded by `WDA_EXCLUDEFROMCAPTURE` for the whole session. **Known conflict:** while the exclusion is on, people watching a Teams, Zoom or Meet share do not see Drona's marks (Spec RW5). Measure exactly what viewers see; if the marks are invisible to viewers, A is rejected for shared screens.
+   - **B. A different overlay composition.** Test whether an overlay that is not a WPF layered window (a `WS_EX_NOREDIRECTIONBITMAP` window with a DirectComposition visual) keeps hardware video visible while staying transparent. If it does, no capture is needed at all, but replacing the overlay window type is a large change; record the cost before choosing it.
+   - **C. Partial freeze.** Freeze only the rectangles where video is found. Expected to be fragile; try it only if A and B fail.
+   - Decision rule: pick the first candidate that passes video, latency, memory and screen-share checks. If **none** passes on Windows, do **not** ship the setting on Windows; write the difference in `docs/PARITY.md` and the macOS app may still ship it.
+2. Core: `BackgroundPolicy.Resolve(frozen, live, boardOpen, liveAvailable)` returning `Transparent`, `Frozen`, `Live` or `Board`, tested with `background-policy.json`; add the `liveBackground` setting (default false) to `AppSettings` and the schema.
+3. `ILiveBackgroundSource { StartAsync(display, excludeWindows); event FrameReady; Stop(); }` and the Windows implementation of the chosen candidate. For A: one thread per display, `DXGI_ERROR_ACCESS_LOST` recreates the duplication, protected content leaves a black area, frames are copied into a `WriteableBitmap` using dirty rectangles (escalate to a shared D3D surface only if the measurements require it).
+4. `LiveBackgroundService` replaces the capture hook of `FrozenBackgroundService` when the policy says `Live`; it reuses `FrozenBackgroundLayer` as the picture surface; the input gate waits for the **first frame** only.
+5. Stop and release on leaving Drawing, on display removal, on opening a board on that display, and on any error (then fall back per `C-LIVE-3`).
+6. Settings and toolbar: Drawing section switch **Live background (no freeze)** with its note; the Freeze switch stays editable but its description says Live takes priority; snowflake and **Refresh background** disabled with the tooltip while Live is on.
+7. Measure and record: CPU and GPU use at 1080p30 and 4K30, memory, ink latency, battery impact on a laptop, behavior with a screen-sharing call. Targets (to validate): added CPU under about 8% and GPU under about 10% at 1080p30; memory under about two display frames; ink latency unchanged.
+8. Tests: policy vectors, fallback logic with a fake source, stop-on-leave leak test; tags `C-LIVE-1` to `C-LIVE-4`. Hands-on: browser video, full-screen video, media player, animation, live terminal, video call tile, screen-share viewer.
+
+#### macOS (Swift)
+
+**Touches:** `DronaCore/.../Application/BackgroundPolicy.swift`, `DronaAnnotator/Platform/LiveCaptureService.swift`, `DronaAnnotator/App/LiveBackgroundService.swift`, `DronaAnnotator/Overlay/FrozenBackgroundView.swift` (reused), `DronaAnnotator/Settings/DrawingView.swift`.
+
+**Implementation plan:**
+
+1. Same policy, vectors, setting and tests as Windows.
+2. `LiveCaptureService` uses a ScreenCaptureKit `SCStream` per display with `SCContentFilter(display:excludingWindows:)` (Drona's panels excluded by the filter, so there is **no** screen-share flicker issue on macOS), `minimumFrameInterval` of 1/30 s, a small `queueDepth`, `showsCursor = false`; each frame's `IOSurface` becomes the `contents` of the existing frozen-background layer.
+3. Permission and explanation are the ones from Scenario 24; the wording in Design 8.5 also mentions the live view.
+4. Check what the system shows during a continuous capture (a Screen Recording indicator in the menu bar on recent macOS versions; verify) and mention it in the Drawing note and App Review notes.
+5. Stop on leaving Drawing; release the stream and surfaces; verify memory and energy use in Activity Monitor and Instruments.
+6. Hands-on: video in Safari and a media player, full-screen video, Retina and non-Retina, two displays.
+
+**Do not proceed until:** the spike decision is recorded, the chosen approach keeps video visible and unfrozen with unchanged ink latency, the fallback paths work, and (Windows) the effect on a shared screen is documented and accepted.
+
+**Done when:** every acceptance item above passes and the Definition of Done in section 1.3 is ticked.
+
+---
+
+### Final release gate for the feature-complete version (after Scenario 35)
+
+Scenario 28 produces v1.0 from Scenarios 1 to 27. Scenarios 29 to 35 are the **last** feature scenarios (Spec 1.5). When Scenario 35 is done, in each app:
+
+1. Re-run the Scenario 27 checklist (hardening, accessibility, 30-minute soak) with every new setting both **Off** and **On**.
+2. Confirm the memory and CPU budgets of Spec 5.8 or 6.8, including the new rows for the live background and the whiteboard.
+3. Update `docs/PARITY.md` (and, in Phase 1, let `parity-guard.py` list the shared changes in `docs/PARITY-PENDING.md`).
+4. Cut the release again with the Scenario 28 workflow. After this release there is **no further feature work**; only bug fixes, store requirements and OS-compatibility updates.
+
+---
+
 ## 4. Verification Plan and Test Lab
 
 **Why this section exists.** Overlay apps are hard to verify with synthetic input. Clicks sent by `SendInput` (Windows) or synthetic events (macOS) can silently fail to register in automated or sandboxed setups (integrity-level rules, focus rules, sandboxing), so a green automated run can say nothing about click-through, hit-testing, cross-monitor drag or hotkey scoping. Those must be checked by a person on real hardware, and that takes real time.
@@ -1808,6 +2330,13 @@ xcodebuild -exportArchive -archivePath build/Drona.xcarchive \
 | 26 DSP-2 | Plug and unplug cycles                                                                                                                                             | Real monitors               |
 | 27 QA-1  | The whole checklist                                                                                                                                                | Full lab                    |
 | 28 PKG-1 | Clean-machine installs                                                                                                                                             | VMs, clean Macs             |
+| 29 SET-5 | Sign-out and sign-in start in Background; disable in the OS startup settings and reopen Settings; uninstall leaves no entry                                         | Windows 10 and 11 (packaged and unpackaged); a Mac |
+| 30 TBR-5 | Picker on a second monitor at mixed scaling; typing `A`, `R`, `1` in the hex field triggers no shortcut; `Esc` closes only the panel                               | 2 monitors                  |
+| 31 SEL-1 | Overlapping shapes (topmost wins); drag toward display edges; Delete or Backspace is not intercepted when nothing is selected                                       | 2 monitors, another app with text input |
+| 32 CORE-4 | Undo with the pointer on each display; toolbar buttons from each display; unplug and replug                                                                        | 2 monitors                  |
+| 33 CAP-4 | Paste into at least three apps; clipboard locked by another app                                                                                                    | Any                         |
+| 34 WBD-1 | Open on each display; Done and resume; Esc and reopen; unplug the board's display; screenshot of a board                                                           | 2+ monitors, mixed scaling  |
+| 35 CAP-5 | Video visible and not frozen; marks visible to a screen-share viewer (Windows); ink latency; energy use                                                            | GPUs, call setup, video apps |
 
 ---
 
@@ -1817,11 +2346,11 @@ xcodebuild -exportArchive -archivePath build/Drona.xcarchive \
 
 | App           | Scenario sizes        | Dev-days      | With about 25% hands-on verification |
 | ------------- | --------------------- | ------------- | ------------------------------------ |
-| Windows (WPF) | 3 S, 17 M, 8 L        | about 160     | about 200                            |
-| macOS (Swift) | 10 S, 10 M, 7 L, 1 XL | about 143     | about 180                            |
-| **Both**      |                       | **about 300** | **about 380**                        |
+| Windows (WPF) | 5 S, 19 M, 11 L       | about 197     | about 246                            |
+| macOS (Swift) | 13 S, 12 M, 9 L, 1 XL | about 175     | about 218                            |
+| **Both**      |                       | **about 372** | **about 465**                        |
 
-At a part-time pace this is long (for example, 380 days is about 3,000 hours). The numbers are rough (plus or minus 50%) and are meant for deciding scope, not for a schedule.
+At a part-time pace this is long (for example, 465 days is about 3,700 hours). The numbers are rough (plus or minus 50%) and are meant for deciding scope, not for a schedule.
 
 **Rules to keep the cost down**
 
@@ -1829,7 +2358,7 @@ At a part-time pace this is long (for example, 380 days is about 3,000 hours). T
 - **Go or no-go after Windows v1.0.** Re-estimate the macOS work from the **real** Windows velocity before committing to Phase 2.
 - **Every contract change costs twice.** Add behavior only when the product needs it.
 
-**Scope options for the product owner** (each reduces work in **both** apps; none is decided)
+**Scope options for the product owner** (each reduces work in **both** apps; none is decided). Scenarios 29 to 35 are the final feature set and are **not** offered as options.
 
 | Option                                                                | Scenarios  | Saves (dev-days, W + M) | Cost to the product                            |
 | --------------------------------------------------------------------- | ---------- | ----------------------- | ---------------------------------------------- |
@@ -1853,6 +2382,7 @@ At a part-time pace this is long (for example, 380 days is about 3,000 hours). T
 | End of **Scenario 24**                                                                                        | Is capture fast, and is any flicker during screen sharing (Windows) acceptable?                                                                                                                             | Use the opacity fallback or capture before showing the overlay                                                                                                                                |
 | End of **Scenario 27**                                                                                        | Is memory within budget, and is parity explained?                                                                                                                                                           | Optimize first; do not release                                                                                                                                                                |
 | End of **Scenario 28** (Windows v1.0)                                                                         | Using the real Windows velocity, is the macOS plan still affordable?                                                                                                                                        | Re-scope with the options in section 5, or pause Phase 2                                                                                                                                      |
+| End of **Scenario 35** (Windows, final feature set) | Did the live-background spike pass on Windows: video stays visible and unfrozen, ink latency unchanged, and the marks are still visible to people watching a Teams, Zoom or Meet share? | Do not ship the Live background setting on Windows; record the platform difference in `docs/PARITY.md`; the macOS app may still ship it |
 
 ---
 
@@ -1863,39 +2393,43 @@ The scenarios above are in build order. This table groups them by module.
 | Module | What it covers                         | Scenarios (number, ID)                         |
 | ------ | -------------------------------------- | ---------------------------------------------- |
 | SOL    | Repository, tooling, CI, parity kit    | 1 (SOL-1)                                      |
-| CORE   | Domain and application logic           | 3 (CORE-1), 4 (CORE-2), 9 (CORE-3)             |
+| CORE   | Domain and application logic           | 3 (CORE-1), 4 (CORE-2), 9 (CORE-3), 32 (CORE-4) |
 | RND    | Rendering and drawing tools            | 5 (RND-1), 6 (RND-2)                           |
-| TBR    | Toolbar and panels                     | 10 (TBR-1), 11 (TBR-2), 15 (TBR-3), 16 (TBR-4) |
+| TBR    | Toolbar and panels                     | 10 (TBR-1), 11 (TBR-2), 15 (TBR-3), 16 (TBR-4), 30 (TBR-5) |
+| SEL    | Select, move, delete a shape           | 31 (SEL-1)                                     |
+| WBD    | Whiteboard                             | 34 (WBD-1)                                     |
 | OVL    | Overlay windows                        | 2 (OVL-0), 8 (OVL-1), 12 (OVL-2)               |
 | DSP    | Display management                     | 7 (DSP-1), 26 (DSP-2)                          |
 | KEY    | Hotkeys and shortcuts                  | 13 (KEY-1), 14 (KEY-2)                         |
 | TRY    | Tray, background mode, Quick Annotate  | 21 (TRY-1), 22 (TRY-2)                         |
-| CAP    | Capture, frozen background, export     | 23 (CAP-1), 24 (CAP-2), 25 (CAP-3)             |
-| SET    | Settings, themes, persistence, dialogs | 17 (SET-1), 18 (SET-2), 19 (SET-3), 20 (SET-4) |
+| CAP    | Capture, frozen and live background, export | 23 (CAP-1), 24 (CAP-2), 25 (CAP-3), 33 (CAP-4), 35 (CAP-5) |
+| SET    | Settings, themes, persistence, dialogs | 17 (SET-1), 18 (SET-2), 19 (SET-3), 20 (SET-4), 29 (SET-5) |
 | QA     | Quality and hardening                  | 27 (QA-1)                                      |
 | PKG    | Packaging and distribution             | 28 (PKG-1)                                     |
 
 ---
 
-## 8. Backlog (after v1.0 on both platforms)
+## 8. Scope Freeze
 
-| ID    | Item                                          | Notes                                                                                             |
-| ----- | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| BL-1  | Launch at login                               | Windows startup task; macOS `SMAppService`                                                        |
-| BL-2  | Custom color picker                           | Model has room for it                                                                             |
-| BL-3  | Stylus pressure and tilt                      | Per-OS pen input                                                                                  |
-| BL-4  | Select, move and delete a shape               | Adds hit-testing                                                                                  |
-| BL-5  | Per-display undo as a setting                 | Small change in the undo coordinator of each app                                                  |
-| BL-6  | Copy screenshot to the clipboard              | Both compositors already exist                                                                    |
-| BL-7  | Import and export shortcut settings           | JSON file; the schema already exists                                                              |
-| BL-8  | Localization                                  | Resource files in both apps                                                                       |
-| BL-9  | Whiteboard mode                               | A blank background instead of the screen                                                          |
-| BL-10 | Hotkey contingency implementation (macOS)     | Only if triggered: key events while drawing, status-item access, Accessibility build (Spec 6.4.5) |
-| BL-11 | Live-background drawing without a full freeze | Research partial or smarter freezing if the full freeze annoys users                              |
+The former backlog is closed. Seven items were accepted and are now Scenarios 29 to 35; every other backlog item was removed and is not planned.
+
+| Scenario | Feature | Form in the app |
+| -------- | ------- | --------------- |
+| 29 SET-5 | Launch at login | Switch in Settings > General (default Off) |
+| 30 TBR-5 | Custom color picker | Ninth swatch with an in-app picker |
+| 31 SEL-1 | Select, move and delete a shape | Setting in Settings > Drawing (default Off) |
+| 32 CORE-4 | Per-display undo | Setting in Settings > Drawing (default Off) |
+| 33 CAP-4 | Copy screenshot to the clipboard | Toolbar button |
+| 34 WBD-1 | Whiteboard mode | Toolbar button with a display chooser |
+| 35 CAP-5 | Live background drawing without a full freeze | Setting in Settings > Drawing (default Off) |
+
+**Once Scenario 35 is done, there is no further feature development.** After the final release gate, work is limited to bug fixes, store and OS-compatibility requirements, and security updates. A new feature request needs a new product decision and a new roadmap version.
 
 ---
 
 ## 9. Revision History
+
+**v0.7 (Native)**: Backlog closed. Seven backlog items added as Scenarios 29 to 35 (Launch at login; Custom color picker; Select, move and delete a shape as a setting; Per-display undo as a setting; Copy screenshot to the clipboard; Whiteboard mode with a display chooser; Live background drawing as a setting with a research spike). Remaining backlog items removed. Section 8 is now a scope freeze; no further features after Scenario 35. Phase 1 now covers Scenarios 1 to 35; the Scenario 28 release workflow is run again after Scenario 35 (final release gate). Section 4, 5, 6 and 7 updated. Effort recalculated.
 
 **v0.6 (Native)**: PO decisions recorded. Phase 0 is kept but delayed to next year (no Apple Developer account yet) — it still runs before any other macOS scenario, but Windows work no longer waits on it. Frozen background stays On by default. No scope cuts accepted; full scope stays in. CI parity guards (Scenario 1) confirmed as specified, unchanged.
 

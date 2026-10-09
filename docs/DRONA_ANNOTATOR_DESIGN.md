@@ -1,7 +1,7 @@
 # Drona Annotator: UI Design Specification
 
-**Version:** 0.1 (Native)
-**Companion to:** `DRONA_ANNOTATOR_TECH_SPEC.md` (native edition, with the PO decisions) and `DRONA_ANNOTATOR_ROADMAP.md` (v0.6)
+**Version:** 0.2 (Native)
+**Companion to:** `DRONA_ANNOTATOR_TECH_SPEC.md` (native edition, with the PO decisions) and `DRONA_ANNOTATOR_ROADMAP.md` (v0.7)
 **Audience:** Developers building the Windows app (C# + WPF) and the macOS app (Swift), and the person owning the design
 **Source:** The look of the current Flutter build (pill toolbar, 28 px radius, 32 px buttons, 20 px icons, glass surface and glass border tokens, amber accent, Space Grotesk and IBM Plex Mono), extended for the native apps and the decisions in the Spec.
 
@@ -18,8 +18,8 @@
 1. **Quiet and out of the way.** The user is presenting or teaching. The app is a small floating bar over their content. It never opens a window unless asked, and it never takes focus without a reason.
 2. **The screen is the hero.** The toolbar is as small as it can be while keeping 32 px targets. Everything else (settings, about) lives in a separate dialog.
 3. **Readable over anything.** The toolbar floats over arbitrary content, so its surface is a dense glass (92% opaque on Windows, 80% plus blur on macOS) and every text and icon pair passes contrast on the worst backdrop (section 11).
-4. **One accent.** Amber marks "active" and "selected" everywhere: the active tool, the frozen-background toggle when on, the selected swatch ring, focus-adjacent highlights, primary buttons. Nothing else is amber.
-5. **Annotation colors never change with the theme.** The 8 swatches are fixed. The theme only changes the app's own chrome.
+4. **One accent.** Amber marks "active" and "selected" everywhere: the active tool, the frozen-background toggle when on, the Whiteboard button while a board is open, the selection outline, the selected swatch ring, focus-adjacent highlights, primary buttons. Nothing else is amber.
+5. **Annotation colors never change with the theme.** The 8 swatches are fixed, and so is the custom color the user picks. The theme only changes the app's own chrome.
 6. **Native where it counts.** Windows uses custom-templated WPF controls that follow the tokens. macOS uses native SwiftUI and AppKit controls (switches, pickers, menus) tinted with the accent. The toolbar itself is custom on both, so it looks the same.
 7. **State is always visible.** Active tool, selected color, frozen on or off, click-through on or off: each has a distinct, non-color-only cue (section 11).
 8. **Sentence case everywhere.** "Freeze background while drawing", not "Freeze Background While Drawing". "Quick Annotate" stays capitalized because it is the feature name. No ALL CAPS.
@@ -33,7 +33,7 @@
 
 | Window | Layer | Content | Interactive in click-through? |
 |---|---|---|---|
-| Overlay (one per display) | 0 (bottom) | Frozen background (optional), marks, cursor chip, text entry box | No (click-through) in Background and Click-through states |
+| Overlay (one per display) | 0 (bottom) | Frozen or live background (optional) or a whiteboard, marks, selection outline and delete chip (optional), cursor chip, text entry box | No (click-through) in Background and Click-through states |
 | Toolbar (one) | 1 | Toolbar pill, settings panel, messages | **Always** |
 | Dialogs (Settings, About, permission, diagnostics preview) | 2 (top) | Normal windows | Yes |
 | Tray / menu-bar icon | n/a | Icon and menu | Yes |
@@ -57,8 +57,9 @@ BACKGROUND            QUICK DRAWING           DRAWING                       CLIC
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────────┐
-│ ⠿ │ ↗  ▭  ○  ✎  T │ ● ● ● ● ● ● ● ● │ ↶  ↷  🗑  📷 │ 👁  ❄ │ ⚙  ―  ✕ │      ← toolbar pill, 48 px high
+│ ⠿ │ ↗  ▭  ○  ✎  T (⬚) │ ● ● ● ● ● ● ● ● ◐ │ ↶  ↷  🗑  📷  ⧉ │ 👁  ❄  ▱ │ ⚙  ―  ✕ │   ← toolbar pill, 48 px high
 └──────────────────────────────────────────────────────────────────────────────────────────────┘
+   (⬚) Select tool, only when shape selection is On · ◐ custom color · ⧉ Copy screenshot · ▱ Whiteboard
    8 px gap
 ┌──────────────────────────────────────────────────────────────┐
 │  Weight  ──●─────────────  4 px   │   Opacity  ───────────●  100%  │      ← settings panel, 44 px high
@@ -69,7 +70,7 @@ BACKGROUND            QUICK DRAWING           DRAWING                       CLIC
 └───────────────────────────────────────────┘
 ```
 
-Groups, left to right: **drag handle** · **tools** (Arrow, Rectangle, Ellipse, Pen, Text) · **colors** (8 swatches) · **history and capture** (Undo, Redo, Clear all, Save screenshot) · **mode** (click-through eye, freeze snowflake) · **app** (Settings, Hide toolbar, Quit). Groups are separated by a 1 px divider.
+Groups, left to right: **drag handle** · **tools** (Arrow, Rectangle, Ellipse, Pen, Text, and Select when enabled) · **colors** (8 swatches plus the custom color cell) · **history and capture** (Undo, Redo, Clear all, Save screenshot, Copy screenshot) · **mode** (click-through eye, freeze snowflake, Whiteboard) · **app** (Settings, Hide toolbar, Quit). Groups are separated by a 1 px divider.
 
 ### 2.4 Vertical toolbar
 
@@ -170,6 +171,15 @@ Swatch drawing rules:
 - Hover: the circle grows to 22 px (100 ms). Pressed: 18 px.
 - The color of a mark is the swatch hex exactly, at the mark's opacity.
 
+### 3.3a Custom color cell
+
+A ninth cell after White, same size as the other swatches (24 × 32 cell, 20 px circle, 1 px outline in `color.swatch.border`), separated from them by 4 px extra space.
+- **Empty (never set):** the circle shows a **rainbow ring** (conic gradient, 3 px thick) with a small `add` mark in `ink.secondary` inside. Tooltip "Custom color".
+- **Set:** the circle is filled with the custom color; the rainbow ring stays as a 2 px outer hint so the cell reads as "editable".
+- **Selected:** the same 2 px ring in `color.ink.primary` and a check mark. The check ink is **dark `#1A1300` or white, whichever has the higher contrast ratio** with the color (ties go to dark); this is the rule that gives the 8 fixed swatches their inks, so it is also applied to the custom color (`swatch.checkInk` stays in the table for the 8).
+- **Behavior:** click when empty or already selected opens the color picker panel (4.17); click when set and not selected only selects it. Keyboard: roving focus like the others; Space or Enter does the same as a click.
+- Hover and pressed sizes as in 3.3. The custom color is never affected by the theme.
+
 ### 3.4 Surfaces by platform
 
 | | Windows (WPF) | macOS (Swift) |
@@ -265,20 +275,28 @@ Timers (not animations): tooltip appears after **500 ms** of hover; toolbar **di
 | Ellipse tool | `circle` | Ellipse |
 | Pen tool | `gesture` | Pen |
 | Text tool | `title` | Text |
+| Select tool (only when enabled) | `arrow_selector_tool` | Select |
 | Undo | `undo` | Undo |
 | Redo | `redo` | Redo |
 | Clear all | `delete` | Clear all |
 | Save screenshot | `photo_camera` | Save screenshot |
+| Copy screenshot | `content_copy` | Copy screenshot |
 | Click-through (Drawing) | `visibility` | Done: use your apps |
 | Click-through (Click-through) | `visibility_off` | Resume drawing |
 | Freeze background | `ac_unit` | Freeze background |
+| Whiteboard | `edit_square` | Whiteboard |
+| Custom color (empty) | `add` (inside a rainbow ring) | Custom color |
+| Delete chip (selected shape) | `delete` | Delete shape |
+| Display chooser: current display | `check` | Selected |
 | Settings | `settings` | Settings |
 | Hide toolbar | `remove` | Hide toolbar |
 | Quit | `close` | Quit |
 | Message: info / success / error / close | `info`, `check_circle`, `error`, `close` | n/a |
-| Settings nav | `keyboard` (Shortcuts), `palette` (Appearance), `view_sidebar` (Layout), `brush` (Drawing), `info` (About) | Section names |
+| Settings nav | `tune` (General), `keyboard` (Shortcuts), `palette` (Appearance), `view_sidebar` (Layout), `brush` (Drawing), `info` (About) | Section names |
 | Shortcut row: clear | `backspace` | Clear shortcut |
 | Check mark in cards and swatches | `check` | Selected |
+
+Verify each Material Symbols name exists in the exported set when the SVGs are generated (`arrow_selector_tool`, `edit_square` and `content_copy` are the newest additions); if one is missing, pick the nearest outlined symbol and update this table and `tokens.json` together.
 
 Tray and status-bar glyphs and the app icon are custom (section 8 and Appendix B).
 
@@ -291,7 +309,7 @@ Tray and status-bar glyphs and the app icon are custom (section 8 and Appendix B
 | Drag handle | 24 × 32 | Cursor: grab, then grabbing while dragging |
 | Divider | 1 × 24 with 8 px margin each side | Vertical toolbar: 24 × 1 |
 | Gap inside a group | 2 px | Between buttons |
-| Toolbar pill | height **48**, padding 10 (sides) and 8 (top, bottom), radius 28 | Width follows content (about 790) |
+| Toolbar pill | height **48**, padding 10 (sides) and 8 (top, bottom), radius 28 | Width follows content (about 881; about 915 with the Select tool) |
 | Settings panel | height **44**, padding 8 × 12, radius 22 | Width about 585 |
 | Slider | length 160 (horizontal) or 120 (vertical), track 4, thumb 16, hit area 32 | Thumb has a 2 px accent ring on focus |
 | Collapsed dot | 24 × 24 circle, hit area 32 × 32 | `accent` fill at 85% with `border.glass` |
@@ -302,6 +320,9 @@ Tray and status-bar glyphs and the app icon are custom (section 8 and Appendix B
 | Button (dialogs) | height 32, padding 0 14, radius 8 | Mono not used; `type.button` |
 | Text field | height 32, padding 0 10, radius 8 | Border `border.strong` |
 | Switch | 36 × 20 track, 16 thumb | macOS: native switch |
+| Color picker panel | 240 wide, padding 12, radius 14 | Square 216 × 140, hue slider 216 × 16, hex field 96 × 32 (4.17) |
+| Display chooser panel | min 240 wide, rows 36 high, radius 14 | Inside the toolbar window (4.18) |
+| Selection outline | 1 px dashed `accent`, 6 px outside the shape's bounds | Delete chip 32 × 32 at its top-right (4.19) |
 | Card (theme and layout choices) | Theme 128 × 92; layout 168 × 104; radius 12 | Selected: 2 px accent ring (light: `accent.border`) and a check |
 | Settings window | **640 × 480** content, min 560 × 420 | Nav width 176, content padding 24 |
 | Dialog (small) | 440 wide, auto height | Permission, tray hint |
@@ -330,7 +351,7 @@ Each component lists its states. A state not listed does not exist.
 **Clear all** has one extra rule: on hover the icon turns `status.danger` (a hint that it is destructive; there is no confirmation because Undo restores it).
 
 ### 4.2 Tool button and toggle button (active state)
-Used by the five tools and by the freeze toggle.
+Used by the tools (five, or six with Select) and by the freeze toggle and the Whiteboard button.
 
 | State | Background | Icon | Border |
 |---|---|---|---|
@@ -340,10 +361,10 @@ Used by the five tools and by the freeze toggle.
 | Active, pressed | `accent.pressed` | `ink.onAccent` | same |
 | Active, focus | as Active | as Active | plus the focus ring |
 
-Exactly one tool is active at a time. The freeze toggle is active while freezing is on. Active state is also exposed to screen readers (`IsChecked` / selected trait).
+Exactly one tool is active at a time. The freeze toggle is active while freezing is on; the Whiteboard button is active while a whiteboard is open. While Live background is on the freeze toggle is disabled (4.1 disabled look) and its tooltip says so. Active state is also exposed to screen readers (`IsChecked` / selected trait).
 
 ### 4.3 Color swatch
-See 3.3. Group behavior: single-select; arrow keys move between swatches (roving focus); Space or Enter selects.
+See 3.3 and 3.3a (custom color cell). Group behavior: single-select; arrow keys move between swatches (roving focus); Space or Enter selects.
 
 ### 4.4 Drag handle
 24 × 32 with the `drag_indicator` icon in `ink.secondary`. Cursor: grab; while dragging: grabbing. No hover background. Keyboard: not focusable (the toolbar can be moved with the OS keyboard shortcuts for window moving); the handle has the accessible name "Move toolbar".
@@ -426,37 +447,59 @@ Standard OS window with the OS title bar, `surface.dialog` content, radius from 
 ### 4.16 Scrollbar
 Windows: custom 8 px thin bar (`color.slider.track` thumb, grows to 12 px on hover). macOS: native overlay scrollbars.
 
+### 4.17 Color picker panel
+Opened from the custom color cell (3.3a). It is a **panel inside the toolbar window** (same surface and placement rules as the settings panel and messages, 5.8), never a separate pop-up window, so it can never fall under the overlays.
+- **Surface:** `surface.glass`, 1 px `border.glass`, radius 14, `e2`, padding 12, 240 wide.
+- **Parts, top to bottom (8 px gaps):** saturation/brightness **square** 216 × 140 (radius 8, thumb: 14 px circle with 2 px white ring and 1 px dark outline); **hue slider** 216 × 16 (rainbow track, same thumb); a row with a **preview circle** (28 px, 1 px outline) and the **hex field** (`type.readout`, 96 × 32, shows `#RRGGBB`, uppercase); a **Done** primary button (right aligned).
+- **Live:** changing the square, the hue or a valid hex changes the current color at once. An invalid hex shows the field in the error state (`status.danger` border and the text "Enter a color like #E5484D") and keeps the last valid color.
+- **Keyboard:** Tab order square, hue, hex, Done. In the square, arrow keys move by 1% (Shift: 10%); in the hue slider, arrow keys move by 1 degree (Shift: 10). Square and slider expose their values to screen readers ("Saturation 80 percent, brightness 90 percent", "Hue 356 degrees").
+- **Closing:** Done, a click outside, or `Esc`. **Esc closes only the panel** and never exits Drawing. While the panel is open, global shortcuts are suspended so typing in the hex field is safe.
+- Vertical layout: the panel opens beside the bar (to the right, else to the left).
+
+### 4.18 Display chooser panel (Whiteboard)
+Opened from the Whiteboard button. A panel inside the toolbar window, `surface.glass` like 4.17, min 240 wide, radius 14, padding 4.
+- **Rows** (36 high, radius 8, hover `color.hover`): the display's friendly name (`type.body`) with a small caption to the right (`type.caption`, `ink.secondary`): "Primary" and/or "Toolbar is here". A tiny **display shape icon** shows its landscape or portrait aspect.
+- **When a board is open:** the current display has a `check` icon and "Open" as its caption; a separator and a **Close whiteboard** row are added at the bottom.
+- With **one display** the panel is skipped and the board opens at once.
+- Keyboard: arrow keys move, Enter chooses, Esc closes the panel only. Accessible name "Choose a display for the whiteboard".
+
+### 4.19 Selection outline and delete chip (Select tool)
+Overlay-only visuals (never in an exported or copied image).
+- **Outline:** a 1 px **dashed** rectangle (4 on, 3 off) in `color.accent`, radius 2, drawn 6 px outside the selected shape's bounds, on top of a 1 px solid **halo** in `selection.halo` (`rgba(20,22,28,0.55)`, the same halo idea as Proposal P1). The two-tone line stays visible over any screen content and on the white whiteboard (amber alone is only about 2:1 on white). It does not intercept input. No resize handles (the shape can only be moved).
+- **Delete chip:** a 32 × 32 icon button (`delete` icon, 20 px) at the outline's top-right corner, offset 4 px outside; surface `surface.glass`, 1 px `border.glass`, radius 10, `e1`; hover `color.hover`, icon turns `status.danger` on hover (as Clear all, 4.1). Tooltip "Delete shape" plus the Delete key as a keycap. It is clamped inside the display. Accessible name "Delete shape".
+- **Cursor:** the system move cursor (Windows: size-all; macOS: open hand, closed hand while dragging) over a selectable shape and while dragging; the arrow elsewhere.
+
 ---
 
 ## 5. Toolbar and Settings Panel
 
 ### 5.1 Horizontal toolbar: measurements
 
-Order, with widths (px). Total width about **790** × **48**.
+Order, with widths (px). Total width about **881** × **48** (about 915 when the Select tool is shown).
 
 | # | Group | Contents | Width |
 |---|---|---|---|
 | | Padding left | | 10 |
 | 1 | Drag handle | handle | 24 |
 | | Divider | 1 + 8 + 8 | 17 |
-| 2 | Tools | Arrow, Rectangle, Ellipse, Pen, Text (5 × 32, gaps 2) | 168 |
+| 2 | Tools | Arrow, Rectangle, Ellipse, Pen, Text (5 × 32, gaps 2); **+ Select (6 × 32) when shape selection is On, 202** | 168 (202) |
 | | Divider | | 17 |
-| 3 | Colors | 8 swatches (8 × 24) | 192 |
+| 3 | Colors | 8 swatches + the custom cell (9 × 24) | 216 |
 | | Divider | | 17 |
-| 4 | History and capture | Undo, Redo, Clear all, Save screenshot (4 × 32, gaps 2) | 134 |
+| 4 | History and capture | Undo, Redo, Clear all, Save screenshot, Copy screenshot (5 × 32, gaps 2) | 168 |
 | | Divider | | 17 |
-| 5 | Mode | Click-through eye, Freeze snowflake (2 × 32, gap 2) | 66 |
+| 5 | Mode | Click-through eye, Freeze snowflake, Whiteboard (3 × 32, gaps 2) | 100 |
 | | Divider | | 17 |
 | 6 | App | Settings, Hide toolbar, Quit (3 × 32, gaps 2) | 100 |
 | | Padding right | | 10 |
-| | **Total** | | **789** |
+| | **Total** | | **881** (915 with the Select tool) |
 
 Vertical padding 8, so the pill is 8 + 32 + 8 = **48** high. Radius 28. Fill `surface.glass`, 1 px `border.glass`, shadow `e2`.
 
 ### 5.2 Vertical toolbar
-Same groups stacked top to bottom, same items and spacing. The handle icon is rotated 90 degrees, dividers are 24 wide and 1 high with 8 px margin above and below, and swatch cells are 32 wide and 24 high. Size: **48 wide × 789 high** (the same sum as the horizontal width). Radius 28.
+Same groups stacked top to bottom, same items and spacing. The handle icon is rotated 90 degrees, dividers are 24 wide and 1 high with 8 px margin above and below, and swatch cells are 32 wide and 24 high. Size: **48 wide × 881 high** (915 with the Select tool; the same sum as the horizontal width). Radius 28.
 
-**Tall-list rule.** If the display's height minus 48 is less than 789, switch to **compact wrap**: every group uses **2 columns** (tools 3 rows, swatches 4 rows, history 2 rows, mode 1 row, app 2 rows). Compact size is about **82 wide × 489 high**.
+**Tall-list rule.** If the display's height minus 48 is less than the bar's height (881, or 915 with Select), switch to **compact wrap**: every group uses **2 columns** (tools 3 rows, swatches 5 rows, history 3 rows, mode 2 rows, app 2 rows). Compact size is about **82 wide × 581 high**.
 
 ### 5.3 Settings panel (Weight, Opacity)
 - **Horizontal layout:** a pill below the toolbar, 8 px gap, left edges aligned. Height 44, radius 22, padding 8 × 12. Two groups side by side with a divider: [Weight (or Size) label · slider 160 · readout 44] · divider · [Opacity label · slider 160 · readout 44]. Width about 585.
@@ -473,6 +516,8 @@ Same groups stacked top to bottom, same items and spacing. The handle icon is ro
 | **Collapsed** | After 4 s without pointer activity in click-through: pill and panel fade out while a **24 px dot** (accent at 85%) fades in at the pill's left end; hover or focus expands back (`motion.slow`) |
 | **Dragging** | Cursor grabbing; shadow `e2` stays; the pill follows the pointer; it may cross to other displays |
 | **Hidden** | In Background and Quick Drawing |
+| **Whiteboard open** | The Whiteboard button shows the active (amber) state; in click-through the board is hidden and the button stays active |
+| **Live background on** | The snowflake is disabled (tooltip "Live background is on") |
 
 ### 5.5 Position
 - **Default position:** x 24, y 90 from the top-left of the primary display (the persisted default).
@@ -484,17 +529,21 @@ Same groups stacked top to bottom, same items and spacing. The handle icon is ro
 |---|---|
 | Arrow, Rectangle, Ellipse, Pen, Text | "{Tool}" + keycap of its shortcut |
 | Swatch | "{Color name}" + keycap if assigned |
-| Undo, Redo, Clear all | "Undo", "Redo", "Clear all" + keycap |
+| Custom color cell | "Custom color" (and the hex value once set, for example "Custom color #E5484D") |
+| Select (only when enabled) | "Select" + keycap |
+| Undo, Redo, Clear all | "Undo", "Redo", "Clear all" + keycap ("Clear this display" while per-display undo is on) |
 | Save screenshot | "Save screenshot" |
+| Copy screenshot | "Copy screenshot" |
 | Eye (Drawing) | "Done: use your apps" + keycap |
 | Eye (Click-through) | "Resume drawing" + keycap |
-| Snowflake | "Freeze background: on" or "Freeze background: off" |
+| Snowflake | "Freeze background: on" or "Freeze background: off"; "Live background is on" (disabled) while Live background is on |
+| Whiteboard | "Whiteboard" (none open) or "Whiteboard: open on {display}" |
 | Settings | "Settings" + keycap (`Ctrl+,` / `⌘,`) |
 | Hide toolbar | "Hide toolbar" |
 | Quit | "Quit Drona Annotator" |
 
 ### 5.7 Toolbar keyboard order
-Tab order: tools group (arrow keys inside), color group (arrow keys inside), history and capture, mode, app. The handle is skipped. Esc in the toolbar does not close it (Esc is the "exit Drawing" shortcut).
+Tab order: tools group (arrow keys inside), color group including the custom cell (arrow keys inside), history and capture, mode (including Whiteboard), app. An open color picker or display chooser panel follows the button that opened it. The handle is skipped. Esc in the toolbar does not close it (Esc is the "exit Drawing" shortcut).
 
 ### 5.8 Message placement
 - With the toolbar visible: below the settings panel (or below the pill if the panel is hidden), 8 px gap, left-aligned to the pill, max width equal to the pill's width.
@@ -521,13 +570,22 @@ Tab order: tools group (arrow keys inside), color group (arrow keys inside), his
 | In click-through states | Not controlled by Drona |
 
 ### 6.3 Frozen background
-No chrome. The captured picture fills the display exactly (1 pixel of the image per screen pixel). Nothing marks it as frozen except the first-use hint (below) and the **amber snowflake** on the toolbar. Leaving Drawing removes it with no animation.
+No chrome. The captured picture fills the display exactly (1 pixel of the image per screen pixel). Nothing marks it as frozen except the first-use hint (below) and the **amber snowflake** on the toolbar. Leaving Drawing removes it with no animation. It is not used on a display that shows a whiteboard, and it is replaced by the live view when Live background is on (6.8).
 
 ### 6.4 First-use hint (message)
-The first time a Drawing state starts with freezing on: a message "The screen is frozen while you draw. Click the eye to use your apps again. You can turn this off in Settings > Drawing." with actions **Got it** (primary text button) and **Turn off freeze** (text button). It auto-dismisses after 10 s, and never shows again once dismissed.
+The first time a Drawing state starts with freezing on (and Live background off): a message "The screen is frozen while you draw. Click the eye to use your apps again. You can turn this off in Settings > Drawing." with actions **Got it** (primary text button) and **Turn off freeze** (text button). It auto-dismisses after 10 s, and never shows again once dismissed.
 
 ### 6.5 Drawing cue in Quick Drawing (Proposal P2)
 Not in the contract. When Quick Drawing starts there is no toolbar, so the only cue is the crosshair and the chip. Proposal: a 2 px `accent` frame around the display edge for 1.5 s, fading out. Needs approval (section 14).
+
+### 6.6 Selection (Select tool)
+Only with the optional Select tool. A selected shape shows the two-tone dashed outline and the delete chip of 4.19; the shape itself is not recolored or dimmed. While dragging, the outline moves with the shape and the chip hides until release. The outline and chip are not part of exported or copied screenshots.
+
+### 6.7 Whiteboard
+A solid `board.background` (`#FFFFFF`, the same in both themes) fills the chosen display's overlay exactly, beneath the marks. No border, no label, no corner badge: the toolbar's active Whiteboard button is the only indicator. Marks look as in 6.1; the cursor as in 6.2. Opening, hiding (click-through) and closing happen with no animation. The White swatch is invisible on a board (see Proposal P1).
+
+### 6.8 Live background
+No chrome. The display looks like the live screen, with the marks on top; the first frame is shown before input is accepted. If the live view cannot start, message M14 explains and the overlay falls back to the frozen picture (if freezing is on) or to a transparent overlay. Protected (DRM) video may show black; this is an OS limit.
 
 ---
 
@@ -536,13 +594,13 @@ Not in the contract. When Quick Drawing starts there is no toolbar, so the only 
 ### 7.1 Frame
 **640 × 480** client area (min 560 × 420), opened at the dialog layer, centered on the toolbar's display, with the OS title bar. Left **navigation** (176 wide, `surface.raised`) and right **content** (`surface.dialog`, padding 24). Nav items are 36 high, radius 8, icon 20 plus label `type.label`; selected item: `accent.soft` background with a 3 px accent bar on the left; hover: `color.hover`.
 
-Nav order: **Shortcuts**, **Appearance**, **Layout**, **Drawing**, **About**. (No Screens section.) Opening the dialog from "About" in the tray menu selects About.
+Nav order: **General**, **Shortcuts**, **Appearance**, **Layout**, **Drawing**, **About**. (No Screens section.) The dialog opens on the last used section, and on General the first time. Opening the dialog from "About" in the tray menu selects About.
 
 Every section starts with a title (`type.title`) and a one-line description (`type.body`, `ink.secondary`), then 16 px, then the content.
 
 ### 7.2 Shortcuts
 - Description: "Click a shortcut, then press the new keys. Shortcuts that type or edit only work while you are drawing."
-- A list grouped with small sub-headers (`type.label`, `ink.secondary`): **Tools** (Arrow, Rectangle, Ellipse, Pen, Text), **Colors** (Color 1 to Color 8), **Editing** (Undo, Redo, Clear all), **Mode** (Quick Annotate, Toggle click-through, Exit drawing), **Layout and background** (Toggle layout, Toggle frozen background, Refresh background).
+- A list grouped with small sub-headers (`type.label`, `ink.secondary`): **Tools** (Arrow, Rectangle, Ellipse, Pen, Text, and Select when shape selection is On), **Colors** (Color 1 to Color 8), **Editing** (Undo, Redo, Clear all, and Delete shape when shape selection is On), **Mode** (Quick Annotate, Toggle click-through, Exit drawing), **Layout and background** (Toggle layout, Toggle frozen background, Refresh background).
 - Each row as in 4.14. At the bottom, left: a Text button **Reset to defaults**. It restores the default table at once and shows the message "Shortcuts reset to defaults."
 - Scope tags: Quick Annotate and Toggle click-through are "Always"; everything else is "While drawing".
 
@@ -553,13 +611,36 @@ Three choice cards (128 × 92): **System** (preview split diagonally: left light
 Two choice cards (168 × 104) with a mini drawing of the pill: **Horizontal** (pill with the panel below) and **Vertical** (tall pill with the panel beside). Caption: "You can also switch with {shortcut} while drawing."
 
 ### 7.5 Drawing
-One switch row: label **Freeze background while drawing**, description "While you draw, the screen behind your marks is captured and held still, so videos do not go black. Turn this off to keep live content moving; some videos may turn black." Below, a quiet note (`type.caption`, `ink.secondary`): "Only active while you are drawing. Click Done (the eye) to use your apps again." Default: **On** (PO decision).
+Four switch rows (component 4.12), each with a label, a description under it (`type.body`, `ink.secondary`) and 16 px between rows. The quiet note under the first row is `type.caption`, `ink.secondary`.
+
+| Row | Label | Description | Default |
+|---|---|---|---|
+| 1 | **Freeze background while drawing** | While you draw, the screen behind your marks is captured and held still, so videos do not go black. Turn this off to keep live content moving; some videos may turn black. | **On** (PO decision) |
+| 2 | **Live background (no freeze)** | Keep the screen behind your marks moving while you draw, without videos going black. Uses more processor and graphics power, and on a Mac macOS may show a recording indicator. | Off |
+| 3 | **Allow selecting and moving shapes** | Adds a Select tool. Click a shape to select it, drag to move it, press Delete to remove it. | Off |
+| 4 | **Undo each display separately** | Undo, Redo and Clear all then affect only the display your pointer is on. Changing this resets the undo history. | Off |
+
+Under row 1: "Only active while you are drawing. Click Done (the eye) to use your apps again." When row 2 is on, this note changes to "Live background is on, so the screen will not be frozen." and row 1 stays editable (its value is kept). If the live view is not available on this computer (decided by the Scenario 35 spike), row 2 is disabled with the reason.
 
 ### 7.6 About
 Centered column: app icon 72 × 72; name **Drona Annotator** (`type.heading`); "Version 1.0.0 (build 123)" (`type.version`); "© {year} {holder}" (`type.caption`); a sentence "Drona Annotator works offline and collects no data." (`type.body`, `ink.secondary`). Below, two secondary buttons: **Open-source notices** (expands a scrollable box, 200 high, `surface.sunken`, `type.diag`, with each package, license name and license text) and **Export diagnostics…**.
 
 ### 7.7 Export diagnostics dialog
 440 to 520 wide, title "Export diagnostics". Body: "This file helps us understand a problem. It contains the app version, your operating system, your display layout and recent app events. It does not contain screen content, text you typed, window titles or file paths. Nothing is sent anywhere; you choose whether to share it." Then a label "What will be included" and a **preview box** (240 high, `surface.sunken`, 1 px `border.default`, radius 8, `type.diag`, scrollable, selectable). Buttons: **Cancel** (secondary), **Export…** (primary), which opens the OS save dialog with the name `Drona_diagnostics_yyyyMMdd_HHmm.txt`. After saving, a message: "Diagnostics saved."
+
+### 7.8 General
+(Placed last in this section to keep earlier numbers stable; it is the **first** item in the navigation.)
+
+One switch row: label **Launch at login**, description "Start Drona Annotator quietly when you sign in. Only its icon appears; nothing opens." Default **Off**. The switch always shows the **operating system's real state**; it is read each time the page opens and is not stored by the app.
+
+| State | What the page shows |
+|---|---|
+| Off | Switch off, no note |
+| On | Switch on, no note |
+| Turned off by the user in the OS | Switch off and a note: "Turned off in {Windows Startup settings / System Settings > Login Items}. Turn it on there to use this option." with a Text button **Open startup settings** (Windows) or **Open Login Items** (macOS). The app never re-enables it by itself. |
+| Needs approval (macOS) | Switch off and a note: "Approve Drona Annotator in System Settings > General > Login Items." with the same button |
+| Blocked by policy or unavailable | Switch disabled and a note: "Launch at login isn't available here: {reason}." |
+| The OS refused a change | Message M12 inline under the switch |
 
 ---
 
@@ -602,7 +683,7 @@ A native `NSMenu`, not restyled. Same items and order. Key equivalents shown by 
 Small dialog, 440 wide: title "Drona Annotator is running"; body "It lives in the background. If you can't see its icon, open the hidden icons (the arrow in the taskbar) and drag it onto the taskbar."; one Primary button **Got it**. Remembered in settings.
 
 ### 8.5 Screen Recording dialogs (macOS)
-1. **Explanation** (before the system prompt), 440 wide: app icon 40; title "Drona Annotator needs Screen Recording permission"; body "Drona Annotator uses Screen Recording only to freeze the screen while you draw and to save screenshots. Nothing leaves your Mac."; buttons **Not now** (secondary) and **Continue** (primary).
+1. **Explanation** (before the system prompt), 440 wide: app icon 40; title "Drona Annotator needs Screen Recording permission"; body "Drona Annotator uses Screen Recording only to freeze or show the screen while you draw, and to save or copy screenshots. Nothing leaves your Mac."; buttons **Not now** (secondary) and **Continue** (primary).
 2. **Declined:** message M05 (section 9); drawing still works.
 3. **Restart needed:** dialog "Restart to finish turning on Screen Recording" with **Later** (secondary) and **Restart now** (primary), plus a text button **Open System Settings**.
 
@@ -628,6 +709,12 @@ All messages use the component in 4.10 and the placement in 5.8. One at a time.
 | M07 | A shortcut could not be registered at startup | Error | Another app is using {combo}. Pick a different shortcut in Settings > Shortcuts. | **Open Settings** | 8 s |
 | M08 | Shortcuts reset | Success | Shortcuts reset to defaults. | none | 4 s |
 | M09 | Diagnostics saved | Success | Diagnostics saved. | **Show in folder** / **Show in Finder** | 4 s |
+| M10 | Screenshot copied | Success | Screenshot copied to the clipboard. | none | 4 s |
+| M11 | Copy failed | Error | Couldn't copy the screenshot: {reason}. | none | 8 s |
+| M12 | Launch at login could not be changed (shown inline in Settings, not as a toast) | Error | Couldn't change Launch at login: {reason}. | **Open startup settings** | stays until the page closes |
+| M13 | Per-display undo setting changed | Info | Undo history was reset because you changed this setting. | none | 6 s |
+| M14 | Live background unavailable | Info | Live background isn't available on this display. Drawing still works. (Followed by "Using the frozen screen instead." when freezing is on.) | none | 6 s |
+| M15 | Whiteboard closed because its display was removed | Info | The whiteboard closed because its display was disconnected. Your marks will return with the display. | none | 6 s |
 
 ---
 
@@ -645,7 +732,8 @@ Quick Annotate · Show toolbar · Settings… · About Drona Annotator · Quit D
 
 | Area | Title | Description |
 |---|---|---|
-| Nav labels | Shortcuts · Appearance · Layout · Drawing · About | |
+| Nav labels | General · Shortcuts · Appearance · Layout · Drawing · About | |
+| General | General | Startup behavior. |
 | Shortcuts | Shortcuts | Click a shortcut, then press the new keys. Shortcuts that edit only work while you are drawing. |
 | Appearance | Appearance | Choose how the toolbar and dialogs look. Annotation colors never change. |
 | Layout | Layout | Choose how the toolbar is arranged. |
@@ -657,7 +745,7 @@ Quick Annotate · Show toolbar · Settings… · About Drona Annotator · Quit D
 | Item | Text |
 |---|---|
 | Group labels | Tools · Colors · Editing · Mode · Layout and background |
-| Action names | Arrow · Rectangle · Ellipse · Pen · Text · Color 1: Red · Color 2: Orange · Color 3: Yellow · Color 4: Green · Color 5: Cyan · Color 6: Blue · Color 7: Purple · Color 8: White · Undo · Redo · Clear all · Quick Annotate · Toggle click-through · Exit drawing · Toggle layout · Toggle frozen background · Refresh background |
+| Action names | Arrow · Rectangle · Ellipse · Pen · Text · Select (when enabled) · Color 1: Red · Color 2: Orange · Color 3: Yellow · Color 4: Green · Color 5: Cyan · Color 6: Blue · Color 7: Purple · Color 8: White · Undo · Redo · Clear all · Delete shape (when enabled) · Quick Annotate · Toggle click-through · Exit drawing · Toggle layout · Toggle frozen background · Refresh background |
 | Scope tags | Always · While drawing |
 | Empty field | Not set |
 | Recording | Press the keys… |
@@ -668,7 +756,7 @@ Quick Annotate · Show toolbar · Settings… · About Drona Annotator · Quit D
 | Reset button | Reset to defaults |
 | Clear button (accessible name) | Clear shortcut |
 
-### 10.5 Appearance, Layout, Drawing
+### 10.5 General, Appearance, Layout, Drawing
 
 | Item | Text |
 |---|---|
@@ -679,6 +767,13 @@ Quick Annotate · Show toolbar · Settings… · About Drona Annotator · Quit D
 | Switch label | Freeze background while drawing |
 | Switch description | While you draw, the screen behind your marks is captured and held still, so videos do not go black. Turn this off to keep live content moving; some videos may turn black. |
 | Note | Only active while you are drawing. Click Done (the eye) to use your apps again. |
+| Note when Live background is on | Live background is on, so the screen will not be frozen. |
+| Switch label and description (Live) | Live background (no freeze) · Keep the screen behind your marks moving while you draw, without videos going black. Uses more processor and graphics power, and on a Mac macOS may show a recording indicator. |
+| Switch label and description (Select) | Allow selecting and moving shapes · Adds a Select tool. Click a shape to select it, drag to move it, press Delete to remove it. |
+| Switch label and description (Undo) | Undo each display separately · Undo, Redo and Clear all then affect only the display your pointer is on. Changing this resets the undo history. |
+| General switch label and description | Launch at login · Start Drona Annotator quietly when you sign in. Only its icon appears; nothing opens. |
+| General notes | Turned off in {Windows Startup settings / System Settings > Login Items}. Turn it on there to use this option. · Approve Drona Annotator in System Settings > General > Login Items. · Launch at login isn't available here: {reason}. |
+| General buttons | Open startup settings (Windows) · Open Login Items (macOS) |
 
 ### 10.6 About and diagnostics
 
@@ -707,6 +802,22 @@ Texts for the tray hint, the Screen Recording dialogs and the first-use hint are
 | System settings | n/a | Open System Settings |
 | Where the icon lives | Taskbar (hidden icons) | Menu bar |
 | Settings window title | Drona Annotator Settings | Settings |
+
+### 10.9 Color picker, display chooser, selection
+
+| Item | Text |
+|---|---|
+| Custom color cell | Custom color · Custom color {hex} |
+| Picker labels | Saturation and brightness · Hue · Hex color · Done |
+| Picker readouts (screen reader) | Saturation {n} percent, brightness {n} percent · Hue {n} degrees |
+| Hex field placeholder and error | #RRGGBB · Enter a color like #E5484D |
+| Chooser title (accessible name) | Choose a display for the whiteboard |
+| Chooser captions | Primary · Toolbar is here · Open |
+| Chooser close row | Close whiteboard |
+| Whiteboard tooltips | Whiteboard · Whiteboard: open on {display} |
+| Delete chip | Delete shape |
+| Select tool | Select |
+| Copy screenshot | Copy screenshot |
 
 ---
 
@@ -745,6 +856,10 @@ Text needs 4.5:1; icons, borders and other UI parts need 3:1. The toolbar is tra
 - **Click-through:** the eye icon changes between `visibility` and `visibility_off`, and the toolbar dims.
 - **Selected swatch:** ring **and** check mark.
 - **Errors:** an icon and text, not only red.
+- **Selected shape:** a dashed two-tone outline **and** the delete chip, not color alone.
+- **Whiteboard open:** the amber active button **and** the tooltip text ("open on {display}") **and** the board itself.
+- **Custom color:** ring and check mark when selected; the rainbow ring marks the cell as editable; an invalid hex shows an icon and text.
+- **Live background on:** the snowflake is disabled and its tooltip says why.
 
 ### 11.3 Targets, focus, keyboard
 - Every pointer target is at least **32 × 32 px** (the collapsed dot's hit area is 32 × 32 too).
@@ -820,6 +935,12 @@ Window frames and corner radii of dialogs (OS), the tray menu (custom on Windows
 | Theme | System |
 | Freeze background while drawing | **On** (PO decision) |
 | Shortcuts | The defaults in Spec 3.6 (Quick Annotate unassigned) |
+| Custom color | Not set (the cell shows the rainbow ring) |
+| Launch at login | Off (read from the OS) |
+| Allow selecting and moving shapes | Off |
+| Undo each display separately | Off |
+| Live background (no freeze) | Off |
+| Whiteboard | None open (never saved) |
 | First-use hints | Not yet shown (freeze hint; Windows 11 tray hint) |
 
 ---
@@ -830,7 +951,7 @@ None of these are in the behavior contract. Each would add or change a rule in S
 
 | ID | Proposal | Why | Cost |
 |---|---|---|---|
-| P1 | **Make white marks visible on white pages.** Draw the White swatch (and optionally all text) with a 1 px halo of `rgba(20,22,28,0.55)`. Alternative: replace White with Black | White is invisible on white slides and documents | Small rendering change in both apps; one new rule |
+| P1 | **Make white marks visible on white pages.** Draw the White swatch (and optionally all text) with a 1 px halo of `rgba(20,22,28,0.55)`. Alternative: replace White with Black | White is invisible on white slides, documents and the whiteboard | Small rendering change in both apps; one new rule |
 | P2 | **Cue for Quick Drawing:** a 2 px amber frame around the display edge for 1.5 s when it starts | With no toolbar, the user may not realize the screen now captures clicks | Small |
 | P3 | **Refresh button** beside the snowflake (shown only while freezing is on) | "Refresh background" has no default shortcut, so it is hard to find | Adds 34 px to the toolbar width |
 | P4 | **"Focus toolbar" action** (unassigned by default) that makes the toolbar the key window | Keyboard and screen-reader users cannot reach the toolbar today | Small, but touches window activation |
@@ -848,6 +969,7 @@ None of these are in the behavior contract. Each would add or change a rule in S
 | Tray glyph assets | `windows/src/Drona.Wpf/Assets/Tray/` and `macos/DronaAnnotator/Resources/` | Windows: 4 sizes x 2 themes x 2 states; macOS: template PDF idle and active |
 | App icon | `windows/.../Assets/app.ico`, `macos/.../Assets.xcassets/AppIcon` | From Appendix B |
 | Fonts + license files | `windows/.../Assets/Fonts/`, `macos/.../Resources/Fonts/` | Space Grotesk 400/500/600, IBM Plex Mono 400/500 (OFL texts included in the notices) |
+| New icon SVGs (Scenarios 29 to 35) | `shared/design/icons/` | `arrow_selector_tool`, `content_copy`, `edit_square`, `tune`; check the names exist (3.9) |
 | Generated token files | `Tokens.Light.xaml`, `Tokens.Dark.xaml`, `Tokens.swift` | Committed; CI re-generates and diffs |
 | This document | `docs/DESIGN.md` | Update with every visual change |
 
@@ -939,6 +1061,14 @@ None of these are in the behavior contract. Each would add or change a rule in S
     { "name": "Purple", "hex": "#8E4EC6", "checkInk": "#FFFFFF", "defaultKey": null },
     { "name": "White",  "hex": "#FFFFFF", "checkInk": "#1A1300", "defaultKey": null }
   ],
+  "fixed": {
+    "board.background": "#FFFFFF",
+    "selection.halo": "rgba(20,22,28,0.55)",
+    "checkInk.dark": "#1A1300",
+    "checkInk.light": "#FFFFFF",
+    "checkInkRule": "higher WCAG contrast ratio of the two inks; ties go to dark",
+    "customColor.placeholderRing": 3
+  },
   "surfaceAlpha": { "windows": 0.92, "macos": 0.80, "solid": 1.0 },
   "typography": {
     "families": {
@@ -981,7 +1111,7 @@ None of these are in the behavior contract. Each would add or change a rule in S
   "sizes": {
     "iconButton": 32, "icon": 20, "swatchCell": [24, 32], "swatchCircle": 20, "swatchRingOuter": 24,
     "dragHandle": [24, 32], "divider": { "length": 24, "margin": 8, "thickness": 1 }, "groupGap": 2,
-    "toolbar": { "height": 48, "paddingX": 10, "paddingY": 8, "radius": 28, "width": 789, "verticalWidth": 48, "verticalHeight": 789, "compactWidth": 82, "compactHeight": 489 },
+    "toolbar": { "height": 48, "paddingX": 10, "paddingY": 8, "radius": 28, "width": 881, "widthWithSelect": 915, "verticalWidth": 48, "verticalHeight": 881, "verticalHeightWithSelect": 915, "compactWidth": 82, "compactHeight": 581 },
     "panel": { "height": 44, "paddingX": 12, "paddingY": 8, "radius": 22, "width": 585, "verticalWidth": 56, "verticalHeight": 365, "gap": 8 },
     "slider": { "length": 160, "verticalLength": 120, "track": 4, "thumb": 16, "thumbHover": 18, "hitArea": 32, "labelWidth": 52, "readoutWidth": 44 },
     "collapsedDot": { "diameter": 24, "hitArea": 32, "alpha": 0.85 },
@@ -992,6 +1122,9 @@ None of these are in the behavior contract. Each would add or change a rule in S
     "button": { "height": 32, "paddingX": 14, "radius": 8 },
     "textField": { "height": 32, "paddingX": 10, "radius": 8 },
     "switch": { "width": 36, "height": 20, "thumb": 16 },
+    "colorPicker": { "width": 240, "padding": 12, "radius": 14, "squareWidth": 216, "squareHeight": 140, "hueHeight": 16, "hexWidth": 96, "thumb": 14 },
+    "displayChooser": { "minWidth": 240, "rowHeight": 36, "radius": 14, "padding": 4 },
+    "selection": { "outlineOffset": 6, "dash": [4, 3], "chip": 32, "chipOffset": 4 },
     "card": { "themeWidth": 128, "themeHeight": 92, "layoutWidth": 168, "layoutHeight": 104, "radius": 12 },
     "settingsWindow": { "width": 640, "height": 480, "minWidth": 560, "minHeight": 420, "navWidth": 176, "padding": 24, "navItemHeight": 36 },
     "shortcutRow": { "height": 40, "scopeWidth": 96, "fieldWidth": 168 },
@@ -1008,7 +1141,9 @@ None of these are in the behavior contract. Each would add or change a rule in S
       "freeze": "ac_unit", "settings": "settings", "hideToolbar": "remove", "quit": "close",
       "info": "info", "success": "check_circle", "error": "error", "close": "close", "check": "check",
       "navShortcuts": "keyboard", "navAppearance": "palette", "navLayout": "view_sidebar", "navDrawing": "brush", "navAbout": "info",
-      "clearShortcut": "backspace"
+      "clearShortcut": "backspace",
+      "select": "arrow_selector_tool", "copyScreenshot": "content_copy", "whiteboard": "edit_square",
+      "customColor": "add", "deleteShape": "delete", "navGeneral": "tune"
     }
   }
 }
