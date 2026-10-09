@@ -20,6 +20,7 @@ public partial class CursorIndicator : UserControl, IDisposable
         _tool = tool;
         _shortcuts = shortcuts;
         _tool.ToolChanged += OnBindingChanged;
+        _tool.InputSuspensionChanged += OnBindingChanged;
         _shortcuts.Changed += OnBindingChanged;
         UpdateText();
     }
@@ -71,7 +72,7 @@ public partial class CursorIndicator : UserControl, IDisposable
 
     private void UpdateVisibility()
     {
-        var visible = _drawingEnabled && _pointerInside && Text.Length > 0;
+        var visible = _drawingEnabled && !_tool.IsInputSuspended && _pointerInside && Text.Length > 0;
         if (visible && Visibility != Visibility.Visible)
         {
             Visibility = Visibility.Visible;
@@ -88,6 +89,7 @@ public partial class CursorIndicator : UserControl, IDisposable
     public void Dispose()
     {
         _tool.ToolChanged -= OnBindingChanged;
+        _tool.InputSuspensionChanged -= OnBindingChanged;
         _shortcuts.Changed -= OnBindingChanged;
     }
 }

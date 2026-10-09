@@ -61,6 +61,12 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     public ToolStyleStore StyleStore => _styleStore;
 
+    public bool IsAnnotationInputSuspended
+    {
+        get => _tool.IsInputSuspended;
+        set => _tool.IsInputSuspended = value;
+    }
+
     [ObservableProperty]
     public partial Tool CurrentTool { get; set; }
 

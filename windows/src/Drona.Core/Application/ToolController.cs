@@ -22,8 +22,21 @@ public sealed class ToolController(Style initialStyle)
     private Vec2 _anchor;
 
     private Tool _currentTool = Tool.Arrow;
+    private bool _isInputSuspended;
 
     public event EventHandler? ToolChanged;
+    public event EventHandler? InputSuspensionChanged;
+
+    public bool IsInputSuspended
+    {
+        get => _isInputSuspended;
+        set
+        {
+            if (_isInputSuspended == value) { return; }
+            _isInputSuspended = value;
+            InputSuspensionChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     public Tool CurrentTool
     {

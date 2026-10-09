@@ -24,8 +24,10 @@ namespace Drona.Wpf.Tests.Settings;
 
 public class SettingsWindowTests
 {
-    [WpfFact]
-    public async Task Settings_locks_toolbar_and_hotkey_actions_until_closed()
+    [WpfTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Settings_locks_toolbar_and_hotkey_actions_until_closed(bool openAbout)
     {
         var controller = new Controller();
         var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
@@ -46,10 +48,12 @@ public class SettingsWindowTests
         try
         {
             owner.Show();
-            service.Open();
+            if (openAbout) { service.OpenAbout(); }
+            else { service.Open(); }
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.True(service.IsOpen);
             Assert.True(gate.IsLocked);
+            Assert.True(tool.IsInputSuspended);
             Assert.Null(gate.OwnerTool);
             var panel = (StackPanel)owner.FindName("RootPanel");
             Assert.False(panel.IsEnabled);
@@ -73,6 +77,7 @@ public class SettingsWindowTests
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.False(service.IsOpen);
             Assert.False(gate.IsLocked);
+            Assert.False(tool.IsInputSuspended);
             Assert.True(panel.IsEnabled);
             Assert.Equal(Visibility.Collapsed, ((Border)owner.FindName("LockShield")).Visibility);
             router.Handle(AppAction.ToolRectangle);
@@ -85,14 +90,17 @@ public class SettingsWindowTests
         }
     }
 
-    [WpfFact]
-    public void A_failed_settings_open_releases_the_toolbar_lock()
+    [WpfTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_failed_settings_open_releases_the_toolbar_lock(bool previouslySuspended)
     {
         var controller = new Controller();
         var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
         var displays = new Displays(display);
         var model = new ToolbarViewModel(new ToolController(Drona.Core.Domain.Style.Style.Create(Swatches.All[0], 1, 4, 24)),
             new UndoCoordinator(), new DisplayCanvasStore(), new ModeController(new ModeEffects()));
+        model.IsAnnotationInputSuspended = previouslySuspended;
         var map = new ShortcutMap(DefaultShortcuts.Windows);
         var hotkeys = new Hotkeys();
         var gate = new ToolbarGate();
@@ -103,6 +111,7 @@ public class SettingsWindowTests
         {
             Assert.Throws<InvalidOperationException>(service.Open);
             Assert.False(gate.IsLocked);
+            Assert.Equal(previouslySuspended, model.IsAnnotationInputSuspended);
             Assert.True(((StackPanel)owner.FindName("RootPanel")).IsEnabled);
         }
         finally
@@ -208,12 +217,14 @@ public class SettingsWindowTests
             theme.SetMode(ThemeMode.Dark);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             SaveScreenshot(dialog, "about-dark");
-            dialog.About.PreviewDiagnosticsCommand.Execute(null);
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            SaveScreenshot(dialog, "diagnostics-preview");
-            dialog.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(dialog), 0, Key.Escape)
-                { RoutedEvent = Keyboard.PreviewKeyDownEvent });
-            Assert.False(dialog.About.IsPreviewVisible);
+            var about = Descendants(dialog).OfType<AboutView>().Single();
+            Assert.Empty(Descendants(about).OfType<Button>());
+            Assert.Empty(Descendants(about).OfType<TextBox>());
+            var labels = Descendants(about).OfType<TextBlock>().Select(label => label.Text).ToArray();
+            Assert.Contains(AppIdentity.Name, labels);
+            Assert.Contains(AppIdentity.Copyright, labels);
+            Assert.DoesNotContain("Open-Source Notices", labels);
+            Assert.DoesNotContain("Export Diagnostics", labels);
             Assert.True(dialog.IsVisible);
         }
         finally

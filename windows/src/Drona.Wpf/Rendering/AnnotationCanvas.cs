@@ -23,6 +23,7 @@ public sealed class AnnotationCanvas : Grid
     private readonly ShapeVisualHost _committedHost = new();
     private readonly LiveLayer _liveLayer = new();
     private Shape? _inProgress;
+    private bool _inputSubscribed;
 
     public AnnotationCanvas(
         DisplayCanvasStore store,
@@ -47,9 +48,17 @@ public sealed class AnnotationCanvas : Grid
 
         _committedHost.Sync(_store.ShapesFor(_displayId));
         _store.Changed += OnStoreChanged;
+        SubscribeToInputState();
+        Loaded += (_, _) => SubscribeToInputState();
+        Unloaded += (_, _) =>
+        {
+            _tool.InputSuspensionChanged -= OnInputSuspensionChanged;
+            _inputSubscribed = false;
+        };
 
         MouseDown += (_, e) =>
         {
+            if (_tool.IsInputSuspended) { e.Handled = true; return; }
             _tool.NotifyCanvasPointerDown();
             var position = e.GetPosition(this);
             if (_tool.CurrentTool == Tool.Text)
@@ -76,6 +85,7 @@ public sealed class AnnotationCanvas : Grid
 
     public void BeginDrag(Point position)
     {
+        if (_tool.IsInputSuspended) { return; }
         _inProgress = _tool.BeginDrag(ToVec2(position));
         _liveLayer.Show(_inProgress);
         CaptureMouse();
@@ -83,7 +93,7 @@ public sealed class AnnotationCanvas : Grid
 
     public void UpdateDrag(Point position)
     {
-        if (_inProgress is null)
+        if (_tool.IsInputSuspended || _inProgress is null)
         {
             return;
         }
@@ -94,6 +104,7 @@ public sealed class AnnotationCanvas : Grid
 
     public void CommitDrag()
     {
+        if (_tool.IsInputSuspended) { CancelDrag(); return; }
         if (_inProgress is null)
         {
             return;
@@ -114,6 +125,7 @@ public sealed class AnnotationCanvas : Grid
 
     public void BeginTextEntry(Point position)
     {
+        if (_tool.IsInputSuspended) { return; }
         var box = new TextEntryBox(_tool.CurrentStyle)
         {
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -125,7 +137,10 @@ public sealed class AnnotationCanvas : Grid
         {
             Children.Remove(box);
             _textInputHost?.EndTextInput();
-            _undo.Execute(new CommitShapeCommand(_store, _displayId, _tool.CreateText(ToVec2(position), text)));
+            if (!_tool.IsInputSuspended)
+            {
+                _undo.Execute(new CommitShapeCommand(_store, _displayId, _tool.CreateText(ToVec2(position), text)));
+            }
         };
         box.Cancelled += () =>
         {
@@ -138,6 +153,27 @@ public sealed class AnnotationCanvas : Grid
     }
 
     private void OnStoreChanged(object? sender, EventArgs e) => _committedHost.Sync(_store.ShapesFor(_displayId));
+
+    private void SubscribeToInputState()
+    {
+        if (!_inputSubscribed)
+        {
+            _tool.InputSuspensionChanged += OnInputSuspensionChanged;
+            _inputSubscribed = true;
+        }
+        OnInputSuspensionChanged(this, EventArgs.Empty);
+    }
+
+    private void OnInputSuspensionChanged(object? sender, EventArgs e)
+    {
+        if (_tool.IsInputSuspended)
+        {
+            CancelDrag();
+            ReleaseMouseCapture();
+            foreach (var box in Children.OfType<TextEntryBox>().ToArray()) { box.Cancel(); }
+        }
+        IsEnabled = !_tool.IsInputSuspended;
+    }
 
     private static Vec2 ToVec2(Point point) => new(point.X, point.Y);
 }

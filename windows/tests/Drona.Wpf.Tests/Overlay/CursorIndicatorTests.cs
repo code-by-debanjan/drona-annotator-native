@@ -51,6 +51,10 @@ public class CursorIndicatorTests
         indicator.MoveTo(new Point(100, 100));
         Assert.Equal(Visibility.Visible, indicator.Visibility);
         Assert.True(indicator.HasAnimatedProperties);
+        tool.IsInputSuspended = true;
+        Assert.Equal(Visibility.Collapsed, indicator.Visibility);
+        tool.IsInputSuspended = false;
+        Assert.Equal(Visibility.Visible, indicator.Visibility);
         indicator.SetDrawingEnabled(false);
         Assert.Equal(Visibility.Collapsed, indicator.Visibility);
         indicator.SetDrawingEnabled(true);

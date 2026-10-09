@@ -18,6 +18,7 @@ public sealed class SettingsDialogService : IDisposable
     private readonly IDisplayService _displays;
     private readonly ToolbarGate _gate;
     private bool _ownsToolbarLock;
+    private bool _previousAnnotationSuspension;
     private readonly Action? _flush;
     private readonly AboutViewModel _about;
     private SettingsWindow? _window;
@@ -80,7 +81,9 @@ public sealed class SettingsDialogService : IDisposable
         if (_gate.IsLocked) { return; }
         try
         {
+            _previousAnnotationSuspension = _toolbar.IsAnnotationInputSuspended;
             _ownsToolbarLock = true;
+            _toolbar.IsAnnotationInputSuspended = true;
             _gate.Lock();
             _window = new SettingsWindow(_toolbar, _editor, _owner, _controller, _displays, _about);
             if (about) { _window.SelectAbout(); }
@@ -141,6 +144,7 @@ public sealed class SettingsDialogService : IDisposable
     {
         if (!_ownsToolbarLock) { return; }
         _ownsToolbarLock = false;
-        _gate.Unlock();
+        try { _toolbar.IsAnnotationInputSuspended = _previousAnnotationSuspension; }
+        finally { _gate.Unlock(); }
     }
 }

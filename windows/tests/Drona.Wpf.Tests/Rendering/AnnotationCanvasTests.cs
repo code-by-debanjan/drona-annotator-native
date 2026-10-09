@@ -13,6 +13,65 @@ public class AnnotationCanvasTests
 {
     private static readonly CoreStyle TestStyle = CoreStyle.Create(Swatches.All[0], 1.0, 4, 24);
 
+    [WpfFact]
+    public void Suspension_blocks_drawing_and_text_on_all_canvases_without_removing_marks()
+    {
+        var store = new DisplayCanvasStore();
+        var undo = new UndoCoordinator();
+        var tool = new ToolController(TestStyle);
+        var first = new AnnotationCanvas(store, undo, tool, "A");
+        var second = new AnnotationCanvas(store, undo, tool, "B");
+        first.BeginDrag(new Point(10, 10));
+        first.UpdateDrag(new Point(30, 30));
+        first.CommitDrag();
+        var mark = Assert.Single(store.ShapesFor("A"));
+        first.BeginDrag(new Point(50, 50));
+        tool.IsInputSuspended = true;
+        Assert.False(first.IsEnabled);
+        Assert.False(second.IsEnabled);
+        Assert.False(first.IsDragging);
+        foreach (var canvas in new[] { first, second })
+        {
+            canvas.BeginDrag(new Point(20, 20));
+            canvas.UpdateDrag(new Point(40, 40));
+            canvas.CommitDrag();
+            canvas.BeginTextEntry(new Point(60, 60));
+            Assert.Empty(canvas.Children.OfType<Drona.Wpf.Overlay.TextEntryBox>());
+        }
+        Assert.Same(mark, Assert.Single(store.ShapesFor("A")));
+        Assert.Empty(store.ShapesFor("B"));
+        var addedDuringSuspension = new AnnotationCanvas(store, undo, tool, "C");
+        Assert.False(addedDuringSuspension.IsEnabled);
+        tool.IsInputSuspended = false;
+        Assert.True(first.IsEnabled);
+        Assert.True(second.IsEnabled);
+        Assert.True(addedDuringSuspension.IsEnabled);
+        second.BeginDrag(new Point(10, 10));
+        second.CommitDrag();
+        Assert.Single(store.ShapesFor("B"));
+    }
+
+    [WpfFact]
+    public void Suspension_cancels_pending_text_before_focus_loss_can_commit_it()
+    {
+        var store = new DisplayCanvasStore();
+        var tool = new ToolController(TestStyle) { CurrentTool = Tool.Text };
+        var canvas = new AnnotationCanvas(store, new UndoCoordinator(), tool, "A");
+        canvas.BeginTextEntry(new Point(20, 20));
+        var box = Assert.Single(canvas.Children.OfType<Drona.Wpf.Overlay.TextEntryBox>());
+        box.Text = "Unfinished annotation";
+        tool.IsInputSuspended = true;
+        box.Commit();
+        Assert.Empty(store.ShapesFor("A"));
+        Assert.Empty(canvas.Children.OfType<Drona.Wpf.Overlay.TextEntryBox>());
+        tool.IsInputSuspended = false;
+        canvas.BeginTextEntry(new Point(20, 20));
+        var resumed = Assert.Single(canvas.Children.OfType<Drona.Wpf.Overlay.TextEntryBox>());
+        resumed.Text = "New annotation";
+        resumed.Commit();
+        Assert.Single(store.ShapesFor("A"));
+    }
+
     private static (AnnotationCanvas Canvas, DisplayCanvasStore Store, UndoCoordinator Undo) MakeCanvas(string displayId = "A")
     {
         var store = new DisplayCanvasStore();
