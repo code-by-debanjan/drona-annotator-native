@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyCopyrightAttribute("Copyright © 2026 Debanjan Bhattacharya. All rights reserved.")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ed36886f7764d744277849d7f666b609b1fa129c")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f41841c892dd290be784adcaef692416663f8227")]
 [assembly: System.Reflection.AssemblyProductAttribute("Drona Annotator")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Drona Annotator")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
