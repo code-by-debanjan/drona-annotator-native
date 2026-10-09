@@ -97,7 +97,7 @@ public class SettingsTests
             store.Update(settings => settings with
             {
                 Tool = Tool.Text, ColorIndex = 3, Weight = 9, FontSize = 48, Opacity = 0.4,
-                Theme = ThemeMode.Dark, FrozenBackground = false,
+                Theme = ThemeMode.Dark, FrozenBackground = false, TrayHintShown = true,
                 Toolbar = new ToolbarSettings { Layout = ToolbarLayout.Vertical, DisplayId = "display-two", X = 130, Y = 240 },
                 Shortcuts = new() { ["ToolPen"] = "Ctrl+Q", ["ToolArrow"] = null },
                 ToolStyles = new() { ["Text"] = new ToolStyleSetting(48, 0.4), ["Pen"] = new ToolStyleSetting(12, 0.7) },
@@ -113,6 +113,7 @@ public class SettingsTests
         Assert.Equal(0.4, actual.Opacity);
         Assert.Equal(ThemeMode.Dark, actual.Theme);
         Assert.False(actual.FrozenBackground);
+        Assert.True(actual.TrayHintShown);
         Assert.Equal(new ToolbarSettings { Layout = ToolbarLayout.Vertical, DisplayId = "display-two", X = 130, Y = 240 }, actual.Toolbar);
         Assert.Equal("Ctrl+Q", actual.Shortcuts["ToolPen"]);
         Assert.Null(actual.Shortcuts["ToolArrow"]);

@@ -62,6 +62,8 @@ public class WindowControllerTests
         var exStyle = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
         Assert.True((exStyle & WS_EX_TOOLWINDOW) != 0);
         Assert.True((exStyle & WS_EX_NOACTIVATE) != 0);
+        Assert.False(window.ShowInTaskbar);
+        Assert.True((exStyle & 0x00040000) == 0);
 
         window.Close();
     }

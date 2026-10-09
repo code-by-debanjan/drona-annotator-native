@@ -21,3 +21,4 @@ Shared contract changes recorded automatically by `shared/tools/parity-guard.py`
 - 2026-10-08 — shared vectors/schema/tokens hash `eab52f14741b`
 - 2026-10-09 — shared vectors/schema/tokens hash `1f7304234da2`
 - 2026-10-09 — shared vectors/schema/tokens hash `2d74adaf2614`
+- 2026-10-09 — shared vectors/schema/tokens hash `c2e048d21e41`

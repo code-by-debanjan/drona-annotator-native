@@ -25,6 +25,7 @@
     },
     "theme": { "type": "string", "enum": ["System", "Light", "Dark"], "default": "Light" },
     "frozenBackground": { "type": "boolean" },
+    "trayHintShown": { "type": "boolean", "default": false },
     "toolStyles": {
       "type": "object",
       "description": "Per-tool popup values. Weight is font size for Text; missing tools inherit the global weight/fontSize and opacity.",

@@ -92,6 +92,11 @@ public class HotkeyActionRouterTests
         router.Handle(AppAction.QuickAnnotate);
 
         Assert.Equal(AppMode.QuickDrawing, mode.Current);
+        router.Handle(AppAction.QuickAnnotate);
+        Assert.Equal(AppMode.Background, mode.Current);
+        router.Handle(AppAction.QuickAnnotate);
+        router.Handle(AppAction.ExitDrawing);
+        Assert.Equal(AppMode.Background, mode.Current);
     }
 
     [Fact]

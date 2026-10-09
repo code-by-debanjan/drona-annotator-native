@@ -20,7 +20,7 @@ public class TrayControllerTests
         public void Dispose() { }
     }
 
-    // contract: C-MODE-1,C-MODE-2,C-MODE-3
+    // contract: C-MODE-1,C-MODE-2,C-MODE-3,C-TRY-2
     [Fact]
     public void Quick_annotate_round_trip_and_escape_keep_toolbar_hidden_and_retain_tool_style()
     {
@@ -72,6 +72,7 @@ public class TrayControllerTests
         Assert.False(effects.ToolbarVisible);
     }
 
+    // contract: C-TRY-1
     [Fact]
     public void Menu_has_all_entry_points_and_modal_lock_blocks_only_drawing_actions()
     {

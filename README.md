@@ -13,10 +13,14 @@ Always-on-top desktop annotation overlay. This repository currently targets **Wi
 
 The app starts in Background mode with the toolbar hidden and annotation input off. It stays running in the tray until Quit is selected.
 
+Only one instance runs in each Windows session. Launching Drona again shows the existing instance's toolbar and exits the new launch. If Settings/About is already open, it is brought forward instead.
+
 - Left-click the tray icon or choose **Quick Annotate** to draw with the last selected tool and style without showing the toolbar.
 - Left-click again, choose **Quick Annotate** again, or press **Esc** to return to Background.
 - Choose **Show Toolbar** from the tray menu for the full controls. Hiding a toolbar opened from Quick Annotate returns to toolbar-free drawing.
 - The tray menu also provides **Settings**, **About**, and **Quit**. A Quick Annotate shortcut can be assigned in Settings; it is unassigned by default.
+
+The tray icon follows the Windows taskbar appearance and marks active Quick Annotate mode. On Windows 11, a one-time hint explains how to move the icon out of the overflow area; that preference is remembered.
 
 ## Settings and About
 

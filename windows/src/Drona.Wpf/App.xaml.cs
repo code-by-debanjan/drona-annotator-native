@@ -15,6 +15,7 @@ using Drona.Windows.Interop.Displays;
 using Drona.Windows.Interop.Hotkeys;
 using Drona.Windows.Interop.Paths;
 using Drona.Windows.Interop.Windowing;
+using Drona.Windows.Interop.Tray;
 using Drona.Wpf.Composition;
 using Drona.Wpf.Overlay;
 using Drona.Wpf.Toolbar;
@@ -47,9 +48,19 @@ public partial class App : Application
     private ITrayHost? _trayHost;
     private TrayController? _trayController;
     private bool _quitting;
+    private SingleInstance? _singleInstance;
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        var singleInstance = new SingleInstance();
+        if (!singleInstance.IsPrimary)
+        {
+            try { singleInstance.NotifyPrimary(); }
+            finally { singleInstance.Dispose(); }
+            Shutdown();
+            return;
+        }
+        _singleInstance = singleInstance;
         base.OnStartup(e);
 
         var paths = new WindowsAppPaths();
@@ -203,6 +214,19 @@ public partial class App : Application
 
         ReconcileAndReorder();
         mode.Reapply();
+        singleInstance.StartListening(() => Dispatcher.BeginInvoke(() =>
+        {
+            if (_quitting) { return; }
+            if (settingsDialog.IsOpen) { settingsDialog.BringToFront(); return; }
+            toolOptions.Close();
+            trayController.Handle(TrayAction.ShowToolbar);
+        }));
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) && !saved.TrayHintShown)
+        {
+            trayHost.ShowPinningHint();
+            settingsStore.Update(settings => settings with { TrayHintShown = true });
+            settingsStore.Flush();
+        }
         log.Info("Startup", $"Created {overlayManager.Windows.Count} overlay window(s) at startup.");
     }
 
@@ -210,6 +234,8 @@ public partial class App : Application
     {
         if (_quitting) { return; }
         _quitting = true;
+        _singleInstance?.Dispose();
+        _singleInstance = null;
         _topmostWatcher?.Dispose();
         _hotkeyService?.Dispose();
         Shutdown();
@@ -218,6 +244,8 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _quitting = true;
+        _singleInstance?.Dispose();
+        _singleInstance = null;
         _topmostWatcher?.Dispose();
         _settingsDialog?.Dispose();
         _trayController?.Dispose();

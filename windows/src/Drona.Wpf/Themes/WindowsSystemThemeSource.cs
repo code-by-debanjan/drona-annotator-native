@@ -7,7 +7,12 @@ namespace Drona.Wpf.Themes;
 
 public sealed class WindowsSystemThemeSource : ISystemThemeSource
 {
-    public WindowsSystemThemeSource() => SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
+    private readonly bool _systemAppearance;
+    public WindowsSystemThemeSource(bool systemAppearance = false)
+    {
+        _systemAppearance = systemAppearance;
+        SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
+    }
 
     public bool IsLight
     {
@@ -16,7 +21,7 @@ public sealed class WindowsSystemThemeSource : ISystemThemeSource
             try
             {
                 return Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-                    "AppsUseLightTheme", 1) is not int value || value != 0;
+                    _systemAppearance ? "SystemUsesLightTheme" : "AppsUseLightTheme", 1) is not int value || value != 0;
             }
             catch (Exception exception) when (exception is SecurityException or UnauthorizedAccessException or IOException)
             {

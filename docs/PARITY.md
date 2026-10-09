@@ -2,6 +2,8 @@
 
 Lists every behavior in Spec section 3 with its status in each app and any intentional difference (Spec 4.3). Updated at the end of every scenario once the behavior is implemented by whichever app is active.
 
+Scenario 22 (Windows): session-local single-instance activation is implemented, tray icons follow the system taskbar theme, and the Windows 11 overflow hint is remembered. Human Alt+Tab/taskbar/tray-click checks remain a QA gate.
+
 | Rule / behavior                                                                              | Windows                                                                                                                                                                         | macOS   | Difference                                                                    |
 | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------- |
 | C-TOOL-1 Arrow geometry                                                                      | Done                                                                                                                                                                            | Pending | none intended                                                                 |
