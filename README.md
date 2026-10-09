@@ -30,6 +30,12 @@ Light is the default theme for new settings; Light, Dark, and System can be sele
 
 About shows **Drona Annotator**, a placeholder icon, version/build information, and **Copyright &copy; 2026 Debanjan Bhattacharya. All rights reserved.** Export Diagnostics and Open-Source Notices are not displayed in About. Required third-party licence notices remain bundled with the application.
 
+## Screenshot Export
+
+The export pipeline and PNG compositor are implemented and tested at 100% and 150% scaling. Encoding and file writes run off the UI thread, with success/failure feedback in the toolbar. Exports use `Pictures\Drona\Drona_yyyyMMdd_HHmmss_<display>.png`.
+
+**Save Screenshot is disabled until the real screen-capture implementation is added in Scenario 24.** Existing files are not overwritten if two exports produce the same timestamped name.
+
 ## Build, Run, and Test (Windows)
 
 Requires the .NET SDK specified in [windows/global.json](windows/global.json). Run these commands from the repository root:

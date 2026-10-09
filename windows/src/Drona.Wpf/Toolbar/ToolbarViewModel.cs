@@ -2,6 +2,8 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Drona.Core.Application;
+using Drona.Core.Application.Export;
+using Drona.Core.Domain.Displays;
 using Drona.Core.Application.ToolOptions;
 using Drona.Core.Application.Settings;
 using Drona.Core.Domain.History;
@@ -25,6 +27,8 @@ public sealed partial class ToolbarViewModel : ObservableObject
     private readonly IIdleTimer _idleTimer;
     private readonly ToolStyleStore _styleStore;
     private bool _interactionLocked;
+    private ExportService? _exportService;
+    private Func<DisplayInfo>? _exportDisplay;
 
     public ToolbarViewModel(ToolController tool, UndoCoordinator undo, DisplayCanvasStore store, ModeController mode, IIdleTimer? idleTimer = null, ToolStyleStore? styleStore = null)
     {
@@ -60,6 +64,25 @@ public sealed partial class ToolbarViewModel : ObservableObject
     }
 
     public ToolStyleStore StyleStore => _styleStore;
+
+    public bool IsExportAvailable => _exportService is not null;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveScreenshotCommand))]
+    public partial bool IsExporting { get; set; }
+
+    [ObservableProperty]
+    public partial string ExportStatus { get; set; } = string.Empty;
+
+    public void ConfigureExport(ExportService service, Func<DisplayInfo> selectDisplay)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(selectDisplay);
+        _exportService = service;
+        _exportDisplay = selectDisplay;
+        OnPropertyChanged(nameof(IsExportAvailable));
+        SaveScreenshotCommand.NotifyCanExecuteChanged();
+    }
 
     public bool IsAnnotationInputSuspended
     {
@@ -153,6 +176,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     {
         if (_interactionLocked == locked) { return; }
         _interactionLocked = locked;
+        SaveScreenshotCommand.NotifyCanExecuteChanged();
         if (locked) { _idleTimer.Stop(); }
         else if (_mode.Current == AppMode.ClickThroughWithToolbar) { _idleTimer.Restart(); }
     }
@@ -193,10 +217,22 @@ public sealed partial class ToolbarViewModel : ObservableObject
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke();
 
-    [RelayCommand]
-    private void SaveScreenshot()
+    private bool CanSaveScreenshot() => IsExportAvailable && !IsExporting && !_interactionLocked;
+
+    [RelayCommand(CanExecute = nameof(CanSaveScreenshot))]
+    private async Task SaveScreenshot()
     {
-        // No export service yet (Scenario 23/24).
+        if (_exportService is null || _exportDisplay is null) { return; }
+        IsExporting = true;
+        ExportStatus = "Saving screenshot...";
+        try
+        {
+            var display = _exportDisplay();
+            var result = await _exportService.ExportAsync(display, _store.ShapesFor(display.Id));
+            ExportStatus = result.Success ? $"Saved: {result.Path}" : result.Cancelled ? "Export cancelled." : $"Export failed: {result.Error}";
+        }
+        catch (Exception exception) { ExportStatus = $"Export failed: {exception.Message}"; }
+        finally { IsExporting = false; }
     }
 
     private void RefreshEnableStates()

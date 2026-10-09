@@ -30,6 +30,8 @@
     { "id": "C-TBR-1", "rule": "The toolbar is its own window and never click-through", "section": "3.5" },
     { "id": "C-TRY-1", "rule": "Icon click toggles Quick Annotate; the menu has the five items", "section": "3.7" },
     { "id": "C-TRY-2", "rule": "Quick Annotate starts drawing with the last style and no toolbar", "section": "3.7" },
-    { "id": "C-TRY-3", "rule": "Single instance", "section": "3.7" }
+    { "id": "C-TRY-3", "rule": "Single instance", "section": "3.7" },
+    { "id": "C-EXP-1", "rule": "Export file name, folder and off-UI-thread writing", "section": "3.9" },
+    { "id": "C-EXP-2", "rule": "Export draws the shapes at the display's physical resolution", "section": "3.9" }
   ]
 }

@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "dgSpecHash": "vEHgLwdKF3A=",
+  "success": true,
+  "projectFilePath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\Drona.Wpf.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Debanjan.B\\.nuget\\packages\\communitytoolkit.mvvm\\8.4.2\\communitytoolkit.mvvm.8.4.2.nupkg.sha512"
+  ],
+  "logs": []
+}

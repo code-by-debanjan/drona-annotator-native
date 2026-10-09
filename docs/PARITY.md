@@ -4,6 +4,8 @@ Lists every behavior in Spec section 3 with its status in each app and any inten
 
 Scenario 22 (Windows): session-local single-instance activation is implemented, tray icons follow the system taskbar theme, and the Windows 11 overflow hint is remembered. Human Alt+Tab/taskbar/tray-click checks remain a QA gate.
 
+Scenario 23 (Windows): capture/compositor interfaces and asynchronous PNG export are implemented and tested with fake capture at scales 1.0 and 1.5. Toolbar success/failure feedback is ready; Save Screenshot remains disabled until Scenario 24 supplies real screen capture.
+
 | Rule / behavior                                                                              | Windows                                                                                                                                                                         | macOS   | Difference                                                                    |
 | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------- |
 | C-TOOL-1 Arrow geometry                                                                      | Done                                                                                                                                                                            | Pending | none intended                                                                 |

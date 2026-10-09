@@ -107,6 +107,12 @@
         </Style>
 
         <Style x:Key="ActionButtonStyle" TargetType="Button" BasedOn="{StaticResource IconButtonBase}">
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.4" />
+                    <Setter Property="Cursor" Value="Arrow" />
+                </Trigger>
+            </Style.Triggers>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -197,6 +203,7 @@
         </Style>
     </Window.Resources>
     <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
     <ScrollViewer x:Name="ToolbarViewport" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" CanContentScroll="False">
     <StackPanel x:Name="OuterPanel" Orientation="Horizontal">
         <Grid x:Name="BarHost">
@@ -207,7 +214,20 @@
         </Grid>
     </StackPanel>
     </ScrollViewer>
-    <Border x:Name="LockShield" Background="Transparent" Visibility="Collapsed" Cursor="Arrow" />
+    <Border Grid.Row="1" Background="{DynamicResource surface.dialog}" BorderBrush="{DynamicResource border.strong}"
+            BorderThickness="1" CornerRadius="4" Padding="8,5" Margin="0,4,0,0" MaxWidth="480" HorizontalAlignment="Left">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding ExportStatus}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    <DataTrigger Binding="{Binding IsCollapsed}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+        <TextBlock Text="{Binding ExportStatus}" TextWrapping="Wrap" Foreground="{DynamicResource ink.primary}" FontSize="12"
+                   AutomationProperties.Name="Screenshot export status" AutomationProperties.LiveSetting="Polite" />
+    </Border>
+    <Border x:Name="LockShield" Grid.RowSpan="2" Background="Transparent" Visibility="Collapsed" Cursor="Arrow" />
     </Grid>
 </Window>
 
