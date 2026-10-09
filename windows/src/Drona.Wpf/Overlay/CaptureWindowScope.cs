@@ -16,25 +16,31 @@ public sealed class CaptureWindowScope : IAsyncDisposable
     private readonly ToolController _tool;
     private readonly bool _inputWasSuspended;
     private readonly bool _ownsGate;
+    private readonly bool _suspendInput;
+    private readonly Func<Window, bool>? _restoreHidden;
     private readonly List<(Window Window, double Opacity)> _transparent = [];
     private readonly List<Window> _hidden = [];
     private readonly List<IDisposable> _affinities = [];
     private bool _disposed;
 
-    private CaptureWindowScope(Dispatcher dispatcher, ToolbarGate gate, ToolController tool)
+    private CaptureWindowScope(Dispatcher dispatcher, ToolbarGate gate, ToolController tool,
+        bool suspendInput, Func<Window, bool>? restoreHidden)
     {
         _dispatcher = dispatcher;
         _gate = gate;
         _tool = tool;
+        _suspendInput = suspendInput;
+        _restoreHidden = restoreHidden;
         _inputWasSuspended = tool.IsInputSuspended;
-        _ownsGate = !gate.IsLocked;
+        _ownsGate = suspendInput && !gate.IsLocked;
         if (_ownsGate) { gate.Lock(); }
-        tool.IsInputSuspended = true;
+        if (suspendInput) { tool.IsInputSuspended = true; }
     }
 
     public static async Task<IAsyncDisposable> PrepareAsync(Dispatcher dispatcher, IReadOnlyList<Window> windows,
         IReadOnlyDictionary<Window, bool> markedOverlays, ToolbarGate gate, ToolController tool, CancellationToken cancellationToken,
-        Func<nint, IDisposable?>? exclude = null, Action? flush = null)
+        Func<nint, IDisposable?>? exclude = null, Action? flush = null,
+        bool suspendInput = true, Func<Window, bool>? restoreHidden = null)
     {
         CaptureWindowScope? scope = null;
         try
@@ -42,7 +48,7 @@ public sealed class CaptureWindowScope : IAsyncDisposable
             await dispatcher.InvokeAsync(() =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                scope = new CaptureWindowScope(dispatcher, gate, tool);
+                scope = new CaptureWindowScope(dispatcher, gate, tool, suspendInput, restoreHidden);
                 foreach (var window in windows.Where(window => window.IsVisible))
                 {
                     if (markedOverlays.TryGetValue(window, out var marked))
@@ -84,11 +90,14 @@ public sealed class CaptureWindowScope : IAsyncDisposable
             {
                 foreach (var affinity in _affinities.AsEnumerable().Reverse()) { affinity.Dispose(); }
                 foreach (var (window, opacity) in _transparent) { window.Opacity = opacity; }
-                foreach (var window in _hidden) { window.Show(); }
+                foreach (var window in _hidden)
+                {
+                    if (_restoreHidden?.Invoke(window) != false) { window.Show(); }
+                }
             }
             finally
             {
-                _tool.IsInputSuspended = _inputWasSuspended;
+                if (_suspendInput) { _tool.IsInputSuspended = _inputWasSuspended; }
                 if (_ownsGate) { _gate.Unlock(); }
             }
         });

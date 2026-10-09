@@ -203,6 +203,41 @@ public class ModeEffectsTests
         effects.SetToolbarVisible(true); // must not throw
     }
 
+    private sealed class Log : IDiagnosticLog
+    {
+        public void Info(string category, string message) { }
+        public void Warn(string category, string message) { }
+        public void Error(string category, string message, Exception? exception = null) { }
+    }
+
+    [WpfTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Cancelling_pending_capture_restores_the_requested_toolbar_visibility(bool toggleOff)
+    {
+        var display = MakeDisplay("primary", 0);
+        var toolbarWindow = new ToolbarWindow(MakeToolbarViewModel(), new NoopWindowController(), display,
+            new ToolbarGate(), new ToolOptionsController(new ToolbarGate()), new ToolStyleStore(), new FakeDisplayService(display));
+        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var frozen = new FrozenBackgroundService(System.Windows.Threading.Dispatcher.CurrentDispatcher,
+            () => [], (_, _, _) => pending.Task, new Log());
+        var effects = new ModeEffects { ToolbarWindow = toolbarWindow, FrozenBackgroundService = frozen };
+        try
+        {
+            effects.SetToolbarVisible(true);
+            effects.BeginFrozenBackgroundCapture();
+            Assert.True(frozen.IsCapturing);
+            Assert.Equal(System.Windows.Visibility.Hidden, toolbarWindow.Visibility);
+            if (toggleOff) { effects.FrozenBackgroundEnabled = false; }
+            else { effects.ReleaseFrozenBackground(); }
+            Assert.False(frozen.IsCapturing);
+            Assert.Equal(System.Windows.Visibility.Visible, toolbarWindow.Visibility);
+            pending.SetResult();
+            await frozen.CaptureTask;
+        }
+        finally { toolbarWindow.Close(); }
+    }
+
     // contract: C-MODE-2
     [Fact]
     public void SetHotkeyScopeActive_delegates_to_the_real_hotkey_service()

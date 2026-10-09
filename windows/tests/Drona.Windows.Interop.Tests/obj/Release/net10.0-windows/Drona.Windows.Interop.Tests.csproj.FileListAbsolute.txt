@@ -204,3 +204,9 @@ C:\git_debanjan\drona-annotator-native\windows\tests\Drona.Windows.Interop.Tests
 C:\git_debanjan\drona-annotator-native\windows\tests\Drona.Windows.Interop.Tests\obj\Release\net10.0-windows\Drona.Windows.Interop.Tests.pdb
 C:\git_debanjan\drona-annotator-native\windows\tests\Drona.Windows.Interop.Tests\obj\Release\net10.0-windows\Drona.Windows.Interop.Tests.genruntimeconfig.cache
 C:\git_debanjan\drona-annotator-native\windows\tests\Drona.Windows.Interop.Tests\obj\Release\net10.0-windows\ref\Drona.Windows.Interop.Tests.dll
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Windows.Interop.Tests\bin\Release\net10.0-windows\SharpGen.Runtime.dll
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Windows.Interop.Tests\bin\Release\net10.0-windows\SharpGen.Runtime.COM.dll
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Windows.Interop.Tests\bin\Release\net10.0-windows\Vortice.Direct3D11.dll
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Windows.Interop.Tests\bin\Release\net10.0-windows\Vortice.DirectX.dll
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Windows.Interop.Tests\bin\Release\net10.0-windows\Vortice.DXGI.dll
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Windows.Interop.Tests\bin\Release\net10.0-windows\Vortice.Mathematics.dll

@@ -28,6 +28,9 @@ public class NativeCaptureTests(ITestOutputHelper output)
             Width = 120, Height = 120, Left = 100, Top = 100, WindowStyle = WindowStyle.None, AllowsTransparency = true,
             Background = new SolidColorBrush(Color.FromRgb(220, 30, 180)), ShowInTaskbar = false, Topmost = true, ShowActivated = false,
         };
+        var animation = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        var tick = 0;
+        animation.Tick += (_, _) => window.Left = 100 + (++tick % 2);
         try
         {
             var api = new Win32DisplayNativeApi();
@@ -36,13 +39,19 @@ public class NativeCaptureTests(ITestOutputHelper output)
             window.Show();
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             CaptureExclusion.FlushCompositor();
+            animation.Start();
             var center = window.PointToScreen(new Point(60, 60));
             foreach (var backend in new IDisplayCapture[] { new GdiCapture(), new DxgiDesktopDuplicationCapture() })
             {
                 var watch = Stopwatch.StartNew();
                 try
                 {
-                    var image = backend.Capture(display, CancellationToken.None);
+                    var image = await Task.Run(() =>
+                    {
+                        var oldDpi = SetThreadDpiAwarenessContext(new nint(-4));
+                        try { return backend.Capture(display, CancellationToken.None); }
+                        finally { SetThreadDpiAwarenessContext(oldDpi); }
+                    });
                     watch.Stop();
                     image.Validate();
                     output.WriteLine($"{backend.GetType().Name}: {image.Width}x{image.Height}, scale={image.Scale}, time={watch.ElapsedMilliseconds}ms");
@@ -51,12 +60,28 @@ public class NativeCaptureTests(ITestOutputHelper output)
                     Assert.InRange(image.Bgra[offset + 1], 0, 65);
                     Assert.InRange(image.Bgra[offset + 2], 190, 245);
                     Assert.Equal(255, image.Bgra[offset + 3]);
+                    var repeated = new List<long>();
+                    for (var sample = 0; sample < 3; sample++)
+                    {
+                        var repeatWatch = Stopwatch.StartNew();
+                        await Task.Run(() =>
+                        {
+                            var oldDpi = SetThreadDpiAwarenessContext(new nint(-4));
+                            try { return backend.Capture(display, CancellationToken.None); }
+                            finally { SetThreadDpiAwarenessContext(oldDpi); }
+                        });
+                        repeated.Add(repeatWatch.ElapsedMilliseconds);
+                    }
+                    output.WriteLine($"{backend.GetType().Name} repeat timings: {string.Join(", ", repeated)}ms");
                 }
                 catch (ScreenCaptureException exception)
                 {
-                    output.WriteLine($"{backend.GetType().Name} requires fallback: {exception.Failure}");
+                    output.WriteLine($"{backend.GetType().Name} requires fallback: {exception.Failure}; {exception.Message}");
+                    Assert.False(Environment.GetEnvironmentVariable("DRONA_REQUIRE_DXGI") == "1" && backend is DxgiDesktopDuplicationCapture,
+                        "DXGI verification requested, but desktop duplication fell back.");
                 }
             }
+            animation.Stop();
             var affinity = CaptureExclusion.TryApply(new WindowInteropHelper(window).Handle);
             output.WriteLine($"Capture affinity supported={affinity is not null}");
             if (affinity is not null)
@@ -73,6 +98,7 @@ public class NativeCaptureTests(ITestOutputHelper output)
         }
         finally
         {
+            animation.Stop();
             window.Close();
             SetThreadDpiAwarenessContext(previousDpi);
         }

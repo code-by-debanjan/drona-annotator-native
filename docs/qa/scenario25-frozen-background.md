@@ -4,16 +4,19 @@ Status: Windows implementation and automated checks complete; hands-on acceptanc
 
 ## Automated Evidence
 
+- Startup connects the existing lifecycle/layer to batch capture, mode transitions, live preferences, Refresh, persisted first-use hint and shutdown release. Exports also exclude frozen images.
+- The Windows regression suite passes 304 tests; contract coverage passes all 36 rules. Settings schema, shared JSON, theme-token and Windows parity checks pass. Opt-in native tests are not counted as hardware evidence during this regression run.
 - Parallel capture prepares/excludes Drona windows once, captures displays concurrently, and restores windows after all captures.
 - Each display is gated until its frame or transparent fallback is ready. Pending capture cancels unfinished strokes and text entry without overriding dialog suspension.
 - Drawing exit, toggle-off and stale completion cannot restore a previous frame. Refresh replaces the frame without changing modes; repeated Drawing hooks do not capture again.
+- Turning freezing off or entering click-through during pending capture immediately restores the requested toolbar visibility; window-scope cleanup does not override newer dialog suspension or restore a toolbar after exit.
 - Capture/preparation failures are logged and drawing remains available. The hint is emitted only after capture exclusion is restored and its preference survives settings reload.
 - Pixel rendering verifies an opaque bitmap below the annotation canvas, DPI `96 * scale`, and return to the existing alpha-2 transparent input surface after clearing its source.
 - Frozen frames are not written to disk; layer references are cleared on Drawing exit and shutdown.
 
 ## Timing Mitigation
 
-Scenario 24 measured 58-63 ms GDI capture at 1080p/150%, but cold DXGI setup exceeded the 100 ms target and returned empty output on the current machine. Scenario 25 inherits the cached GDI fallback for unsupported/empty outputs, captures displays in parallel, gates pointer input while capture is pending, and permits Esc or tray-click exit during capture. Durations are logged under `FrozenBackground`. These measures do not establish the 4K target or eliminate first-session latency; performance acceptance remains open.
+Scenario 24 now verifies correct DXGI pixels without fallback on Intel Iris Xe at 1080p/150%, after bounded acquisition ignores initial frames with no desktop presentation. Initial captures measured 101-161 ms, DXGI repeats 57-97 ms, and GDI repeats 29-40 ms. Cold DXGI still exceeds the 100 ms target. Scenario 25 inherits the cached GDI fallback for unsupported/empty outputs, captures displays in parallel, gates pointer input while capture is pending, and permits Esc or tray-click exit during capture. Durations are logged under `FrozenBackground`. These measures do not establish the 4K target or eliminate first-session latency; performance acceptance remains open. Scenario 24's protected-video, second-GPU and screen-sharing acceptance gates also remain pending.
 
 ## Hands-On Checklist
 

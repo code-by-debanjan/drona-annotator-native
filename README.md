@@ -30,13 +30,23 @@ Light is the default theme for new settings; Light, Dark, and System can be sele
 
 About shows **Drona Annotator**, a placeholder icon, version/build information, and **Copyright &copy; 2026 Debanjan Bhattacharya. All rights reserved.** Export Diagnostics and Open-Source Notices are not displayed in About. Required third-party licence notices remain bundled with the application.
 
+## Frozen Background
+
+Drawing and Quick Annotate freeze each display by default. The captured image sits below annotations; underlying applications and audio continue running. Leaving drawing clears the images and returns to the live desktop.
+
+Use the toolbar snowflake or Settings > Drawing to turn freezing off; the preference is remembered. Right-click the snowflake for **Refresh background**, or assign Refresh/Toggle Freeze shortcuts in Settings. A hint appears once after the first successful capture.
+
+Displays capture in parallel, with input blocked on each display until its frame or transparent fallback is ready. Esc and tray exit remain available during capture. Failed capture leaves drawing available without a frozen image. Video playback, dual-4K memory recovery, capture timing, and screen-sharing acceptance remain pending in [Scenario 25 QA](docs/qa/scenario25-frozen-background.md).
+
 ## Screenshot Export
 
 The export pipeline and PNG compositor are implemented and tested at 100% and 150% scaling. Encoding and file writes run off the UI thread, with success/failure feedback in the toolbar. Exports use `Pictures\Drona\Drona_yyyyMMdd_HHmmss_<display>.png`.
 
-**Save Screenshot is enabled.** Windows capture uses desktop duplication where supported and falls back to GDI on unavailable, protected, resized, or empty output. The toolbar is hidden before capture; capture affinity is applied only to marked overlays, with a temporary-opacity fallback if unsupported. Existing files are not overwritten if two exports produce the same timestamped name.
+**Save Screenshot is enabled.** Windows capture uses desktop duplication where supported and falls back to GDI on unavailable, protected, resized, or empty output. The toolbar is hidden before capture; capture affinity excludes overlays with annotations or frozen images, with a temporary-opacity fallback if unsupported. Existing files are not overwritten if two exports produce the same timestamped name.
 
-Live validation on the current 1080p/150% display measured GDI capture at 58-63 ms and verified exclusion of a layered WPF window. Cold DXGI setup took 563 ms and returned empty frames on this machine; those frames fall back safely, and unsupported outputs are remembered until display configuration changes to avoid repeating that cost. The cold-DXGI timing target is not met here. 4K, integrated/discrete GPU comparison, and Teams/Zoom/Meet flicker checks remain pending. macOS capture/permission work remains deferred.
+Strict live validation on Intel Iris Xe at 1080p/150% now verifies correct DXGI pixels without fallback and exclusion of a layered WPF window. The initial duplication frame had no desktop presentation; acquisition now retries within a bounded budget before falling back. Initial DXGI captures measured 101-161 ms; repeat captures measured 57-97 ms. GDI repeats measured 29-40 ms. The cold-DXGI 100 ms target remains unmet. Unsupported outputs still use cached GDI fallback. 4K, integrated/discrete GPU comparison, protected-video behavior, and Teams/Zoom/Meet flicker checks remain pending. macOS capture/permission work remains deferred.
+
+The native check is opt-in: set `DRONA_CAPTURE_HARDWARE_TESTS=1` and `DRONA_REQUIRE_DXGI=1`, then run the WPF test project with `--filter FullyQualifiedName~NativeCaptureTests --logger "console;verbosity=detailed"`. Strict mode fails if DXGI falls back; ordinary unit-test runs are not hardware-certification evidence.
 
 ## Build, Run, and Test (Windows)
 

@@ -228,3 +228,11 @@ C:\git_debanjan\drona-annotator-native\windows\tests\Drona.Wpf.Tests\obj\Release
 C:\git_debanjan\drona-annotator-native\windows\tests\Drona.Wpf.Tests\obj\Release\net10.0-windows\Drona.Wp.1F936CAA.Up2Date
 C:\git_debanjan\drona-annotator-native\windows\tests\Drona.Wpf.Tests\obj\Release\net10.0-windows\Drona.Wpf.Tests.genruntimeconfig.cache
 C:\git_debanjan\drona-annotator-native\windows\tests\Drona.Wpf.Tests\obj\Release\net10.0-windows\ref\Drona.Wpf.Tests.dll
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Wpf.Tests\bin\Release\net10.0-windows\Rendering\GoldenImages\export-100.png
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Wpf.Tests\bin\Release\net10.0-windows\Rendering\GoldenImages\export-150.png
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Wpf.Tests\bin\Release\net10.0-windows\SharpGen.Runtime.dll
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Wpf.Tests\bin\Release\net10.0-windows\SharpGen.Runtime.COM.dll
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Wpf.Tests\bin\Release\net10.0-windows\Vortice.Direct3D11.dll
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Wpf.Tests\bin\Release\net10.0-windows\Vortice.DirectX.dll
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Wpf.Tests\bin\Release\net10.0-windows\Vortice.DXGI.dll
+c:\git_debanjan\drona-annotator-native\windows\tests\Drona.Wpf.Tests\bin\Release\net10.0-windows\Vortice.Mathematics.dll

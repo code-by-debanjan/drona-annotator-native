@@ -49,6 +49,7 @@ public partial class App : Application
     private SettingsDialogService? _settingsDialog;
     private ITrayHost? _trayHost;
     private TrayController? _trayController;
+    private FrozenBackgroundService? _frozenBackgroundService;
     private bool _quitting;
     private SingleInstance? _singleInstance;
 
@@ -123,17 +124,35 @@ public partial class App : Application
         toolbarWindow.Hide();
         settingsBinding.AttachWindow(toolbarWindow, displayService);
         toolOptions.Closed += settingsStore.Flush;
-        var capture = new WindowsScreenCaptureService(new DxgiDesktopDuplicationCapture(), new GdiCapture(), async (_, cancellation) =>
+        async Task<IAsyncDisposable> PrepareCaptureWindows(bool frozen, CancellationToken cancellation)
         {
             var snapshot = await Dispatcher.InvokeAsync(() =>
             {
                 var windows = Windows.Cast<Window>().ToArray();
                 var overlays = overlayManager.Windows.ToDictionary(pair => (Window)pair.Value,
-                    pair => store.ShapesFor(pair.Key).Count > 0);
+                    pair => frozen || store.ShapesFor(pair.Key).Count > 0
+                        || pair.Value is OverlayWindow { HasFrozenBackground: true });
                 return (Windows: windows, Overlays: overlays);
             });
-            return await CaptureWindowScope.PrepareAsync(Dispatcher, snapshot.Windows, snapshot.Overlays, gate, tool, cancellation);
-        }, log);
+            return await CaptureWindowScope.PrepareAsync(Dispatcher, snapshot.Windows, snapshot.Overlays, gate, tool, cancellation,
+                suspendInput: !frozen, restoreHidden: window => !_quitting && (window != toolbarWindow
+                    || mode.Current is AppMode.Drawing or AppMode.ClickThroughWithToolbar));
+        }
+        var capture = new WindowsScreenCaptureService(new DxgiDesktopDuplicationCapture(), new GdiCapture(),
+            (_, cancellation) => PrepareCaptureWindows(false, cancellation), log,
+            cancellation => PrepareCaptureWindows(true, cancellation));
+        var frozenBackground = new FrozenBackgroundService(Dispatcher,
+            () => overlayManager.Windows.Values.OfType<IFrozenBackgroundTarget>().ToArray(), capture.CaptureAllAsync, log)
+        {
+            Enabled = toolbarViewModel.FrozenBackground
+        };
+        _frozenBackgroundService = frozenBackground;
+        modeEffects.FrozenBackgroundService = frozenBackground;
+        toolbarViewModel.RefreshBackgroundRequested += frozenBackground.Refresh;
+        frozenBackground.CaptureFinished += () =>
+        {
+            if (!_quitting) { modeEffects.SetToolbarVisible(mode.Current is AppMode.Drawing or AppMode.ClickThroughWithToolbar); }
+        };
         toolbarViewModel.ConfigureExport(new ExportService(capture, new WpfExportCompositor(), paths), () =>
         {
             var center = toolbarWindow.PointToScreen(new Point(toolbarWindow.ActualWidth / 2, toolbarWindow.ActualHeight / 2));
@@ -166,17 +185,29 @@ public partial class App : Application
         var settingsDialog = new SettingsDialogService(toolbarViewModel, toolbarWindow, shortcutEditor, shortcuts, controller, displayService, gate, settingsStore.Flush, about);
         toolbarViewModel.SettingsRequested += () =>
         {
-            if (gate.IsLocked) { return; }
+            if (gate.IsLocked || frozenBackground.IsCapturing) { return; }
             settingsDialog.Open();
         };
         settingsDialog.Attach(toolbarWindow);
         var trayHost = new TrayHost(Dispatcher);
-        var trayController = new TrayController(trayHost, mode, toolbarWindow.BringToFront, () =>
+        frozenBackground.FrameReady += () =>
         {
+            if (_quitting || settingsStore.Current.FrozenBackgroundHintShown) { return; }
+            trayHost.ShowFrozenBackgroundHint();
+            settingsStore.Update(settings => settings with { FrozenBackgroundHintShown = true });
+            settingsStore.Flush();
+        };
+        var trayController = new TrayController(trayHost, mode, () =>
+        {
+            if (!frozenBackground.IsCapturing) { toolbarWindow.BringToFront(); }
+        }, () =>
+        {
+            if (frozenBackground.IsCapturing) { return; }
             toolOptions.Close();
             settingsDialog.Open();
         }, () =>
         {
+            if (frozenBackground.IsCapturing) { return; }
             toolOptions.Close();
             settingsDialog.OpenAbout();
         }, RequestQuit, () => gate.IsLocked);
@@ -255,6 +286,7 @@ public partial class App : Application
     {
         if (_quitting) { return; }
         _quitting = true;
+        _frozenBackgroundService?.Dispose();
         _singleInstance?.Dispose();
         _singleInstance = null;
         _topmostWatcher?.Dispose();
@@ -265,6 +297,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _quitting = true;
+        _frozenBackgroundService?.Dispose();
         _singleInstance?.Dispose();
         _singleInstance = null;
         _topmostWatcher?.Dispose();

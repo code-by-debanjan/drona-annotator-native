@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using Drona.Core.Application.Export;
 using Drona.Core.Domain.Displays;
 using SharpGen.Runtime;
@@ -49,54 +49,64 @@ public sealed class DxgiDesktopDuplicationCapture : IDisplayCapture
         using (var output1 = output.QueryInterface<IDXGIOutput1>())
         using (var duplication = output1.DuplicateOutput(device))
         {
-            var acquired = duplication.AcquireNextFrame(80, out var info, out var resource);
-            if (acquired.Failure) { throw new ScreenCaptureException(Failure(acquired.Code), "Could not acquire a desktop frame."); }
-            try
+            for (var attempt = 0; attempt < 3; attempt++)
             {
-                using (resource)
+                var acquired = duplication.AcquireNextFrame(25, out var info, out var resource);
+                if (acquired.Failure)
                 {
-                    if (info.ProtectedContentMaskedOut) { throw new ScreenCaptureException(CaptureFailure.ProtectedContent, "Protected desktop content was masked."); }
-                    cancellationToken.ThrowIfCancellationRequested();
-                    using var texture = resource.QueryInterface<ID3D11Texture2D>();
-                    var description = texture.Description;
-                    if (description.Width != display.Bounds.Width || description.Height != display.Bounds.Height)
-                    {
-                        throw new ScreenCaptureException(CaptureFailure.Unsupported, "Rotated or resized DXGI output requires GDI fallback.");
-                    }
-                    description.Usage = ResourceUsage.Staging;
-                    description.BindFlags = BindFlags.None;
-                    description.CPUAccessFlags = CpuAccessFlags.Read;
-                    description.MiscFlags = ResourceOptionFlags.None;
-                    using var staging = device.CreateTexture2D(description);
-                    context.CopyResource(staging, texture);
-                    context.Map(staging, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None, out var mapped).CheckError();
-                    try
-                    {
-                        var stride = checked(display.Bounds.Width * 4);
-                        var bytes = new byte[checked(stride * display.Bounds.Height)];
-                        for (var row = 0; row < display.Bounds.Height; row++)
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-                            Marshal.Copy(mapped.DataPointer + checked((int)mapped.RowPitch * row), bytes, row * stride, stride);
-                        }
-                        for (var offset = 3; offset < bytes.Length; offset += 4) { bytes[offset] = 255; }
-                        var hasColor = false;
-                        for (var offset = 0; offset < bytes.Length; offset += 4)
-                        {
-                            if ((bytes[offset] | bytes[offset + 1] | bytes[offset + 2]) == 0) { continue; }
-                            hasColor = true;
-                            break;
-                        }
-                        if (!hasColor)
-                        {
-                            throw new ScreenCaptureException(CaptureFailure.Unsupported, "An empty desktop-duplication frame requires GDI verification.");
-                        }
-                        return new CapturedImage(bytes, display.Bounds.Width, display.Bounds.Height, stride, display.Scale);
-                    }
-                    finally { context.Unmap(staging, 0); }
+                    if (Failure(acquired.Code) == CaptureFailure.Timeout) { continue; }
+                    throw new ScreenCaptureException(Failure(acquired.Code), "Could not acquire a desktop frame.");
                 }
+                try
+                {
+                    using (resource)
+                    {
+                        if (info.LastPresentTime == 0 && info.AccumulatedFrames == 0) { continue; }
+                        if (info.ProtectedContentMaskedOut) { throw new ScreenCaptureException(CaptureFailure.ProtectedContent, "Protected desktop content was masked."); }
+                        cancellationToken.ThrowIfCancellationRequested();
+                        using var texture = resource.QueryInterface<ID3D11Texture2D>();
+                        var description = texture.Description;
+                        if (description.Width != display.Bounds.Width || description.Height != display.Bounds.Height)
+                        {
+                            throw new ScreenCaptureException(CaptureFailure.Unsupported, "Rotated or resized DXGI output requires GDI fallback.");
+                        }
+                        description.Usage = ResourceUsage.Staging;
+                        description.BindFlags = BindFlags.None;
+                        description.CPUAccessFlags = CpuAccessFlags.Read;
+                        description.MiscFlags = ResourceOptionFlags.None;
+                        using var staging = device.CreateTexture2D(description);
+                        context.CopyResource(staging, texture);
+                        context.Map(staging, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None, out var mapped).CheckError();
+                        try
+                        {
+                            var stride = checked(display.Bounds.Width * 4);
+                            var bytes = new byte[checked(stride * display.Bounds.Height)];
+                            for (var row = 0; row < display.Bounds.Height; row++)
+                            {
+                                cancellationToken.ThrowIfCancellationRequested();
+                                Marshal.Copy(mapped.DataPointer + checked((int)mapped.RowPitch * row), bytes, row * stride, stride);
+                            }
+                            for (var offset = 3; offset < bytes.Length; offset += 4) { bytes[offset] = 255; }
+                            var hasColor = false;
+                            for (var offset = 0; offset < bytes.Length; offset += 4)
+                            {
+                                if ((bytes[offset] | bytes[offset + 1] | bytes[offset + 2]) == 0) { continue; }
+                                hasColor = true;
+                                break;
+                            }
+                            if (!hasColor)
+                            {
+                                throw new ScreenCaptureException(CaptureFailure.Unsupported,
+                                    $"Empty duplication frame: format={description.Format}, rowPitch={mapped.RowPitch}, presentTime={info.LastPresentTime}, accumulatedFrames={info.AccumulatedFrames}.");
+                            }
+                            return new CapturedImage(bytes, display.Bounds.Width, display.Bounds.Height, stride, display.Scale);
+                        }
+                        finally { context.Unmap(staging, 0); }
+                    }
+                }
+                finally { duplication.ReleaseFrame(); }
             }
-            finally { duplication.ReleaseFrame(); }
+            throw new ScreenCaptureException(CaptureFailure.Timeout, "No updated desktop image arrived within the capture budget.");
         }
     }
 

@@ -1,0 +1,12 @@
+c:\git_debanjan\drona-annotator-native\build\capture-certification-validation\bin\Drona.Core\release\Drona.Core.deps.json
+c:\git_debanjan\drona-annotator-native\build\capture-certification-validation\bin\Drona.Core\release\Drona.Core.dll
+c:\git_debanjan\drona-annotator-native\build\capture-certification-validation\bin\Drona.Core\release\Drona.Core.pdb
+c:\git_debanjan\drona-annotator-native\build\capture-certification-validation\obj\Drona.Core\release\Drona.Core.GeneratedMSBuildEditorConfig.editorconfig
+c:\git_debanjan\drona-annotator-native\build\capture-certification-validation\obj\Drona.Core\release\Drona.Core.AssemblyInfoInputs.cache
+c:\git_debanjan\drona-annotator-native\build\capture-certification-validation\obj\Drona.Core\release\Drona.Core.AssemblyInfo.cs
+c:\git_debanjan\drona-annotator-native\build\capture-certification-validation\obj\Drona.Core\release\Drona.Core.csproj.CoreCompileInputs.cache
+c:\git_debanjan\drona-annotator-native\build\capture-certification-validation\obj\Drona.Core\release\Drona.Core.sourcelink.json
+c:\git_debanjan\drona-annotator-native\build\capture-certification-validation\obj\Drona.Core\release\Drona.Core.dll
+c:\git_debanjan\drona-annotator-native\build\capture-certification-validation\obj\Drona.Core\release\refint\Drona.Core.dll
+c:\git_debanjan\drona-annotator-native\build\capture-certification-validation\obj\Drona.Core\release\Drona.Core.pdb
+c:\git_debanjan\drona-annotator-native\build\capture-certification-validation\obj\Drona.Core\release\ref\Drona.Core.dll

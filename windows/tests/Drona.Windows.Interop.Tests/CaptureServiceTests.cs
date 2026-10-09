@@ -25,12 +25,15 @@ public class CaptureServiceTests
     private sealed class Backend : IDisplayCapture
     {
         public ScreenCaptureException? Failure { get; set; }
-        public int Calls { get; private set; }
+        private int _calls;
+        public int Calls => _calls;
+        public Func<DisplayInfo, CancellationToken, CapturedImage>? OnCapture { get; init; }
         public CapturedImage Capture(DisplayInfo display, CancellationToken cancellationToken)
         {
-            Calls++;
+            Interlocked.Increment(ref _calls);
             cancellationToken.ThrowIfCancellationRequested();
             if (Failure is not null) { throw Failure; }
+            if (OnCapture is not null) { return OnCapture(display, cancellationToken); }
             return new CapturedImage([1, 2, 3, 255], 1, 1, 4, display.Scale);
         }
     }
@@ -47,6 +50,73 @@ public class CaptureServiceTests
         public void Error(string category, string message, Exception? exception = null) { }
     }
     private static DisplayInfo Display() => new("test", "Display 1", new PixelRect(0, 0, 1, 1), 1.5, true);
+
+    [Fact]
+    public async Task Batch_prepares_once_captures_displays_concurrently_and_restores_after_callbacks()
+    {
+        using var barrier = new Barrier(2);
+        var primary = new Backend
+        {
+            OnCapture = (display, token) =>
+            {
+                Assert.True(barrier.SignalAndWait(TimeSpan.FromSeconds(5), token));
+                return new CapturedImage([1, 2, 3, 255], 1, 1, 4, display.Scale);
+            }
+        };
+        var scope = new Scope();
+        var preparations = 0;
+        var callbacks = 0;
+        var service = new WindowsScreenCaptureService(primary, new Backend(),
+            (_, _) => throw new InvalidOperationException("Single-display preparation must not be used."), new Log(), _ =>
+            {
+                preparations++;
+                return Task.FromResult<IAsyncDisposable>(scope);
+            });
+        await service.CaptureAllAsync([Display(), Display() with { Id = "second" }], (_, image) =>
+        {
+            Assert.False(scope.Restored);
+            Assert.NotNull(image);
+            Interlocked.Increment(ref callbacks);
+        });
+        Assert.Equal(1, preparations);
+        Assert.Equal(2, primary.Calls);
+        Assert.Equal(2, callbacks);
+        Assert.True(scope.Restored);
+    }
+
+    [Fact]
+    public async Task Batch_failure_on_one_display_does_not_discard_other_frames()
+    {
+        var primary = new Backend
+        {
+            OnCapture = (display, _) => display.Id == "failed"
+                ? throw new UnauthorizedAccessException()
+                : new CapturedImage([1, 2, 3, 255], 1, 1, 4, display.Scale)
+        };
+        var frames = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
+        var scope = new Scope();
+        var service = new WindowsScreenCaptureService(primary, new Backend(), (_, _) => Task.FromResult<IAsyncDisposable>(scope), new Log());
+        await service.CaptureAllAsync([Display(), Display() with { Id = "failed" }], (display, image) => frames[display.Id] = image is not null);
+        Assert.True(frames["test"]);
+        Assert.False(frames["failed"]);
+        Assert.True(scope.Restored);
+    }
+
+    [Fact]
+    public async Task Batch_cancellation_after_preparation_restores_without_capturing()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var primary = new Backend();
+        var scope = new Scope();
+        var service = new WindowsScreenCaptureService(primary, new Backend(), (_, _) =>
+        {
+            cancellation.Cancel();
+            return Task.FromResult<IAsyncDisposable>(scope);
+        }, new Log());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CaptureAllAsync([Display()], (_, _) => { }, cancellation.Token));
+        Assert.Equal(0, primary.Calls);
+        Assert.True(scope.Restored);
+    }
 
     [Theory]
     [InlineData(CaptureFailure.AccessLost)]

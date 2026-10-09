@@ -48,6 +48,31 @@ public class FrozenBackgroundServiceTests
 
     private static CapturedImage Frame(double scale = 1) => new([10, 20, 30, 255, 40, 50, 60, 255], 2, 1, 8, scale);
 
+    [WpfFact]
+    public async Task Mode_effects_apply_preference_changes_to_the_active_session()
+    {
+        var target = new Target("first");
+        var capture = new Capture();
+        using var service = new FrozenBackgroundService(Dispatcher.CurrentDispatcher, () => [target], capture.Run, new Log());
+        var effects = new ModeEffects { FrozenBackgroundService = service };
+        effects.BeginFrozenBackgroundCapture();
+        var request = Assert.Single(capture.Requests);
+        request.Completed(target.Display, Frame());
+        request.Completion.SetResult();
+        await service.CaptureTask;
+        Assert.NotNull(target.Image);
+        effects.FrozenBackgroundEnabled = false;
+        Assert.Null(target.Image);
+        effects.FrozenBackgroundEnabled = true;
+        Assert.Equal(2, capture.Requests.Count);
+        Assert.True(target.Pending);
+        effects.ReleaseFrozenBackground();
+        capture.Requests[1].Completion.SetResult();
+        await service.CaptureTask;
+        Assert.Null(target.Image);
+        Assert.False(target.Pending);
+    }
+
     // contract: C-FRZ-1
     [WpfFact]
     public async Task Each_display_is_gated_until_its_own_frame_is_ready_and_exit_releases_all_sources()

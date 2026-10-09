@@ -25,7 +25,18 @@ public sealed class ModeEffects : IModeEffects
 
     public IHotkeyService? HotkeyService { get; set; }
 
-    public bool FrozenBackgroundEnabled { get; set; } = true;
+    private bool _frozenBackgroundEnabled = true;
+    private bool _toolbarVisible;
+    public bool FrozenBackgroundEnabled
+    {
+        get => _frozenBackgroundEnabled;
+        set
+        {
+            _frozenBackgroundEnabled = value;
+            if (FrozenBackgroundService is not null) { FrozenBackgroundService.Enabled = value; }
+            ApplyToolbarVisibility();
+        }
+    }
     public FrozenBackgroundService? FrozenBackgroundService { get; set; }
 
     // Spec 3.1 (as amended): click-through also hides the drawn marks - "Hide annotations" means
@@ -46,12 +57,18 @@ public sealed class ModeEffects : IModeEffects
 
     public void SetToolbarVisible(bool visible)
     {
+        _toolbarVisible = visible;
+        ApplyToolbarVisibility();
+    }
+
+    private void ApplyToolbarVisibility()
+    {
         if (ToolbarWindow is null)
         {
             return;
         }
 
-        var show = visible && FrozenBackgroundService?.IsCapturing != true;
+        var show = _toolbarVisible && FrozenBackgroundService?.IsCapturing != true;
         ToolbarWindow.Visibility = show ? Visibility.Visible : Visibility.Hidden;
         if (show)
         {
@@ -66,10 +83,12 @@ public sealed class ModeEffects : IModeEffects
         if (FrozenBackgroundService is null) { return; }
         FrozenBackgroundService.Enabled = FrozenBackgroundEnabled;
         FrozenBackgroundService.BeginDrawing();
+        ApplyToolbarVisibility();
     }
 
     public void ReleaseFrozenBackground()
     {
         FrozenBackgroundService?.EndDrawing();
+        ApplyToolbarVisibility();
     }
 }
