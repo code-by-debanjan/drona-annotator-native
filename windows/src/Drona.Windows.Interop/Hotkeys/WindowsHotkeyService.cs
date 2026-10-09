@@ -19,6 +19,7 @@ public sealed class WindowsHotkeyService : IHotkeyService, IDisposable
     private readonly nint _hwnd;
     private readonly Dictionary<AppAction, Binding> _bindings = [];
     private readonly Dictionary<int, AppAction> _actionsById = [];
+    private readonly HashSet<int> _registeredIds = [];
     private readonly HashSet<HotkeyScope> _activeScopes = [];
     private int _nextId = 1;
     private bool _suspended;
@@ -32,6 +33,7 @@ public sealed class WindowsHotkeyService : IHotkeyService, IDisposable
     }
 
     public event EventHandler<AppAction>? Pressed;
+    public event Action<AppAction, HotkeyResult>? RegistrationFailed;
 
     // Spec 3.6 / Roadmap: if the OS refuses the new combo, the old binding for this action (if any)
     // stays registered and active - nothing is touched until the new one actually succeeds.
@@ -64,10 +66,7 @@ public sealed class WindowsHotkeyService : IHotkeyService, IDisposable
         }
 
         _actionsById.Remove(binding.Id);
-        if (ShouldBeRegistered(binding.Scope))
-        {
-            _api.UnregisterHotKey(_hwnd, binding.Id);
-        }
+        UnregisterNow(binding);
     }
 
     // Decision D9: Drawing-scope bindings register only while a Drawing state is active
@@ -93,7 +92,7 @@ public sealed class WindowsHotkeyService : IHotkeyService, IDisposable
             }
             else
             {
-                _api.UnregisterHotKey(_hwnd, binding.Id);
+                UnregisterNow(binding);
             }
         }
     }
@@ -108,7 +107,7 @@ public sealed class WindowsHotkeyService : IHotkeyService, IDisposable
         _suspended = true;
         foreach (var binding in _bindings.Values.Where(b => ShouldBeRegisteredIgnoringSuspend(b.Scope)))
         {
-            _api.UnregisterHotKey(_hwnd, binding.Id);
+            UnregisterNow(binding);
         }
     }
 
@@ -129,9 +128,9 @@ public sealed class WindowsHotkeyService : IHotkeyService, IDisposable
     public void Dispose()
     {
         _messageSource.Message -= OnMessage;
-        foreach (var binding in _bindings.Values.Where(b => ShouldBeRegistered(b.Scope)))
+        foreach (var binding in _bindings.Values)
         {
-            _api.UnregisterHotKey(_hwnd, binding.Id);
+            UnregisterNow(binding);
         }
 
         _bindings.Clear();
@@ -149,10 +148,7 @@ public sealed class WindowsHotkeyService : IHotkeyService, IDisposable
         if (previous is not null)
         {
             _actionsById.Remove(previous.Id);
-            if (ShouldBeRegistered(previous.Scope))
-            {
-                _api.UnregisterHotKey(_hwnd, previous.Id);
-            }
+            UnregisterNow(previous);
         }
 
         _bindings[candidate.Action] = candidate;
@@ -164,17 +160,31 @@ public sealed class WindowsHotkeyService : IHotkeyService, IDisposable
         var modifiers = VirtualKeyMap.ToModifiers(binding.Combo.Modifiers) | VirtualKeyMap.ModNoRepeat;
         var vk = VirtualKeyMap.ToVirtualKey(binding.Combo.Key);
         var error = _api.RegisterHotKey(_hwnd, binding.Id, modifiers, vk);
-        return error switch
+        var result = error switch
         {
             null => HotkeyResult.Ok,
             ErrorHotkeyAlreadyRegistered => HotkeyResult.AlreadyInUse,
             _ => HotkeyResult.Failed,
         };
+        if (result == HotkeyResult.Ok) { _registeredIds.Add(binding.Id); }
+        else
+        {
+            _registeredIds.Remove(binding.Id);
+            RegistrationFailed?.Invoke(binding.Action, result);
+        }
+        return result;
+    }
+
+    private void UnregisterNow(Binding binding)
+    {
+        if (_registeredIds.Remove(binding.Id)) { _api.UnregisterHotKey(_hwnd, binding.Id); }
     }
 
     private bool OnMessage(int msg, nint wParam, nint lParam)
     {
-        if (msg != WM_HOTKEY || !_actionsById.TryGetValue((int)wParam, out var action))
+        if (msg != WM_HOTKEY || !_registeredIds.Contains((int)wParam)
+            || !_actionsById.TryGetValue((int)wParam, out var action)
+            || !ShouldBeRegistered(_bindings[action].Scope))
         {
             return false;
         }

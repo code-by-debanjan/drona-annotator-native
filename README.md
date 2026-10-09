@@ -54,6 +54,14 @@ Strict live validation on Intel Iris Xe at 1080p/150% now verifies correct DXGI 
 
 The native check is opt-in: set `DRONA_CAPTURE_HARDWARE_TESTS=1` and `DRONA_REQUIRE_DXGI=1`, then run the WPF test project with `--filter FullyQualifiedName~NativeCaptureTests --logger "console;verbosity=detailed"`. Strict mode fails if DXGI falls back; ordinary unit-test runs are not hardware-certification evidence.
 
+## Hardening And Release QA
+
+Tray **Show Toolbar** explicitly brings keyboard focus to controls after capture. Tab/Shift+Tab cycle inside the toolbar, Close has a focus indicator, and keyboard-opened Settings returns focus to the toolbar. Shortcut recorders expose their current value and help through UI Automation; clear buttons announce the action they clear. Normal drawing and mouse-only toolbar use remain non-activating.
+
+Hotkey conflicts at scope activation/resume are reported through the tray and Settings. Stale hotkey messages are ignored after suspension or scope exit. Existing bindings remain saved when Windows rejects registration.
+
+The [Windows release checklist](docs/qa/checklist-windows.md) defines hardware, Narrator, keyboard, high-contrast, error-path, performance, soak and fresh-machine acceptance. Use [windows/build/Measure-DronaSoak.ps1](windows/build/Measure-DronaSoak.ps1) for local five-second private-memory/CPU CSV and JSON evidence. Reports remain **Unreviewed**; a short sampler test or an idle 30-minute recording is not a completed mixed-workload soak. Scenario 27 release acceptance remains pending until the checklist evidence is signed off. macOS remains deferred.
+
 ## Build, Run, and Test (Windows)
 
 Requires the .NET SDK specified in [windows/global.json](windows/global.json). Run these commands from the repository root:

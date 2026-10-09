@@ -85,6 +85,26 @@ jobs:
         run: dotnet test windows/DronaAnnotator.Windows.slnx -c Release --no-build
       - name: Contract coverage check
         run: python shared/tools/check-contract-coverage.py --check
+      - name: Soak sampler smoke and evidence safety checks
+        shell: pwsh
+        run: |
+          $csv = Join-Path $env:RUNNER_TEMP ("drona-sampler-$([Guid]::NewGuid().ToString('N')).csv")
+          ./windows/build/Measure-DronaSoak.ps1 -ProcessId $PID -DurationSeconds 0 -OutputPath $csv
+          $rows = @(Import-Csv -LiteralPath $csv)
+          $summaryPath = [IO.Path]::ChangeExtension($csv, '.summary.json')
+          $summary = Get-Content -LiteralPath $summaryPath -Raw | ConvertFrom-Json
+          if ($rows.Count -ne 1 -or $summary.AcceptanceStatus -ne 'Unreviewed' -or $summary.FullThirtyMinutesRecorded -or [long]$rows[0].PrivateBytes -le 0) {
+            throw 'Sampler output or acceptance metadata is invalid.'
+          }
+          $rejected = $false
+          try { ./windows/build/Measure-DronaSoak.ps1 -ProcessId $PID -DurationSeconds 0 -OutputPath $csv }
+          catch { $rejected = $true }
+          if (!$rejected) { throw 'Sampler overwrote previous evidence.' }
+          $rejected = $false
+          try { ./windows/build/Measure-DronaSoak.ps1 -ProcessId $PID -DurationSeconds 0 -OutputPath '\\localhost\share\drona.csv' }
+          catch { $rejected = $true }
+          if (!$rejected) { throw 'Sampler accepted network output.' }
+          if (@(Import-Csv -LiteralPath $csv).Count -ne 1) { throw 'Evidence changed during safety checks.' }
       - name: Banned-package check (no telemetry/crash-reporting/update packages, Spec 5.5)
         shell: pwsh
         run: |

@@ -48,6 +48,42 @@ public class WindowsHotkeyServiceTests
     }
 
     [Fact]
+    public void Delayed_registration_failure_is_reported_and_resume_can_recover()
+    {
+        using var service = MakeService(out var api, out var messages);
+        var failures = new List<(AppAction Action, HotkeyResult Result)>();
+        service.RegistrationFailed += (action, result) => failures.Add((action, result));
+        service.Register(AppAction.ToolArrow, KeyCombo.Parse("A"), HotkeyScope.Drawing);
+        api.TakenByAnotherProgram.Add((VirtualKeyMap.ModNoRepeat, VirtualKeyMap.ToVirtualKey(KeyCode.A)));
+        service.SetScopeActive(HotkeyScope.Drawing, true);
+        Assert.Equal([(AppAction.ToolArrow, HotkeyResult.AlreadyInUse)], failures);
+        Assert.False(messages.Raise(0x0312, 1));
+        service.SuspendAll();
+        api.TakenByAnotherProgram.Clear();
+        service.ResumeAll();
+        Assert.Single(api.Registered);
+        Assert.True(messages.Raise(0x0312, 1));
+    }
+
+    [Fact]
+    public void Queued_hotkey_messages_do_not_dispatch_after_suspend_or_scope_exit()
+    {
+        using var service = MakeService(out var api, out var messages);
+        service.Register(AppAction.ToolArrow, KeyCombo.Parse("A"), HotkeyScope.Drawing);
+        service.SetScopeActive(HotkeyScope.Drawing, true);
+        var registered = api.Registered.Single();
+        var presses = 0;
+        service.Pressed += (_, _) => presses++;
+        service.SuspendAll();
+        Assert.False(messages.Raise(0x0312, registered));
+        service.ResumeAll();
+        Assert.True(messages.Raise(0x0312, registered));
+        service.SetScopeActive(HotkeyScope.Drawing, false);
+        Assert.False(messages.Raise(0x0312, registered));
+        Assert.Equal(1, presses);
+    }
+
+    [Fact]
     public void Register_does_not_call_the_os_until_its_scope_is_active()
     {
         var service = MakeService(out var api, out _);

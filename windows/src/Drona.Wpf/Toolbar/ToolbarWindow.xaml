@@ -9,6 +9,9 @@
         SizeToContent="WidthAndHeight"
         ResizeMode="NoResize"
         ShowActivated="False"
+        Title="Drona Annotator toolbar"
+        AutomationProperties.Name="Drona Annotator toolbar"
+        KeyboardNavigation.TabNavigation="Cycle"
         FontFamily="{DynamicResource font.ui}">
     <Window.Resources>
         <Style x:Key="ToolbarToolTip" TargetType="ToolTip">
@@ -148,13 +151,20 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" CornerRadius="8" Background="{TemplateBinding Background}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+                        <Grid>
+                            <Border x:Name="Bg" CornerRadius="8" Background="{TemplateBinding Background}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <Border x:Name="FocusRing" CornerRadius="9" BorderThickness="2"
+                                    BorderBrush="{DynamicResource Focus}" Margin="-2" Visibility="Collapsed" />
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Danger}" />
                                 <Setter Property="Foreground" Value="{DynamicResource Danger.Ink}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

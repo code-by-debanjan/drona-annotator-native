@@ -19,6 +19,7 @@ public sealed class SettingsDialogService : IDisposable
     private readonly ToolbarGate _gate;
     private bool _ownsToolbarLock;
     private bool _previousAnnotationSuspension;
+    private bool _returnKeyboardFocus;
     private readonly Action? _flush;
     private readonly AboutViewModel _about;
     private SettingsWindow? _window;
@@ -81,6 +82,7 @@ public sealed class SettingsDialogService : IDisposable
         if (_gate.IsLocked) { return; }
         try
         {
+            _returnKeyboardFocus = _owner.IsKeyboardFocusWithin;
             _previousAnnotationSuspension = _toolbar.IsAnnotationInputSuspended;
             _ownsToolbarLock = true;
             _toolbar.IsAnnotationInputSuspended = true;
@@ -145,6 +147,11 @@ public sealed class SettingsDialogService : IDisposable
         if (!_ownsToolbarLock) { return; }
         _ownsToolbarLock = false;
         try { _toolbar.IsAnnotationInputSuspended = _previousAnnotationSuspension; }
-        finally { _gate.Unlock(); }
+        finally
+        {
+            _gate.Unlock();
+            if (_returnKeyboardFocus) { _owner.FocusControls(); }
+            _returnKeyboardFocus = false;
+        }
     }
 }

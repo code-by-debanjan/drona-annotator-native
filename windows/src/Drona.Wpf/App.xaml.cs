@@ -150,9 +150,28 @@ public partial class App : Application
         _frozenBackgroundService = frozenBackground;
         modeEffects.FrozenBackgroundService = frozenBackground;
         toolbarViewModel.RefreshBackgroundRequested += frozenBackground.Refresh;
+        var focusToolbarRequested = false;
+        void FocusToolbarWhenReady()
+        {
+            if (!focusToolbarRequested || _quitting) { return; }
+            if (mode.Current is not (AppMode.Drawing or AppMode.ClickThroughWithToolbar))
+            {
+                focusToolbarRequested = false;
+                return;
+            }
+            if (frozenBackground.IsCapturing) { return; }
+            focusToolbarRequested = false;
+            toolbarWindow.BringToFront();
+            toolbarWindow.FocusControls();
+        }
+        mode.ModeChanged += (_, _) =>
+        {
+            if (mode.Current is not (AppMode.Drawing or AppMode.ClickThroughWithToolbar)) { focusToolbarRequested = false; }
+        };
         frozenBackground.CaptureFinished += () =>
         {
             if (!_quitting) { modeEffects.SetToolbarVisible(mode.Current is AppMode.Drawing or AppMode.ClickThroughWithToolbar); }
+            FocusToolbarWhenReady();
         };
         toolbarViewModel.ConfigureExport(new ExportService(capture, new WpfExportCompositor(), paths), () =>
         {
@@ -200,7 +219,8 @@ public partial class App : Application
         };
         var trayController = new TrayController(trayHost, mode, () =>
         {
-            if (!frozenBackground.IsCapturing) { toolbarWindow.BringToFront(); }
+            focusToolbarRequested = true;
+            FocusToolbarWhenReady();
         }, () =>
         {
             if (frozenBackground.IsCapturing) { return; }
@@ -214,6 +234,14 @@ public partial class App : Application
         }, RequestQuit, () => gate.IsLocked);
         gate.LockChanged += trayController.Refresh;
 
+        hotkeyService.RegistrationFailed += (action, result) =>
+        {
+            var name = new ShortcutRow(action).Name;
+            var reason = result == HotkeyResult.AlreadyInUse ? "Another app is using this shortcut." : "Windows rejected this shortcut.";
+            shortcutEditor.Status = $"{name}: {reason} Choose another binding in Settings > Shortcuts.";
+            log.Warn("Hotkeys", $"Registration failed for {action}: {result}.");
+            trayHost.ShowHotkeyFailure(shortcutEditor.Status);
+        };
         hotkeyService.SetScopeActive(HotkeyScope.Always, true);
         modeEffects.HotkeyService = hotkeyService;
 
@@ -226,6 +254,7 @@ public partial class App : Application
                 return;
             }
             hotkeyRouter.Handle(action);
+            FocusToolbarWhenReady();
         };
 
         IReadOnlyList<Drona.Core.Domain.Displays.DisplayInfo>? previousDisplays = null;

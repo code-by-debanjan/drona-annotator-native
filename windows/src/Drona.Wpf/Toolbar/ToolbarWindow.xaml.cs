@@ -51,6 +51,8 @@ public partial class ToolbarWindow : Window
     private FrameworkElement? _dragHandle;
     private bool _lastOpenWasKeyboard;
     private string _placementDisplayId;
+    private bool _keyboardNavigation;
+    private nint _keyboardPreviousForeground;
 
     public ToolbarWindow(
         ToolbarViewModel viewModel,
@@ -90,6 +92,11 @@ public partial class ToolbarWindow : Window
         ApplyLayout();
         ApplyIdleState();
         SourceInitialized += OnSourceInitialized;
+        Deactivated += (_, _) => EndKeyboardNavigation(false);
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) { EndKeyboardNavigation(true); }
+        };
 
         _popup = new ToolOptionsPopup(new ToolOptionsPopupViewModel(styleStore), controller, this);
         _popup.CloseRequested += () => _toolOptions.OnCloseCrossClicked();
@@ -129,6 +136,26 @@ public partial class ToolbarWindow : Window
     public nint Hwnd { get; private set; }
     public bool IsDragging { get; private set; }
     public event Action? DragCompleted;
+
+    public void FocusControls()
+    {
+        if (!IsVisible || _gate.IsLocked || Hwnd == nint.Zero) { return; }
+        _viewModel.NotifyActivity();
+        if (!_keyboardNavigation) { _keyboardPreviousForeground = _controller.GetForegroundWindow(); }
+        _keyboardNavigation = true;
+        _controller.SetActivatable(Hwnd, true);
+        Activate();
+        _toolButtons[_viewModel.CurrentTool].Focus();
+    }
+
+    private void EndKeyboardNavigation(bool restoreForeground)
+    {
+        if (!_keyboardNavigation) { return; }
+        _keyboardNavigation = false;
+        var ownsForeground = _controller.GetForegroundWindow() == Hwnd;
+        _controller.SetActivatable(Hwnd, false);
+        if (restoreForeground && ownsForeground) { _controller.RestoreForegroundWindow(_keyboardPreviousForeground); }
+    }
 
     public void EnsureVisible()
     {

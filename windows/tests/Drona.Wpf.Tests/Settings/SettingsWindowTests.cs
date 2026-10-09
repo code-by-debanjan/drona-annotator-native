@@ -182,6 +182,16 @@ public class SettingsWindowTests
             var sections = (TabControl)dialog.FindName("Sections");
             Assert.Equal(new[] { "Shortcuts", "Appearance", "Layout", "Drawing", "About" }, sections.Items.Cast<TabItem>().Select(tab => tab.Header));
             var recorder = Descendants(dialog).OfType<ShortcutRecorder>().First();
+            var recorderPeer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(recorder)!;
+            Assert.False(string.IsNullOrWhiteSpace(recorderPeer.GetName()));
+            Assert.Equal(recorder.Content?.ToString(), recorderPeer.GetItemStatus());
+            Assert.Contains("Enter", recorderPeer.GetHelpText());
+            var clearButtons = Descendants(dialog).OfType<Button>().Where(button => ReferenceEquals(button.Command, editor.ClearCommand)).ToArray();
+            Assert.Equal(editor.Rows.Count, clearButtons.Length);
+            var clearNames = clearButtons.Select(button => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(button)!.GetName()).ToArray();
+            Assert.All(clearNames, name => Assert.StartsWith("Clear shortcut for ", name));
+            Assert.Equal(clearNames.Length, clearNames.Distinct().Count());
+            Assert.Equal(KeyboardNavigationMode.Cycle, KeyboardNavigation.GetTabNavigation(dialog));
             Assert.True(recorder.Focus());
             Assert.True(recorder.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
             recorder.Command.Execute(recorder.CommandParameter);

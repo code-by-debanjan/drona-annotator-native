@@ -36,6 +36,7 @@ public class ToolbarWindowTests
         public List<(nint Hwnd, OverlayLayer Layer)> Configured { get; } = [];
 
         public List<(nint Hwnd, bool Enabled)> ClickThroughCalls { get; } = [];
+        public List<(nint Hwnd, bool Activatable)> ActivatableCalls { get; } = [];
 
         public List<(nint Hwnd, OverlayLayer Layer)> BroughtToFront { get; } = [];
 
@@ -49,6 +50,7 @@ public class ToolbarWindowTests
 
         public void SetActivatable(nint hwnd, bool activatable)
         {
+            ActivatableCalls.Add((hwnd, activatable));
         }
 
         public void BringToFront(nint hwnd, OverlayLayer layer) => BroughtToFront.Add((hwnd, layer));
@@ -64,6 +66,32 @@ public class ToolbarWindowTests
 
     private static ToolbarViewModel MakeViewModel() =>
         new(new ToolController(CoreStyle.Create(Swatches.All[0], 1.0, 4, 24)), new UndoCoordinator(), new DisplayCanvasStore(), new ModeController(new NoopModeEffects()));
+
+    [WpfFact]
+    public async Task Explicit_keyboard_entry_focuses_controls_and_close_has_a_focus_indicator()
+    {
+        var controller = new RecordingWindowController();
+        var window = MakeWindow(controller, new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true));
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            window.FocusControls();
+            Assert.Contains((window.Hwnd, true), controller.ActivatableCalls);
+            Assert.True(window.IsKeyboardFocusWithin);
+            Assert.Equal(System.Windows.Input.KeyboardNavigationMode.Cycle, System.Windows.Input.KeyboardNavigation.GetTabNavigation(window));
+            var close = FindButtons(window).OfType<Button>().Single(button => AutomationProperties.GetName(button) == "Close");
+            Assert.True(close.Focus());
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var ring = Assert.IsType<Border>(close.Template.FindName("FocusRing", close));
+            Assert.Equal(Visibility.Visible, ring.Visibility);
+            Assert.True(close.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.Next)));
+            Assert.True(window.IsKeyboardFocusWithin);
+            window.Hide();
+            Assert.Contains((window.Hwnd, false), controller.ActivatableCalls);
+        }
+        finally { window.Close(); }
+    }
 
     [WpfTheory]
     [InlineData(true)]

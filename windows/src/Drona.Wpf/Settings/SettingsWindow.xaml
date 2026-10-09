@@ -6,6 +6,7 @@
         xmlns:settings="clr-namespace:Drona.Core.Application.Settings;assembly=Drona.Core"
         Title="Drona Settings" Width="680" Height="500" MinWidth="560" MinHeight="420"
         ShowInTaskbar="False" Topmost="True"
+        KeyboardNavigation.TabNavigation="Cycle"
         Background="{DynamicResource surface.dialog}" Foreground="{DynamicResource ink.primary}"
         FontFamily="{DynamicResource font.ui}" FontSize="13">
     <Window.Resources>
@@ -96,8 +97,11 @@
                                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" />
                                     <TextBlock Grid.Column="1" Text="{Binding Scope}" Foreground="{DynamicResource ink.secondary}" FontSize="11" VerticalAlignment="Center" />
                                     <local:ShortcutRecorder Grid.Column="2" Content="{Binding Combo}" AutomationProperties.Name="{Binding Name}"
+                                        AutomationProperties.ItemStatus="{Binding Combo}"
+                                        AutomationProperties.HelpText="Press Enter to record a shortcut. Escape cancels recording."
                                         Command="{Binding DataContext.Shortcuts.BeginRecordingCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
-                                    <Button Grid.Column="3" Content="&#x00D7;" Padding="0" Margin="4,0,0,0" ToolTip="Clear shortcut" AutomationProperties.Name="Clear shortcut"
+                                    <Button Grid.Column="3" Content="&#x00D7;" Padding="0" Margin="4,0,0,0" ToolTip="Clear shortcut"
+                                        AutomationProperties.Name="{Binding Name, StringFormat='Clear shortcut for {0}'}"
                                         Command="{Binding DataContext.Shortcuts.ClearCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
                                 </Grid>
                             </DataTemplate>

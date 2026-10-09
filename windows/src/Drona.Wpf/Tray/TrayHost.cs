@@ -90,6 +90,12 @@ public sealed class TrayHost : ITrayHost
             Forms.ToolTipIcon.Info);
     }
 
+    public void ShowHotkeyFailure(string message)
+    {
+        if (_disposed) { return; }
+        _icon.ShowBalloonTip(10000, AppIdentity.Name, message, Forms.ToolTipIcon.Warning);
+    }
+
     public void ShowFrozenBackgroundHint()
     {
         if (_disposed) { return; }

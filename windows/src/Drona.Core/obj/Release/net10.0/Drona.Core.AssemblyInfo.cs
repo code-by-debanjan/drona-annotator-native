@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Drona.Core")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+51f78e039cbfaccbc3e310a7d63531753cb6ccdf")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+4d015f9a6cb912328d65120ea9d89f02bb4fad8d")]
 [assembly: System.Reflection.AssemblyProductAttribute("Drona.Core")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Drona.Core")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
