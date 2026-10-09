@@ -21,7 +21,24 @@ public sealed class ToolController(Style initialStyle)
 {
     private Vec2 _anchor;
 
-    public Tool CurrentTool { get; set; } = Tool.Arrow;
+    private Tool _currentTool = Tool.Arrow;
+
+    public event EventHandler? ToolChanged;
+
+    public Tool CurrentTool
+    {
+        get => _currentTool;
+        set
+        {
+            if (_currentTool == value)
+            {
+                return;
+            }
+
+            _currentTool = value;
+            ToolChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     public Style CurrentStyle { get; set; } = initialStyle;
 

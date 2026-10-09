@@ -1069,11 +1069,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Wpf.Tests\\Drona.Wpf.Tests.csproj",
+      "projectUniqueName": "c:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Wpf.Tests\\Drona.Wpf.Tests.csproj",
       "projectName": "Drona.Wpf.Tests",
-      "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Wpf.Tests\\Drona.Wpf.Tests.csproj",
+      "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Wpf.Tests\\Drona.Wpf.Tests.csproj",
       "packagesPath": "C:\\Users\\Debanjan.B\\.nuget\\packages\\",
-      "outputPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Wpf.Tests\\obj\\",
+      "outputPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Wpf.Tests\\obj\\",
       "projectStyle": "PackageReference",
       "centralPackageVersionsManagementEnabled": true,
       "configFilePaths": [
@@ -1090,8 +1090,8 @@
           "framework": "net10.0-windows7.0",
           "targetAlias": "net10.0-windows",
           "projectReferences": {
-            "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\Drona.Wpf.csproj": {
-              "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\Drona.Wpf.csproj"
+            "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\Drona.Wpf.csproj": {
+              "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Wpf\\Drona.Wpf.csproj"
             }
           }
         }

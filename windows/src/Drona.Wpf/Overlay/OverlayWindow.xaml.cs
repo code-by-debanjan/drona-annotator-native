@@ -1,7 +1,10 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Drona.Core.Abstractions;
+using Drona.Core.Application;
+using Drona.Core.Application.Shortcuts;
 using Drona.Core.Domain.Displays;
 using Drona.Wpf.Rendering;
 
@@ -13,6 +16,7 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost
 
     private readonly IWindowController _controller;
     private readonly AnnotationCanvas _canvas;
+    private readonly CursorIndicator? _cursorIndicator;
     private readonly DispatcherTimer _clickThroughKeepAlive;
     private DisplayInfo _display;
     private bool _clickThroughEnabled;
@@ -20,13 +24,26 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost
 
     // Takes a canvas factory (not a pre-built canvas) so the AnnotationCanvas can receive this
     // window itself as its ITextInputHost (Scenario 12/OVL-2) without a construction-order cycle.
-    public OverlayWindow(DisplayInfo display, IWindowController controller, Func<ITextInputHost, AnnotationCanvas> canvasFactory)
+    public OverlayWindow(DisplayInfo display, IWindowController controller, Func<ITextInputHost, AnnotationCanvas> canvasFactory,
+        ToolController? tool = null, ShortcutMap? shortcuts = null)
     {
         InitializeComponent();
         _controller = controller;
         _display = display;
         _canvas = canvasFactory(this);
         RootGrid.Children.Add(_canvas);
+
+        if (tool is not null && shortcuts is not null)
+        {
+            _cursorIndicator = new CursorIndicator(tool, shortcuts);
+            var cursorLayer = new Canvas { IsHitTestVisible = false, ClipToBounds = true };
+            cursorLayer.Children.Add(_cursorIndicator);
+            RootGrid.Children.Add(cursorLayer);
+            _cursorIndicator.SetDrawingEnabled(true);
+            _canvas.MouseMove += (_, e) => _cursorIndicator.MoveTo(e.GetPosition(RootGrid));
+            _canvas.MouseLeave += (_, _) => _cursorIndicator.HidePointer();
+            Closed += (_, _) => _cursorIndicator.Dispose();
+        }
 
         // Scenario 2 spike finding: the HWND must be created at the TARGET monitor's own DPI
         // context (DIP = physical / scale), or WPF rescales it wrongly once moved cross-DPI.
@@ -55,6 +72,7 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost
     public void SetClickThrough(bool enabled)
     {
         _clickThroughEnabled = enabled;
+        _cursorIndicator?.SetDrawingEnabled(!enabled);
         _controller.SetClickThrough(Hwnd, enabled);
         if (enabled)
         {

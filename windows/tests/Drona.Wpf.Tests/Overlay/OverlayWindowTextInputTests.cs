@@ -1,7 +1,11 @@
 using Drona.Core.Abstractions;
 using Drona.Core.Application;
+using Drona.Core.Application.Shortcuts;
 using Drona.Core.Domain.Displays;
 using Drona.Core.Domain.History;
+using Drona.Core.Domain.Input;
+using System.Windows;
+using System.Windows.Controls;
 using Drona.Wpf.Overlay;
 using Drona.Wpf.Rendering;
 using Xunit;
@@ -58,6 +62,39 @@ public class OverlayWindowTextInputTests
         var tool = new ToolController(CoreStyle.Create(Swatches.All[0], 1.0, 4, 24));
         return new OverlayWindow(
             MakeDisplay(), controller, textInputHost => new AnnotationCanvas(store, undo, tool, "primary", textInputHost));
+    }
+
+    [WpfFact]
+    public void Overlay_hides_cursor_in_click_through_and_detaches_it_when_closed()
+    {
+        var store = new DisplayCanvasStore();
+        var tool = new ToolController(CoreStyle.Create(Swatches.All[0], 1, 4, 24));
+        var shortcuts = new ShortcutMap(DefaultShortcuts.Windows);
+        var window = new OverlayWindow(MakeDisplay(), new RecordingWindowController(),
+            host => new AnnotationCanvas(store, new UndoCoordinator(), tool, "primary", host), tool, shortcuts);
+        try
+        {
+            window.Show();
+            var root = Assert.IsType<Grid>(window.Content);
+            var layer = Assert.IsType<Canvas>(root.Children[1]);
+            var chip = Assert.IsType<CursorIndicator>(layer.Children[0]);
+            chip.MoveTo(new Point(100, 100));
+            Assert.Equal(Visibility.Visible, chip.Visibility);
+            tool.CurrentTool = Tool.Pen;
+            Assert.Equal("P", chip.Text);
+            window.SetClickThrough(true);
+            Assert.Equal(Visibility.Collapsed, chip.Visibility);
+            window.SetClickThrough(false);
+            chip.MoveTo(new Point(100, 100));
+            Assert.Equal(Visibility.Visible, chip.Visibility);
+            window.Close();
+            tool.CurrentTool = Tool.Text;
+            Assert.Equal("P", chip.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [WpfFact]

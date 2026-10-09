@@ -67,7 +67,8 @@ public partial class App : Application
 
         var messageWindow = new MessageWindow();
         var displayService = new WindowsDisplayService(new Win32DisplayNativeApi(), messageWindow);
-        var factory = new OverlayWindowFactory(store, undo, tool, controller);
+        var shortcuts = new ShortcutMap(DefaultShortcuts.Windows);
+        var factory = new OverlayWindowFactory(store, undo, tool, controller, shortcuts);
         var overlayManager = new OverlayManager(factory, controller);
 
         var toolbarViewModel = new ToolbarViewModel(tool, undo, store, mode, styleStore: styleStore);
@@ -91,7 +92,7 @@ public partial class App : Application
         // Scenario 14 (KEY-2): real global hotkeys. Always is active from startup (Spec 3.6);
         // Drawing follows ModeController through modeEffects.HotkeyService, assigned below.
         var hotkeyService = new WindowsHotkeyService(new Win32HotkeyNativeApi(), messageWindow, messageWindow.Handle);
-        foreach (var (action, combo) in DefaultShortcuts.Windows)
+        foreach (var (action, combo) in shortcuts.Bindings)
         {
             if (combo is null)
             {
