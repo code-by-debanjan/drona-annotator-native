@@ -180,7 +180,13 @@ public sealed partial class ToolbarViewModel : ObservableObject
     private void HideToolbar() => _mode.Handle(ModeEvent.HideToolbar);
 
     [RelayCommand]
-    private void Quit() => Application.Current.Shutdown();
+    private void Quit()
+    {
+        if (QuitRequested is { } quit) { quit(); }
+        else { Application.Current.Shutdown(); }
+    }
+
+    public event Action? QuitRequested;
 
     public event Action? SettingsRequested;
 

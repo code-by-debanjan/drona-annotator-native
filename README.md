@@ -9,6 +9,15 @@ Always-on-top desktop annotation overlay. This repository currently targets **Wi
 - `windows/` - the Windows app (C# + WPF)
 - `docs/` - decisions, parity tracking, QA records
 
+## Background and Quick Annotate
+
+The app starts in Background mode with the toolbar hidden and annotation input off. It stays running in the tray until Quit is selected.
+
+- Left-click the tray icon or choose **Quick Annotate** to draw with the last selected tool and style without showing the toolbar.
+- Left-click again, choose **Quick Annotate** again, or press **Esc** to return to Background.
+- Choose **Show Toolbar** from the tray menu for the full controls. Hiding a toolbar opened from Quick Annotate returns to toolbar-free drawing.
+- The tray menu also provides **Settings**, **About**, and **Quit**. A Quick Annotate shortcut can be assigned in Settings; it is unassigned by default.
+
 ## Settings and About
 
 Open Settings from the toolbar gear or tray menu. Settings includes Shortcuts, Appearance, Layout, Drawing, and About. Toolbar controls and annotation input on every display are disabled while Settings/About is open and restored when it closes. Existing annotations remain visible; unfinished strokes and text entries are cancelled when the dialog opens.

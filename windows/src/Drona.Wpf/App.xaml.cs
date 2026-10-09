@@ -20,6 +20,7 @@ using Drona.Wpf.Overlay;
 using Drona.Wpf.Toolbar;
 using Drona.Wpf.Themes;
 using Drona.Wpf.Settings;
+using Drona.Wpf.Tray;
 using DefaultShortcuts = Drona.Core.Domain.Input.DefaultShortcuts;
 using CoreStyle = Drona.Core.Domain.Style.Style;
 using Swatches = Drona.Core.Domain.Style.Swatches;
@@ -43,7 +44,9 @@ public partial class App : Application
     private ThemeService? _themeService;
     private ShortcutBindingCoordinator? _shortcutBindings;
     private SettingsDialogService? _settingsDialog;
-    private SettingsTrayIcon? _trayIcon;
+    private ITrayHost? _trayHost;
+    private TrayController? _trayController;
+    private bool _quitting;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -83,6 +86,7 @@ public partial class App : Application
         var displayService = new WindowsDisplayService(new Win32DisplayNativeApi(), messageWindow);
         var shortcuts = new ShortcutMap(DefaultShortcuts.Windows);
         var toolbarViewModel = new ToolbarViewModel(tool, undo, store, mode, styleStore: styleStore);
+        toolbarViewModel.QuitRequested += RequestQuit;
         var settingsBinding = new SettingsBinding(settingsStore, toolbarViewModel, shortcuts);
         modeEffects.FrozenBackgroundEnabled = toolbarViewModel.FrozenBackground;
         toolbarViewModel.PropertyChanged += (_, args) =>
@@ -103,6 +107,7 @@ public partial class App : Application
         var toolbarWindow = new ToolbarWindow(toolbarViewModel, controller, toolbarDisplay, gate, toolOptions, styleStore, displayService,
             saved.Toolbar, shortcuts);
         toolbarWindow.Show();
+        toolbarWindow.Hide();
         settingsBinding.AttachWindow(toolbarWindow, displayService);
         toolOptions.Closed += settingsStore.Flush;
 
@@ -133,29 +138,20 @@ public partial class App : Application
             settingsDialog.Open();
         };
         settingsDialog.Attach(toolbarWindow);
-        var trayIcon = new SettingsTrayIcon(Dispatcher, () =>
+        var trayHost = new TrayHost(Dispatcher);
+        var trayController = new TrayController(trayHost, mode, toolbarWindow.BringToFront, () =>
         {
             toolOptions.Close();
             settingsDialog.Open();
-        }, Shutdown, () =>
+        }, () =>
         {
             toolOptions.Close();
             settingsDialog.OpenAbout();
-        });
+        }, RequestQuit, () => gate.IsLocked);
+        gate.LockChanged += trayController.Refresh;
 
         hotkeyService.SetScopeActive(HotkeyScope.Always, true);
         modeEffects.HotkeyService = hotkeyService;
-
-        // Bug fix: ModeController starts in Background (Spec 3.1's own default), whose effects are
-        // ClickThrough=true/Toolbar=false - but the toolbar is ALREADY visible and the overlays are
-        // ALREADY interactive at this point (that's just how they're created), so nothing has ever
-        // applied Background's real effects. Without this, the eye icon falsely showed "hidden" (it
-        // reads mode.Current) while the user could still draw normally, AND Drawing-scope hotkeys
-        // (tool/color/undo keys) silently did nothing until the FIRST manual eye toggle happened to
-        // apply them for the first time. Driving the same (Background, ShowToolbar) -> Drawing
-        // transition the toolbar's own "Show" button already uses brings every real effect in sync
-        // with how the app actually looks on screen, right from the start.
-        mode.Handle(ModeEvent.ShowToolbar);
 
         var hotkeyRouter = new HotkeyActionRouter(toolbarViewModel, mode, gate, toolOptions);
         hotkeyService.Pressed += (_, action) =>
@@ -170,6 +166,7 @@ public partial class App : Application
 
         void ReconcileAndReorder()
         {
+            if (_quitting) { return; }
             overlayManager.Reconcile(displayService.GetDisplays());
             foreach (var overlay in overlayManager.Windows.Values.OfType<Window>()) { settingsDialog.Attach(overlay); }
             toolbarWindow.BringToFront(); // Spec 3.4: layer order overlays < toolbar < dialogs
@@ -189,7 +186,8 @@ public partial class App : Application
         _settingsBinding = settingsBinding;
         _shortcutBindings = shortcutBindings;
         _settingsDialog = settingsDialog;
-        _trayIcon = trayIcon;
+        _trayHost = trayHost;
+        _trayController = trayController;
 
         displayService.DisplaysChanged += (_, _) =>
         {
@@ -204,13 +202,26 @@ public partial class App : Application
         };
 
         ReconcileAndReorder();
+        mode.Reapply();
         log.Info("Startup", $"Created {overlayManager.Windows.Count} overlay window(s) at startup.");
+    }
+
+    private void RequestQuit()
+    {
+        if (_quitting) { return; }
+        _quitting = true;
+        _topmostWatcher?.Dispose();
+        _hotkeyService?.Dispose();
+        Shutdown();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _quitting = true;
+        _topmostWatcher?.Dispose();
         _settingsDialog?.Dispose();
-        _trayIcon?.Dispose();
+        _trayController?.Dispose();
+        _trayHost?.Dispose();
         _shortcutBindings?.Dispose();
         // Tool options popup spec §12: flush on exit, not just on the 300ms debounce.
         _styleStore?.Flush();
@@ -218,6 +229,8 @@ public partial class App : Application
         _settingsStore?.Dispose();
         _themeService?.Dispose();
         _hotkeyService?.Dispose();
+        _displayService?.Dispose();
+        _messageWindow?.Dispose();
         base.OnExit(e);
     }
 }

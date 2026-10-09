@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Drona.Wpf.Overlay;
 using Drona.Wpf.Rendering;
+using Drona.Wpf.Composition;
 using Xunit;
 using CoreStyle = Drona.Core.Domain.Style.Style;
 using Swatches = Drona.Core.Domain.Style.Swatches;
@@ -22,6 +23,7 @@ public class OverlayWindowTextInputTests
 {
     private sealed class RecordingWindowController : IWindowController
     {
+        public List<bool> ClickThroughCalls { get; } = [];
         public List<(nint Hwnd, bool Activatable)> ActivatableCalls { get; } = [];
 
         public nint ForegroundWindowToReturn { get; set; } = 777;
@@ -38,6 +40,7 @@ public class OverlayWindowTextInputTests
 
         public void SetClickThrough(nint hwnd, bool enabled)
         {
+            ClickThroughCalls.Add(enabled);
         }
 
         public void SetActivatable(nint hwnd, bool activatable) => ActivatableCalls.Add((hwnd, activatable));
@@ -54,6 +57,46 @@ public class OverlayWindowTextInputTests
     }
 
     private static DisplayInfo MakeDisplay() => new("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1.0, true);
+
+    [WpfFact]
+    public void Background_quick_drawing_and_escape_preserve_marks_and_current_style()
+    {
+        var store = new DisplayCanvasStore();
+        var controller = new RecordingWindowController();
+        var style = CoreStyle.Create(Swatches.All[2], 0.4, 9, 48);
+        var tool = new ToolController(style) { CurrentTool = Tool.Pen };
+        var manager = new OverlayManager(new OverlayWindowFactory(store, new UndoCoordinator(), tool, controller), controller);
+        var mode = new ModeController(new ModeEffects { OverlayManager = manager });
+        try
+        {
+            manager.Reconcile([MakeDisplay()]);
+            var window = (OverlayWindow)manager.Windows["primary"];
+            var canvas = (AnnotationCanvas)((Grid)window.Content).Children[0];
+            mode.Reapply();
+            Assert.Equal(Visibility.Hidden, canvas.Visibility);
+            Assert.True(controller.ClickThroughCalls.Last());
+            mode.Handle(ModeEvent.QuickAnnotate);
+            Assert.Equal(Visibility.Visible, canvas.Visibility);
+            Assert.False(controller.ClickThroughCalls.Last());
+            canvas.BeginDrag(new Point(20, 20));
+            canvas.UpdateDrag(new Point(40, 40));
+            canvas.CommitDrag();
+            var mark = Assert.Single(store.ShapesFor("primary"));
+            Assert.Same(style, mark.Style);
+            mode.Handle(ModeEvent.Escape);
+            Assert.Equal(Visibility.Hidden, canvas.Visibility);
+            Assert.True(controller.ClickThroughCalls.Last());
+            mode.Handle(ModeEvent.QuickAnnotate);
+            Assert.Equal(Visibility.Visible, canvas.Visibility);
+            Assert.Same(mark, Assert.Single(store.ShapesFor("primary")));
+            Assert.Equal(Tool.Pen, tool.CurrentTool);
+            Assert.Same(style, tool.CurrentStyle);
+        }
+        finally
+        {
+            foreach (var window in manager.Windows.Values) { window.Close(); }
+        }
+    }
 
     private static OverlayWindow MakeWindow(RecordingWindowController controller)
     {
