@@ -387,14 +387,14 @@ public partial class ToolbarWindow : Window
 
     private Ellipse? _collapsedDot;
 
-    private Ellipse EnsureCollapsedDot() => _collapsedDot ??= new Ellipse
+    private Ellipse EnsureCollapsedDot()
     {
-        Width = CollapsedDotSize,
-        Height = CollapsedDotSize,
-        Fill = (Brush)FindResource("Tb.Bg"),
-        Stroke = (Brush)FindResource("Tb.Border"),
-        StrokeThickness = 1,
-    };
+        if (_collapsedDot is not null) { return _collapsedDot; }
+        _collapsedDot = new Ellipse { Width = CollapsedDotSize, Height = CollapsedDotSize, StrokeThickness = 1 };
+        _collapsedDot.SetResourceReference(Ellipse.FillProperty, "Tb.Bg");
+        _collapsedDot.SetResourceReference(Ellipse.StrokeProperty, "Tb.Border");
+        return _collapsedDot;
+    }
 
     // Tool options popup spec §8.2: dividers/the bar border stay unchanged while locked - tagged so
     // ApplyLockVisuals skips them.
@@ -428,18 +428,18 @@ public partial class ToolbarWindow : Window
         titleRow.Children.Add(new TextBlock { Text = name });
         if (shortcut is not null)
         {
-            titleRow.Children.Add(new TextBlock
-            {
-                Text = $"   {shortcut}",
-                Foreground = new SolidColorBrush(Color.FromRgb(0x5B, 0x62, 0x73)),
-            });
+            var shortcutText = new TextBlock { Text = $"   {shortcut}" };
+            shortcutText.SetResourceReference(TextBlock.ForegroundProperty, "ink.secondary");
+            titleRow.Children.Add(shortcutText);
         }
 
         panel.Children.Add(titleRow);
         if (hint is not null)
         {
             // §5.3: mouse discoverability for the double-click gesture.
-            panel.Children.Add(new TextBlock { Text = hint, Foreground = new SolidColorBrush(Color.FromRgb(0x5B, 0x62, 0x73)), FontSize = 11 });
+            var hintText = new TextBlock { Text = hint, FontSize = 11 };
+            hintText.SetResourceReference(TextBlock.ForegroundProperty, "ink.secondary");
+            panel.Children.Add(hintText);
         }
 
         return panel;
@@ -447,15 +447,17 @@ public partial class ToolbarWindow : Window
 
     private FrameworkElement MakeDragHandle()
     {
+        var iconHost = new ContentControl { Content = ToolbarIcons.Grip() };
+        iconHost.SetResourceReference(Control.ForegroundProperty, "Icon.Muted");
         var handle = new Border
         {
             Width = 20,
             Margin = new Thickness(0, 0, 0, 0),
             Background = Brushes.Transparent,
             Cursor = Cursors.SizeAll,
-            Child = ToolbarIcons.Grip(),
+            Child = iconHost,
         };
-        handle.SetValue(TextElement.ForegroundProperty, FindResource("Icon.Muted"));
+        handle.SetResourceReference(TextElement.ForegroundProperty, "Icon.Muted");
         AutomationProperties.SetName(handle, "Drag toolbar");
         handle.MouseLeftButtonDown += OnDragHandleMouseDown;
         return handle;

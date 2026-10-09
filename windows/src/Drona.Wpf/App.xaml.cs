@@ -18,6 +18,7 @@ using Drona.Windows.Interop.Windowing;
 using Drona.Wpf.Composition;
 using Drona.Wpf.Overlay;
 using Drona.Wpf.Toolbar;
+using Drona.Wpf.Themes;
 using DefaultShortcuts = Drona.Core.Domain.Input.DefaultShortcuts;
 using CoreStyle = Drona.Core.Domain.Style.Style;
 using Swatches = Drona.Core.Domain.Style.Swatches;
@@ -38,6 +39,7 @@ public partial class App : Application
     private ToolStyleStore? _styleStore;
     private JsonSettingsStore? _settingsStore;
     private SettingsBinding? _settingsBinding;
+    private ThemeService? _themeService;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -59,6 +61,8 @@ public partial class App : Application
         // just ToolController's bootstrap value before ToolbarViewModel's constructor overwrites it.
         var settingsStore = new JsonSettingsStore(paths, log);
         var saved = settingsStore.Current;
+        var themeService = new ThemeService(Resources, new WindowsSystemThemeSource(), saved.Theme);
+        _themeService = themeService;
         var initialStyle = CoreStyle.Create(Swatches.All[saved.ColorIndex], saved.Opacity, saved.Weight, saved.FontSize);
 
         var store = new DisplayCanvasStore();
@@ -82,6 +86,10 @@ public partial class App : Application
             if (args.PropertyName == nameof(ToolbarViewModel.FrozenBackground))
             {
                 modeEffects.FrozenBackgroundEnabled = toolbarViewModel.FrozenBackground;
+            }
+            else if (args.PropertyName == nameof(ToolbarViewModel.Theme))
+            {
+                themeService.SetMode(toolbarViewModel.Theme);
             }
         };
         var factory = new OverlayWindowFactory(store, undo, tool, controller, shortcuts);
@@ -211,6 +219,7 @@ public partial class App : Application
         _styleStore?.Flush();
         _settingsBinding?.Dispose();
         _settingsStore?.Dispose();
+        _themeService?.Dispose();
         base.OnExit(e);
     }
 }

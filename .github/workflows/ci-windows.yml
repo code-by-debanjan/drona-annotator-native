@@ -70,6 +70,8 @@ jobs:
           python-version: "3.12"
       - name: Restore
         run: dotnet restore windows/DronaAnnotator.Windows.slnx
+      - name: Verify generated theme tokens
+        run: python shared/tools/gen-tokens-xaml.py --check
       - name: Build
         run: dotnet build windows/DronaAnnotator.Windows.slnx -c Release --no-restore
       - name: Test

@@ -8,27 +8,14 @@
         Topmost="True"
         SizeToContent="WidthAndHeight"
         ResizeMode="NoResize"
-        ShowActivated="False">
+        ShowActivated="False"
+        FontFamily="{DynamicResource font.ui}">
     <Window.Resources>
-        <!-- Toolbar UI spec 3.1: design tokens -->
-        <SolidColorBrush x:Key="Tb.Bg" Color="#1B1E24" />
-        <SolidColorBrush x:Key="Tb.Border" Color="#333844" />
-        <SolidColorBrush x:Key="Btn.Hover" Color="#2A2F39" />
-        <SolidColorBrush x:Key="Btn.Active" Color="#2F3542" />
-        <SolidColorBrush x:Key="Icon.Default" Color="#B7BDCB" />
-        <SolidColorBrush x:Key="Icon.Hover" Color="#F2F4F8" />
-        <SolidColorBrush x:Key="Icon.Active" Color="#FFFFFF" />
-        <SolidColorBrush x:Key="Icon.Muted" Color="#5B6273" />
-        <SolidColorBrush x:Key="Indicator" Color="#F2F4F8" />
-        <SolidColorBrush x:Key="Danger" Color="#C93B3B" />
-        <SolidColorBrush x:Key="Focus" Color="#8FB8FF" />
-        <SolidColorBrush x:Key="Tooltip.Bg" Color="#14161B" />
-
         <Style x:Key="ToolbarToolTip" TargetType="ToolTip">
-            <Setter Property="Background" Value="{StaticResource Tooltip.Bg}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Tb.Border}" />
+            <Setter Property="Background" Value="{DynamicResource Tooltip.Bg}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Tb.Border}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Foreground" Value="{StaticResource Icon.Hover}" />
+            <Setter Property="Foreground" Value="{DynamicResource Icon.Hover}" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Padding" Value="10,6" />
             <Setter Property="Template">
@@ -49,7 +36,7 @@
             <Setter Property="Width" Value="28" />
             <Setter Property="Height" Value="28" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{StaticResource Icon.Default}" />
+            <Setter Property="Foreground" Value="{DynamicResource Icon.Default}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="True" />
             <Setter Property="ToolTipService.ShowDuration" Value="20000" />
@@ -63,15 +50,15 @@
                         <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
                             <Border x:Name="Bg" CornerRadius="8" Background="{TemplateBinding Background}" />
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Border x:Name="Underline" Height="2" Background="{StaticResource Indicator}"
+                            <Border x:Name="Underline" Height="2" Background="{DynamicResource Indicator}"
                                     VerticalAlignment="Bottom" Margin="9,0,9,2" Visibility="Collapsed" />
                             <Border x:Name="FocusRing" CornerRadius="9" BorderThickness="2"
-                                    BorderBrush="{StaticResource Focus}" Margin="-2" Visibility="Collapsed" />
+                                    BorderBrush="{DynamicResource Focus}" Margin="-2" Visibility="Collapsed" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource Btn.Hover}" />
-                                <Setter Property="Foreground" Value="{StaticResource Icon.Hover}" />
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Btn.Hover}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Icon.Hover}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Root" Property="RenderTransform">
@@ -81,9 +68,9 @@
                                 </Setter>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource Btn.Active}" />
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Btn.Active}" />
                                 <Setter TargetName="Underline" Property="Visibility" Value="Visible" />
-                                <Setter Property="Foreground" Value="{StaticResource Icon.Active}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Icon.Active}" />
                             </Trigger>
                             <Trigger Property="IsFocused" Value="True">
                                 <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
@@ -100,10 +87,11 @@
                     <ControlTemplate TargetType="RadioButton">
                         <Grid>
                             <Ellipse x:Name="Ring" Width="20" Height="20" StrokeThickness="2"
-                                     Stroke="{StaticResource Indicator}" Visibility="Collapsed" />
-                            <Ellipse Width="16" Height="16" Fill="{TemplateBinding Background}" />
+                                     Stroke="{DynamicResource Indicator}" Visibility="Collapsed" />
+                            <Ellipse Width="16" Height="16" Fill="{TemplateBinding Background}"
+                                     Stroke="{DynamicResource swatch.border}" StrokeThickness="1" />
                             <Border x:Name="FocusRing" CornerRadius="14" BorderThickness="2" Width="24" Height="24"
-                                    BorderBrush="{StaticResource Focus}" Visibility="Collapsed" />
+                                    BorderBrush="{DynamicResource Focus}" Visibility="Collapsed" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
@@ -126,12 +114,12 @@
                             <Border x:Name="Bg" CornerRadius="8" Background="{TemplateBinding Background}" />
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Border x:Name="FocusRing" CornerRadius="9" BorderThickness="2"
-                                    BorderBrush="{StaticResource Focus}" Margin="-2" Visibility="Collapsed" />
+                                    BorderBrush="{DynamicResource Focus}" Margin="-2" Visibility="Collapsed" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource Btn.Hover}" />
-                                <Setter Property="Foreground" Value="{StaticResource Icon.Hover}" />
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Btn.Hover}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Icon.Hover}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Root" Property="RenderTransform">
@@ -159,8 +147,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource Danger}" />
-                                <Setter Property="Foreground" Value="White" />
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Danger}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Danger.Ink}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -177,16 +165,16 @@
                             <Border x:Name="Bg" CornerRadius="8" Background="{TemplateBinding Background}" />
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Border x:Name="FocusRing" CornerRadius="9" BorderThickness="2"
-                                    BorderBrush="{StaticResource Focus}" Margin="-2" Visibility="Collapsed" />
+                                    BorderBrush="{DynamicResource Focus}" Margin="-2" Visibility="Collapsed" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource Btn.Hover}" />
-                                <Setter Property="Foreground" Value="{StaticResource Icon.Hover}" />
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Btn.Hover}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Icon.Hover}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource Btn.Active}" />
-                                <Setter Property="Foreground" Value="{StaticResource Icon.Active}" />
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Btn.Active}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Icon.Active}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.4" />
@@ -203,7 +191,7 @@
         <Style x:Key="DividerStyle" TargetType="Border">
             <Setter Property="Width" Value="1" />
             <Setter Property="Height" Value="20" />
-            <Setter Property="Background" Value="{StaticResource Tb.Border}" />
+            <Setter Property="Background" Value="{DynamicResource Tb.Border}" />
             <Setter Property="Margin" Value="7,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
@@ -212,7 +200,7 @@
     <ScrollViewer x:Name="ToolbarViewport" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" CanContentScroll="False">
     <StackPanel x:Name="OuterPanel" Orientation="Horizontal">
         <Grid x:Name="BarHost">
-            <Border x:Name="BarBorder" Background="{StaticResource Tb.Bg}" BorderBrush="{StaticResource Tb.Border}" BorderThickness="1"
+            <Border x:Name="BarBorder" Background="{DynamicResource Tb.Bg}" BorderBrush="{DynamicResource Tb.Border}" BorderThickness="1"
                     CornerRadius="16" Padding="8,6">
                 <StackPanel x:Name="RootPanel" Orientation="Horizontal" />
             </Border>

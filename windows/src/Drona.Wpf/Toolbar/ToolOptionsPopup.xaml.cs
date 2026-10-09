@@ -124,13 +124,12 @@ public partial class ToolOptionsPopup : Window
         }
 
         _lastCueAt = now;
-        var original = Frame.BorderBrush;
-        Frame.BorderBrush = new SolidColorBrush(Color.FromRgb(0xF2, 0xF4, 0xF8));
+        Frame.SetResourceReference(Border.BorderBrushProperty, "ink.primary");
         var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(160) };
         timer.Tick += (_, _) =>
         {
             timer.Stop();
-            Frame.BorderBrush = original;
+            Frame.SetResourceReference(Border.BorderBrushProperty, "Tb.Border");
         };
         timer.Start();
     }
@@ -149,7 +148,9 @@ public partial class ToolOptionsPopup : Window
         AutomationProperties.SetName(_opacitySlider, "Opacity");
 
         Rows.Children.Add(_primarySlider);
-        Rows.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 6, 0, 6), Background = (Brush)FindResource("Tb.Border") });
+        var divider = new Border { Height = 1, Margin = new Thickness(0, 6, 0, 6) };
+        divider.SetResourceReference(Border.BackgroundProperty, "divider");
+        Rows.Children.Add(divider);
         Rows.Children.Add(_opacitySlider);
     }
 }
