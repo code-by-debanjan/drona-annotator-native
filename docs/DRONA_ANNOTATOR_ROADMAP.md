@@ -155,7 +155,7 @@ Scenario 2's macOS block is done first, in Phase 0, once a Mac and an Apple Deve
 
 **Key code:**
 
-```csharp
+```cs
 public class DependencyRules
 {
     [Fact]
@@ -329,7 +329,7 @@ enum SharedVectors {
 
 **Key code:**
 
-```csharp
+```cs
 public static Style Create(SwatchColor c, double opacity, double weight, double fontSize) =>
     new(c, Math.Clamp(opacity, 0.10, 1.0), Math.Clamp(Math.Round(weight), 1, 20),
         Math.Clamp(Math.Round(fontSize), 14, 72));
@@ -427,7 +427,7 @@ public static func make(color: SwatchColor, opacity: Double, weight: Double, fon
 
 **Key code:**
 
-```csharp
+```cs
 public sealed class UndoCoordinator
 {
     private const int MaxDepth = 200;
@@ -527,7 +527,7 @@ public sealed class UndoCoordinator
 
 **Key code:**
 
-```csharp
+```cs
 public sealed class ShapeVisualHost : FrameworkElement
 {
     private readonly VisualCollection _visuals;
@@ -652,7 +652,7 @@ func removeCommitted(id: UUID) { layersById.removeValue(forKey: id)?.removeFromS
 
 **Key code:**
 
-```csharp
+```cs
 public sealed class MessageWindow : IWindowMessageSource, IDisposable
 {
     private readonly HwndSource _source;
@@ -731,7 +731,7 @@ func stableId(for screen: NSScreen) -> String? {
 
 **Key code:**
 
-```csharp
+```cs
 public void Reconcile(IReadOnlyList<DisplayInfo> displays)
 {
     var wanted = displays.ToDictionary(d => d.Id);
@@ -809,7 +809,7 @@ func reconcile(_ displays: [DisplayInfo]) {
 
 **Key code:**
 
-```csharp
+```cs
 private static readonly Dictionary<(AppMode, ModeEvent), AppMode> Table = new()
 {
     [(AppMode.Background, ModeEvent.QuickAnnotate)]                   = AppMode.QuickDrawing,
@@ -1080,7 +1080,7 @@ private static readonly Dictionary<(AppMode, ModeEvent), AppMode> Table = new()
 
 **Key code:**
 
-```csharp
+```cs
 private HotkeyResult RegisterNow(AppAction action, KeyCombo combo)
 {
     int id = _nextId++;
@@ -1553,7 +1553,7 @@ private HotkeyResult RegisterNow(AppAction action, KeyCombo combo)
 
 **Key code (GDI fallback):**
 
-```csharp
+```cs
 using var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
 using (var g = Graphics.FromImage(bmp))
     g.CopyFromScreen(x, y, 0, 0, new Size(w, h), CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt);
@@ -1817,7 +1817,7 @@ xcodebuild -exportArchive -archivePath build/Drona.xcarchive \
 
 **Key code (registry service, sketch):**
 
-```csharp
+```cs
 const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 public StartupState GetState()
 {
@@ -1857,7 +1857,7 @@ public Task<StartupState> SetEnabledAsync(bool on)
 
 **ID:** `TBR-5` · **Module:** TBR · **Size:** W: M / M: M · **Builds on:** Scenarios 3, 10, 13, 17
 
-**Goal:** A ninth, user-defined color next to the 8 fixed swatches, chosen with an in-app picker (saturation/brightness square, hue slider, hex field) and remembered (Spec 3.2, rules `C-COL-1` to `C-COL-3`). Final-feature-set scenario.
+**Goal:** Reduce the number of colors to 4. Update the toolbar and in the Shortcuts. On double click of the any of the 4 colors, user-defined color, chosen with an in-app picker (saturation/brightness square, hue slider, hex field) and remembered (Spec 3.2, rules `C-COL-1` to `C-COL-3`). Final-feature-set scenario.
 
 **Acceptance (both apps):**
 
@@ -1909,7 +1909,7 @@ public Task<StartupState> SetEnabledAsync(bool on)
 
 **Key code (ink rule, sketch):**
 
-```csharp
+```cs
 public static string For(string hex)
 {
     double dark = Contrast(hex, "#1A1300"), light = Contrast(hex, "#FFFFFF");

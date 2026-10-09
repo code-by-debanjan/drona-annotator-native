@@ -38,6 +38,7 @@ public partial class App : Application
     private MessageWindow? _messageWindow;
     private WindowsDisplayService? _displayService;
     private TopmostWatcher? _topmostWatcher;
+    private DisplayChangeCoordinator? _displayChanges;
     private OverlayManager? _overlayManager;
     private ToolbarWindow? _toolbarWindow;
     private WindowsHotkeyService? _hotkeyService;
@@ -227,17 +228,28 @@ public partial class App : Application
             hotkeyRouter.Handle(action);
         };
 
-        void ReconcileAndReorder()
+        IReadOnlyList<Drona.Core.Domain.Displays.DisplayInfo>? previousDisplays = null;
+        void ReconcileAndReorder(IReadOnlyList<Drona.Core.Domain.Displays.DisplayInfo> displays)
         {
             if (_quitting) { return; }
-            overlayManager.Reconcile(displayService.GetDisplays());
+            var changed = previousDisplays is null || !previousDisplays.SequenceEqual(displays);
+            if (changed) { toolOptions.OnDisplayChanged(); }
+            overlayManager.Reconcile(displays);
             foreach (var overlay in overlayManager.Windows.Values.OfType<Window>()) { settingsDialog.Attach(overlay); }
+            toolbarWindow.EnsureVisible();
+            mode.Reapply();
+            if (changed && displays.Count > 0) { settingsDialog.DisplaysChanged(); }
+            previousDisplays = displays.ToArray();
             toolbarWindow.BringToFront(); // Spec 3.4: layer order overlays < toolbar < dialogs
             settingsDialog.BringToFront();
         }
 
-        var topmostWatcher = new TopmostWatcher(ReconcileAndReorder);
+        var displayChanges = new DisplayChangeCoordinator(Dispatcher, displayService,
+            () => toolbarWindow.IsDragging || _quitting, ReconcileAndReorder);
+        toolbarWindow.DragCompleted += displayChanges.RequestReconcile;
+        var topmostWatcher = new TopmostWatcher(displayChanges.RequestReconcile);
 
+        _displayChanges = displayChanges;
         _messageWindow = messageWindow;
         _displayService = displayService;
         _overlayManager = overlayManager;
@@ -252,20 +264,7 @@ public partial class App : Application
         _trayHost = trayHost;
         _trayController = trayController;
 
-        displayService.DisplaysChanged += (_, _) =>
-        {
-            toolOptions.OnDisplayChanged();
-            Dispatcher.Invoke(() =>
-            {
-                ReconcileAndReorder();
-                mode.Reapply();
-                settingsDialog.DisplaysChanged();
-                settingsDialog.BringToFront();
-            });
-        };
-
-        ReconcileAndReorder();
-        mode.Reapply();
+        ReconcileAndReorder(displayService.GetDisplays());
         singleInstance.StartListening(() => Dispatcher.BeginInvoke(() =>
         {
             if (_quitting) { return; }
@@ -286,6 +285,7 @@ public partial class App : Application
     {
         if (_quitting) { return; }
         _quitting = true;
+        _displayChanges?.Dispose();
         _frozenBackgroundService?.Dispose();
         _singleInstance?.Dispose();
         _singleInstance = null;
@@ -297,6 +297,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _quitting = true;
+        _displayChanges?.Dispose();
         _frozenBackgroundService?.Dispose();
         _singleInstance?.Dispose();
         _singleInstance = null;

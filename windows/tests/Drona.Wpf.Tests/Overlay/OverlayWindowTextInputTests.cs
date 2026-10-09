@@ -58,6 +58,60 @@ public class OverlayWindowTextInputTests
 
     private static DisplayInfo MakeDisplay() => new("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1.0, true);
 
+    [WpfTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Ten_hotplug_cycles_release_closed_overlays_and_preserve_marks(bool drawing)
+    {
+        var store = new DisplayCanvasStore();
+        var controller = new RecordingWindowController();
+        var tool = new ToolController(CoreStyle.Create(Swatches.All[0], 1, 4, 24));
+        var manager = new OverlayManager(new OverlayWindowFactory(store, new UndoCoordinator(), tool, controller), controller);
+        var mode = new ModeController(new ModeEffects { OverlayManager = manager });
+        var removed = new List<WeakReference>();
+        try
+        {
+            manager.Reconcile([MakeDisplay()]);
+            if (drawing) { mode.Handle(ModeEvent.ShowToolbar); }
+            for (var cycle = 0; cycle < 10; cycle++)
+            {
+                removed.Add(PlugAndUnplug(manager, mode, store));
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                Assert.Single(manager.Windows);
+            }
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            Assert.All(removed, reference => Assert.False(reference.IsAlive));
+            Assert.Single(store.ShapesFor("secondary"));
+        }
+        finally { manager.Reconcile([]); }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference PlugAndUnplug(OverlayManager manager, ModeController mode, DisplayCanvasStore store)
+    {
+        var secondary = new DisplayInfo("secondary", "Secondary", new PixelRect(1920, 0, 640, 480), 1, false);
+        manager.Reconcile([MakeDisplay(), secondary]);
+        mode.Reapply();
+        var window = (OverlayWindow)manager.Windows["secondary"];
+        var canvas = ((Grid)window.Content).Children.OfType<AnnotationCanvas>().Single();
+        Assert.Equal(mode.Current == AppMode.Background ? Visibility.Hidden : Visibility.Visible, canvas.Visibility);
+        if (store.ShapesFor("secondary").Count == 0)
+        {
+            canvas.BeginDrag(new Point(20, 20));
+            canvas.UpdateDrag(new Point(40, 40));
+            canvas.CommitDrag();
+        }
+        Assert.Single(store.ShapesFor("secondary"));
+        window.SetFrozenBackground(FrozenBackgroundLayer.CreateBitmap(
+            new Drona.Core.Application.Export.CapturedImage([1, 2, 3, 255], 1, 1, 4, 1)));
+        var reference = new WeakReference(window);
+        manager.Reconcile([MakeDisplay()]);
+        Assert.False(window.HasFrozenBackground);
+        return reference;
+    }
+
     [WpfFact]
     public void Background_quick_drawing_and_escape_preserve_marks_and_current_style()
     {

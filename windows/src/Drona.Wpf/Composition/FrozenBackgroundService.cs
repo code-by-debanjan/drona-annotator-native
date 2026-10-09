@@ -13,6 +13,7 @@ public sealed class FrozenBackgroundService(
     IDiagnosticLog log) : IDisposable
 {
     private CancellationTokenSource? _cancellation;
+    private Dictionary<string, (IFrozenBackgroundTarget Target, DisplayInfo Display)> _captureTargets = [];
     private bool _drawing;
     private bool _enabled = true;
     private bool _disposed;
@@ -36,7 +37,8 @@ public sealed class FrozenBackgroundService(
 
     public void BeginDrawing()
     {
-        if (_drawing || _disposed) { return; }
+        if (_disposed) { return; }
+        if (_drawing) { ReconcileDisplays(); return; }
         _drawing = true;
         if (_enabled) { StartCapture(); }
     }
@@ -52,10 +54,23 @@ public sealed class FrozenBackgroundService(
         if (_drawing && _enabled && !_disposed) { StartCapture(); }
     }
 
+    private void ReconcileDisplays()
+    {
+        if (!_enabled) { return; }
+        var current = targets();
+        if (current.Count == _captureTargets.Count && current.All(target =>
+            _captureTargets.TryGetValue(target.Display.Id, out var previous)
+            && ReferenceEquals(previous.Target, target)
+            && previous.Display.Bounds == target.Display.Bounds
+            && previous.Display.Scale == target.Display.Scale)) { return; }
+        StartCapture();
+    }
+
     private void Clear()
     {
         _cancellation?.Cancel();
         _cancellation = null;
+        _captureTargets.Clear();
         foreach (var target in targets())
         {
             target.SetFrozenBackground(null);
@@ -68,26 +83,27 @@ public sealed class FrozenBackgroundService(
         _cancellation?.Cancel();
         var cancellation = new CancellationTokenSource();
         _cancellation = cancellation;
-        var snapshot = targets().ToDictionary(target => target.Display.Id);
-        foreach (var target in snapshot.Values) { target.SetBackgroundPending(true); }
+        var snapshot = targets().ToDictionary(target => target.Display.Id, target => (Target: target, Display: target.Display));
+        _captureTargets = snapshot;
+        foreach (var entry in snapshot.Values) { entry.Target.SetBackgroundPending(true); }
         CaptureTask = CaptureAsync(snapshot, cancellation);
     }
 
-    private async Task CaptureAsync(Dictionary<string, IFrozenBackgroundTarget> snapshot, CancellationTokenSource cancellation)
+    private async Task CaptureAsync(Dictionary<string, (IFrozenBackgroundTarget Target, DisplayInfo Display)> snapshot, CancellationTokenSource cancellation)
     {
         var token = cancellation.Token;
         var frameReady = false;
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            await capture(snapshot.Values.Select(target => target.Display).ToArray(), (display, image) =>
+            await capture(snapshot.Values.Select(entry => entry.Display).ToArray(), (display, image) =>
             {
                 var bitmap = image is null ? null : FrozenBackgroundLayer.CreateBitmap(image);
                 dispatcher.Invoke(() =>
                 {
                     if (token.IsCancellationRequested || _disposed || !_drawing || !_enabled) { return; }
-                    var target = snapshot[display.Id];
-                    if (!targets().Contains(target)) { return; }
+                    var target = snapshot[display.Id].Target;
+                    if (!targets().Contains(target) || target.Display.Bounds != display.Bounds || target.Display.Scale != display.Scale) { return; }
                     target.SetFrozenBackground(bitmap);
                     target.SetBackgroundPending(false);
                     if (bitmap is not null) { frameReady = true; }
@@ -102,7 +118,7 @@ public sealed class FrozenBackgroundService(
             log.Error("FrozenBackground", "Capture failed; drawing remains available.", exception);
             if (!token.IsCancellationRequested)
             {
-                foreach (var target in snapshot.Values.Where(target => targets().Contains(target))) { target.SetFrozenBackground(null); }
+                foreach (var target in snapshot.Values.Select(entry => entry.Target).Where(target => targets().Contains(target))) { target.SetFrozenBackground(null); }
             }
         }
         finally
@@ -110,7 +126,7 @@ public sealed class FrozenBackgroundService(
             if (ReferenceEquals(_cancellation, cancellation))
             {
                 _cancellation = null;
-                foreach (var target in snapshot.Values.Where(target => targets().Contains(target))) { target.SetBackgroundPending(false); }
+                foreach (var target in snapshot.Values.Select(entry => entry.Target).Where(target => targets().Contains(target))) { target.SetBackgroundPending(false); }
                 CaptureFinished?.Invoke();
             }
             cancellation.Dispose();

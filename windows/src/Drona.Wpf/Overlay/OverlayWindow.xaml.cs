@@ -55,6 +55,12 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost, IFr
         _clickThroughKeepAlive.Tick += (_, _) => _controller.SetClickThrough(Hwnd, true);
 
         SourceInitialized += OnSourceInitialized;
+        Closed += (_, _) =>
+        {
+            _clickThroughKeepAlive.Stop();
+            _frozenBackground.Source = null;
+            _canvas.Detach();
+        };
     }
 
     public nint Hwnd { get; private set; }

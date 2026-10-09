@@ -50,6 +50,7 @@ public partial class ToolbarWindow : Window
     private ContentControl? _hideAnnotationsIconHost;
     private FrameworkElement? _dragHandle;
     private bool _lastOpenWasKeyboard;
+    private string _placementDisplayId;
 
     public ToolbarWindow(
         ToolbarViewModel viewModel,
@@ -68,6 +69,7 @@ public partial class ToolbarWindow : Window
         _gate = gate;
         _toolOptions = toolOptions;
         _displayService = displayService;
+        _placementDisplayId = primaryDisplay.Id;
         _shortcuts = shortcuts ?? new ShortcutMap(DefaultShortcuts.Windows);
         DataContext = viewModel;
 
@@ -125,6 +127,34 @@ public partial class ToolbarWindow : Window
     }
 
     public nint Hwnd { get; private set; }
+    public bool IsDragging { get; private set; }
+    public event Action? DragCompleted;
+
+    public void EnsureVisible()
+    {
+        if (IsDragging || Hwnd == nint.Zero) { return; }
+        var displays = _displayService.GetDisplays();
+        if (displays.Count == 0) { return; }
+        var rect = GetScreenRect(this);
+        var display = displays.FirstOrDefault(candidate => candidate.Id == _placementDisplayId);
+        var relocate = display is null || rect.X < display.Bounds.X || rect.Y < display.Bounds.Y
+            || rect.X + rect.Width > display.Bounds.X + display.Bounds.Width
+            || rect.Y + rect.Height > display.Bounds.Y + display.Bounds.Height;
+        if (relocate) { display = displays.FirstOrDefault(candidate => candidate.IsPrimary) ?? displays[0]; }
+        var selected = display!;
+        _placementDisplayId = selected.Id;
+        MaxWidth = selected.Bounds.Width / selected.Scale;
+        MaxHeight = selected.Bounds.Height / selected.Scale;
+        UpdateLayout();
+        var position = new ToolbarSettings
+        {
+            X = relocate ? 24 : (rect.X - selected.Bounds.X) / selected.Scale,
+            Y = relocate ? 24 : (rect.Y - selected.Bounds.Y) / selected.Scale
+        };
+        var placed = ToolbarPlacement.Restore(position, selected, ActualWidth, ActualHeight);
+        Left = placed.X;
+        Top = placed.Y;
+    }
 
     public void BringToFront()
     {
@@ -484,7 +514,17 @@ public partial class ToolbarWindow : Window
     {
         if (e.ButtonState == MouseButtonState.Pressed)
         {
-            DragMove();
+            IsDragging = true;
+            try { DragMove(); }
+            finally
+            {
+                IsDragging = false;
+                var displays = _displayService.GetDisplays();
+                var display = displays.FirstOrDefault(candidate => Contains(candidate.Bounds, GetScreenRect(this)));
+                if (display is not null) { _placementDisplayId = display.Id; }
+                EnsureVisible();
+                DragCompleted?.Invoke();
+            }
         }
     }
 

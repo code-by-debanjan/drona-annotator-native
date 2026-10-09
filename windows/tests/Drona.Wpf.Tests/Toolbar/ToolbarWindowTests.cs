@@ -20,11 +20,11 @@ public class ToolbarWindowTests
 {
     private sealed class FakeDisplayService : IDisplayService
     {
-        private readonly IReadOnlyList<DisplayInfo> _displays;
+        public IReadOnlyList<DisplayInfo> Displays { get; set; }
 
-        public FakeDisplayService(DisplayInfo display) => _displays = [display];
+        public FakeDisplayService(DisplayInfo display) => Displays = [display];
 
-        public IReadOnlyList<DisplayInfo> GetDisplays() => _displays;
+        public IReadOnlyList<DisplayInfo> GetDisplays() => Displays;
 
         public event EventHandler? DisplaysChanged { add { } remove { } }
     }
@@ -64,6 +64,36 @@ public class ToolbarWindowTests
 
     private static ToolbarViewModel MakeViewModel() =>
         new(new ToolController(CoreStyle.Create(Swatches.All[0], 1.0, 4, 24)), new UndoCoordinator(), new DisplayCanvasStore(), new ModeController(new NoopModeEffects()));
+
+    [WpfTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Hotplug_or_offscreen_toolbar_relocates_inside_primary_without_showing_hidden_ui(bool unplug)
+    {
+        var primary = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 640, 480), 1, true);
+        var secondary = new DisplayInfo("secondary", "Secondary", new PixelRect(1920, 0, 1920, 1080), 1, false);
+        var displays = new FakeDisplayService(secondary) { Displays = [primary, secondary] };
+        var model = MakeViewModel();
+        var gate = new ToolbarGate();
+        var window = new ToolbarWindow(model, new RecordingWindowController(), secondary, gate,
+            new ToolOptionsController(gate), model.StyleStore, displays);
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            window.Hide();
+            if (unplug) { displays.Displays = [primary]; }
+            else { window.Left = 9000; window.Top = -9000; }
+            window.EnsureVisible();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.InRange(window.Left, 0, 640 - window.ActualWidth);
+            Assert.InRange(window.Top, 0, 480 - window.ActualHeight);
+            Assert.False(window.IsVisible);
+            Assert.Equal(640, window.MaxWidth);
+            Assert.Equal(480, window.MaxHeight);
+        }
+        finally { window.Close(); }
+    }
 
     [WpfFact]
     public async Task Changing_layout_keeps_the_toolbar_inside_a_short_display()

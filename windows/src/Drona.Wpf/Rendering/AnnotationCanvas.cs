@@ -62,12 +62,14 @@ public sealed class AnnotationCanvas : Grid
         _committedHost.Sync(_store.ShapesFor(_displayId));
         _store.Changed += OnStoreChanged;
         SubscribeToInputState();
-        Loaded += (_, _) => SubscribeToInputState();
-        Unloaded += (_, _) =>
+        Loaded += (_, _) =>
         {
-            _tool.InputSuspensionChanged -= OnInputSuspensionChanged;
-            _inputSubscribed = false;
+            _store.Changed -= OnStoreChanged;
+            _store.Changed += OnStoreChanged;
+            OnStoreChanged(this, EventArgs.Empty);
+            SubscribeToInputState();
         };
+        Unloaded += (_, _) => Detach();
 
         MouseDown += (_, e) =>
         {
@@ -163,6 +165,13 @@ public sealed class AnnotationCanvas : Grid
 
         Children.Add(box);
         _textInputHost?.BeginTextInput();
+    }
+
+    internal void Detach()
+    {
+        _store.Changed -= OnStoreChanged;
+        _tool.InputSuspensionChanged -= OnInputSuspensionChanged;
+        _inputSubscribed = false;
     }
 
     private void OnStoreChanged(object? sender, EventArgs e) => _committedHost.Sync(_store.ShapesFor(_displayId));

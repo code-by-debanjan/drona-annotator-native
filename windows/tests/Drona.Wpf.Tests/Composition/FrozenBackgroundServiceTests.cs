@@ -18,7 +18,7 @@ public class FrozenBackgroundServiceTests
 {
     private sealed class Target(string id, double scale = 1) : IFrozenBackgroundTarget
     {
-        public DisplayInfo Display { get; } = new(id, id, new PixelRect(0, 0, 2, 1), scale, true);
+        public DisplayInfo Display { get; set; } = new(id, id, new PixelRect(0, 0, 2, 1), scale, true);
         public bool Pending { get; private set; }
         public BitmapSource? Image { get; private set; }
         public void SetBackgroundPending(bool pending) => Pending = pending;
@@ -47,6 +47,55 @@ public class FrozenBackgroundServiceTests
     }
 
     private static CapturedImage Frame(double scale = 1) => new([10, 20, 30, 255, 40, 50, 60, 255], 2, 1, 8, scale);
+
+    [WpfFact]
+    public async Task Display_changes_recapture_and_reject_old_geometry_without_recapturing_renames()
+    {
+        var first = new Target("first");
+        var second = new Target("second");
+        List<IFrozenBackgroundTarget> targets = [first];
+        var capture = new Capture();
+        using var service = new FrozenBackgroundService(Dispatcher.CurrentDispatcher, () => targets, capture.Run, new Log());
+        service.BeginDrawing();
+        var oldTask = service.CaptureTask;
+        var old = capture.Requests[0];
+        first.Display = first.Display with { Scale = 1.5 };
+        service.BeginDrawing();
+        Assert.True(old.Token.IsCancellationRequested);
+        Assert.True(first.Pending);
+        Assert.False(second.Pending);
+        old.Completed(old.Displays[0], Frame());
+        old.Completion.SetResult();
+        await oldTask;
+        Assert.Null(first.Image);
+        var current = capture.Requests[1];
+        Assert.Single(current.Displays);
+        current.Completed(first.Display, Frame(1.5));
+        current.Completion.SetResult();
+        await service.CaptureTask;
+        Assert.Equal(144, first.Image!.DpiX);
+        first.Display = first.Display with { Name = "Renamed" };
+        service.BeginDrawing();
+        Assert.Equal(2, capture.Requests.Count);
+        first.Display = first.Display with { Bounds = new PixelRect(0, 0, 4, 1) };
+        service.BeginDrawing();
+        Assert.Equal(4, capture.Requests[2].Displays[0].Bounds.Width);
+        capture.Requests[2].Completion.SetResult();
+        await service.CaptureTask;
+        targets.Add(second);
+        service.BeginDrawing();
+        Assert.True(second.Pending);
+        Assert.Equal(2, capture.Requests[3].Displays.Count);
+        capture.Requests[3].Completed(second.Display, Frame());
+        capture.Requests[3].Completion.SetResult();
+        await service.CaptureTask;
+        Assert.NotNull(second.Image);
+        targets.Remove(second);
+        service.BeginDrawing();
+        Assert.Single(capture.Requests[4].Displays);
+        capture.Requests[4].Completion.SetResult();
+        await service.CaptureTask;
+    }
 
     [WpfFact]
     public async Task Mode_effects_apply_preference_changes_to_the_active_session()

@@ -1,5 +1,8 @@
 using Drona.Core.Abstractions;
 using Drona.Core.Domain.Displays;
+using Drona.Core.Application;
+using Drona.Wpf.Composition;
+using System.Windows.Threading;
 using Drona.Wpf.Overlay;
 using Xunit;
 
@@ -88,6 +91,61 @@ public class OverlayManagerTests
 
     private static DisplayInfo MakeDisplay(string id, int x, bool primary = false) =>
         new(id, id, new PixelRect(x, 0, 1920, 1080), 1.0, primary);
+
+    private sealed class DisplayService : IDisplayService
+    {
+        public IReadOnlyList<DisplayInfo> Displays { get; set; } = [];
+        public IReadOnlyList<DisplayInfo> GetDisplays() => Displays;
+        public event EventHandler? DisplaysChanged;
+        public void RaiseChanged() => DisplaysChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    [WpfTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Display_notifications_are_coalesced_on_UI_deferred_during_drag_and_reapply_current_mode(bool drawing)
+    {
+        var service = new DisplayService { Displays = [MakeDisplay("A", 0, true)] };
+        var factory = new FakeOverlayWindowFactory();
+        var manager = new OverlayManager(factory, new FakeWindowController());
+        var mode = new ModeController(new ModeEffects { OverlayManager = manager });
+        if (drawing) { mode.Handle(ModeEvent.ShowToolbar); }
+        var dragging = true;
+        var reconciliations = 0;
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        var coordinator = new DisplayChangeCoordinator(dispatcher, service, () => dragging, displays =>
+        {
+            Assert.True(dispatcher.CheckAccess());
+            manager.Reconcile(displays);
+            mode.Reapply();
+            reconciliations++;
+        });
+        using (coordinator)
+        {
+            await Task.Run(() => { service.RaiseChanged(); service.RaiseChanged(); });
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Empty(manager.Windows);
+            service.Displays = [MakeDisplay("A", 0, true), MakeDisplay("B", 1920)];
+            dragging = false;
+            coordinator.RequestReconcile();
+            coordinator.RequestReconcile();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(1, reconciliations);
+            Assert.Equal(2, manager.Windows.Count);
+            Assert.All(factory.Created, window => Assert.Equal(!drawing, window.ClickThroughCalls.Last()));
+            service.Displays = [MakeDisplay("A", 0, true) with { Name = "Renamed", Bounds = new PixelRect(0, 0, 1280, 720) }];
+            service.RaiseChanged();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Single(manager.Windows);
+            Assert.Equal("Renamed", factory.Created[0].LastDisplay!.Name);
+            Assert.Equal(1280, factory.Created[0].LastDisplay!.Bounds.Width);
+            Assert.Equal(1, factory.Created[1].CloseCount);
+            coordinator.RequestReconcile();
+        }
+        service.RaiseChanged();
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal(2, reconciliations);
+    }
 
     // contract: C-DISP-1
     [Fact]

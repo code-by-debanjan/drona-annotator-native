@@ -38,6 +38,12 @@ Use the toolbar snowflake or Settings > Drawing to turn freezing off; the prefer
 
 Displays capture in parallel, with input blocked on each display until its frame or transparent fallback is ready. Esc and tray exit remain available during capture. Failed capture leaves drawing available without a frozen image. Video playback, dual-4K memory recovery, capture timing, and screen-sharing acceptance remain pending in [Scenario 25 QA](docs/qa/scenario25-frozen-background.md).
 
+## Monitor Changes
+
+Connected displays receive overlays in the current mode. Disconnecting a display closes its overlay but retains its annotations for reconnection. A missing or off-screen toolbar moves inside the primary display without making a hidden toolbar visible. Display updates wait until a toolbar drag finishes.
+
+Active frozen backgrounds recapture after monitor, resolution, or DPI changes; frames from the previous geometry are ignored. Closed overlays release their timer, frozen image, and shared-store subscriptions. Automated tests cover ten add/remove cycles in Drawing and Background, including collection of removed overlays and retained annotations. Physical plug/unplug latency and process-memory measurements remain pending; see [parity status](docs/PARITY.md).
+
 ## Screenshot Export
 
 The export pipeline and PNG compositor are implemented and tested at 100% and 150% scaling. Encoding and file writes run off the UI thread, with success/failure feedback in the toolbar. Exports use `Pictures\Drona\Drona_yyyyMMdd_HHmmss_<display>.png`.
