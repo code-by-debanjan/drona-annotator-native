@@ -208,7 +208,7 @@ public class ToolbarWindowTests
     }
 
     [WpfFact]
-    public void The_freeze_background_button_is_a_disabled_placeholder()
+    public void The_freeze_background_button_toggles_and_exposes_refresh()
     {
         var controller = new RecordingWindowController();
         var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1.0, true);
@@ -216,9 +216,17 @@ public class ToolbarWindowTests
         window.Show();
 
         var buttons = FindButtons(window).ToList();
-        var freezeButton = buttons.First(b => Equals(AutomationProperties.GetName(b), "Freeze background (coming soon)"));
+        var freezeButton = Assert.IsType<ToggleButton>(buttons.First(b => Equals(AutomationProperties.GetName(b), "Freeze background")));
 
-        Assert.False(freezeButton.IsEnabled);
+        Assert.True(freezeButton.IsEnabled);
+        Assert.True(freezeButton.IsChecked);
+        Assert.NotNull(freezeButton.Command);
+        freezeButton.Command.Execute(null);
+        Assert.False(freezeButton.IsChecked);
+        var refresh = Assert.IsType<MenuItem>(Assert.Single(freezeButton.ContextMenu!.Items.Cast<object>()));
+        Assert.Equal("Refresh background", refresh.Header);
+        Assert.NotNull(refresh.Command);
+        Assert.True(refresh.Command.CanExecute(null));
 
         window.Close();
     }

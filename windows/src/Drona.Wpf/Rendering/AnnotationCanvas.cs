@@ -24,6 +24,19 @@ public sealed class AnnotationCanvas : Grid
     private readonly LiveLayer _liveLayer = new();
     private Shape? _inProgress;
     private bool _inputSubscribed;
+    private bool _isBackgroundPending;
+
+    public bool IsBackgroundPending
+    {
+        get => _isBackgroundPending;
+        set
+        {
+            _isBackgroundPending = value;
+            OnInputSuspensionChanged(this, EventArgs.Empty);
+        }
+    }
+
+    private bool IsInputBlocked => _tool.IsInputSuspended || _isBackgroundPending;
 
     public AnnotationCanvas(
         DisplayCanvasStore store,
@@ -58,7 +71,7 @@ public sealed class AnnotationCanvas : Grid
 
         MouseDown += (_, e) =>
         {
-            if (_tool.IsInputSuspended) { e.Handled = true; return; }
+            if (IsInputBlocked) { e.Handled = true; return; }
             _tool.NotifyCanvasPointerDown();
             var position = e.GetPosition(this);
             if (_tool.CurrentTool == Tool.Text)
@@ -85,7 +98,7 @@ public sealed class AnnotationCanvas : Grid
 
     public void BeginDrag(Point position)
     {
-        if (_tool.IsInputSuspended) { return; }
+        if (IsInputBlocked) { return; }
         _inProgress = _tool.BeginDrag(ToVec2(position));
         _liveLayer.Show(_inProgress);
         CaptureMouse();
@@ -93,7 +106,7 @@ public sealed class AnnotationCanvas : Grid
 
     public void UpdateDrag(Point position)
     {
-        if (_tool.IsInputSuspended || _inProgress is null)
+        if (IsInputBlocked || _inProgress is null)
         {
             return;
         }
@@ -104,7 +117,7 @@ public sealed class AnnotationCanvas : Grid
 
     public void CommitDrag()
     {
-        if (_tool.IsInputSuspended) { CancelDrag(); return; }
+        if (IsInputBlocked) { CancelDrag(); return; }
         if (_inProgress is null)
         {
             return;
@@ -125,7 +138,7 @@ public sealed class AnnotationCanvas : Grid
 
     public void BeginTextEntry(Point position)
     {
-        if (_tool.IsInputSuspended) { return; }
+        if (IsInputBlocked) { return; }
         var box = new TextEntryBox(_tool.CurrentStyle)
         {
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -137,7 +150,7 @@ public sealed class AnnotationCanvas : Grid
         {
             Children.Remove(box);
             _textInputHost?.EndTextInput();
-            if (!_tool.IsInputSuspended)
+            if (!IsInputBlocked)
             {
                 _undo.Execute(new CommitShapeCommand(_store, _displayId, _tool.CreateText(ToVec2(position), text)));
             }
@@ -166,13 +179,13 @@ public sealed class AnnotationCanvas : Grid
 
     private void OnInputSuspensionChanged(object? sender, EventArgs e)
     {
-        if (_tool.IsInputSuspended)
+        if (IsInputBlocked)
         {
             CancelDrag();
             ReleaseMouseCapture();
             foreach (var box in Children.OfType<TextEntryBox>().ToArray()) { box.Cancel(); }
         }
-        IsEnabled = !_tool.IsInputSuspended;
+        IsEnabled = !IsInputBlocked;
     }
 
     private static Vec2 ToVec2(Point point) => new(point.X, point.Y);

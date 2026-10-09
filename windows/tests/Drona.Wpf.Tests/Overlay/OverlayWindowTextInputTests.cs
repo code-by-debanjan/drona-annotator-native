@@ -71,7 +71,7 @@ public class OverlayWindowTextInputTests
         {
             manager.Reconcile([MakeDisplay()]);
             var window = (OverlayWindow)manager.Windows["primary"];
-            var canvas = (AnnotationCanvas)((Grid)window.Content).Children[0];
+            var canvas = ((Grid)window.Content).Children.OfType<AnnotationCanvas>().Single();
             mode.Reapply();
             Assert.Equal(Visibility.Hidden, canvas.Visibility);
             Assert.True(controller.ClickThroughCalls.Last());
@@ -119,7 +119,7 @@ public class OverlayWindowTextInputTests
         {
             window.Show();
             var root = Assert.IsType<Grid>(window.Content);
-            var layer = Assert.IsType<Canvas>(root.Children[1]);
+            var layer = Assert.Single(root.Children.OfType<Canvas>());
             var chip = Assert.IsType<CursorIndicator>(layer.Children[0]);
             chip.MoveTo(new Point(100, 100));
             Assert.Equal(Visibility.Visible, chip.Visibility);
@@ -138,6 +138,42 @@ public class OverlayWindowTextInputTests
         {
             window.Close();
         }
+    }
+
+    [WpfFact]
+    public async Task Frozen_layer_renders_opaque_pixels_below_annotations_and_clears_to_transparency()
+    {
+        var window = MakeWindow(new RecordingWindowController());
+        try
+        {
+            var root = Assert.IsType<Grid>(window.Content);
+            var layer = Assert.IsType<FrozenBackgroundLayer>(root.Children[0]);
+            Assert.IsType<AnnotationCanvas>(root.Children[1]);
+            window.SetFrozenBackground(FrozenBackgroundLayer.CreateBitmap(
+                new Drona.Core.Application.Export.CapturedImage([30, 60, 90, 255], 1, 1, 4, 1.5)));
+            root.Measure(new Size(20, 20));
+            root.Arrange(new Rect(0, 0, 20, 20));
+            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(20, 20, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            bitmap.Render(root);
+            var pixels = new byte[20 * 20 * 4];
+            bitmap.CopyPixels(pixels, 20 * 4, 0);
+            Assert.InRange(pixels[0], 28, 30);
+            Assert.InRange(pixels[1], 58, 60);
+            Assert.InRange(pixels[2], 88, 90);
+            Assert.Equal(255, pixels[3]);
+            Assert.True(window.HasFrozenBackground);
+            Assert.False(layer.IsHitTestVisible);
+            window.SetFrozenBackground(null);
+            Assert.False(window.HasFrozenBackground);
+            Assert.Null(layer.Source);
+            root.UpdateLayout();
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            var cleared = new System.Windows.Media.Imaging.RenderTargetBitmap(20, 20, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            cleared.Render(root);
+            cleared.CopyPixels(pixels, 20 * 4, 0);
+            Assert.Equal(2, pixels[3]);
+        }
+        finally { window.Close(); }
     }
 
     [WpfFact]

@@ -10,12 +10,13 @@ using Drona.Wpf.Rendering;
 
 namespace Drona.Wpf.Overlay;
 
-public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost
+public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost, IFrozenBackgroundTarget
 {
     private const int WM_DPICHANGED = 0x02E0;
 
     private readonly IWindowController _controller;
     private readonly AnnotationCanvas _canvas;
+    private readonly FrozenBackgroundLayer _frozenBackground = new();
     private readonly CursorIndicator? _cursorIndicator;
     private readonly DispatcherTimer _clickThroughKeepAlive;
     private DisplayInfo _display;
@@ -31,6 +32,7 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost
         _controller = controller;
         _display = display;
         _canvas = canvasFactory(this);
+        RootGrid.Children.Add(_frozenBackground);
         RootGrid.Children.Add(_canvas);
 
         if (tool is not null && shortcuts is not null)
@@ -56,6 +58,11 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost
     }
 
     public nint Hwnd { get; private set; }
+
+    public DisplayInfo Display => _display;
+    public bool HasFrozenBackground => _frozenBackground.Source is not null;
+    public void SetFrozenBackground(System.Windows.Media.Imaging.BitmapSource? image) => _frozenBackground.Source = image;
+    public void SetBackgroundPending(bool pending) => _canvas.IsBackgroundPending = pending;
 
     public void UpdateDisplay(DisplayInfo display)
     {

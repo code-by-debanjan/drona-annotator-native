@@ -9,7 +9,7 @@ using Drona.Wpf.Toolbar;
 //
 // Roadmap Scenario 12 (OVL-2): OverlaysClickThrough and ToolbarVisible are wired for real.
 // Roadmap Scenario 14 (KEY-2): SetHotkeyScopeActive is wired to the real IHotkeyService. The
-// frozen background capture stays a stub until that later scenario is implemented.
+// Scenario 25 delegates frozen-background capture and release to its lifecycle service.
 //
 // OverlayManager/ToolbarWindow/HotkeyService are assigned via settable properties, not constructor
 // injection, because App.xaml.cs's composition has a real cycle: ToolbarWindow needs a
@@ -26,6 +26,7 @@ public sealed class ModeEffects : IModeEffects
     public IHotkeyService? HotkeyService { get; set; }
 
     public bool FrozenBackgroundEnabled { get; set; } = true;
+    public FrozenBackgroundService? FrozenBackgroundService { get; set; }
 
     // Spec 3.1 (as amended): click-through also hides the drawn marks - "Hide annotations" means
     // what it says, not just "let clicks through while marks stay visible".
@@ -50,8 +51,9 @@ public sealed class ModeEffects : IModeEffects
             return;
         }
 
-        ToolbarWindow.Visibility = visible ? Visibility.Visible : Visibility.Hidden;
-        if (visible)
+        var show = visible && FrozenBackgroundService?.IsCapturing != true;
+        ToolbarWindow.Visibility = show ? Visibility.Visible : Visibility.Hidden;
+        if (show)
         {
             ToolbarWindow.BringToFront();
         }
@@ -61,9 +63,13 @@ public sealed class ModeEffects : IModeEffects
 
     public void BeginFrozenBackgroundCapture()
     {
+        if (FrozenBackgroundService is null) { return; }
+        FrozenBackgroundService.Enabled = FrozenBackgroundEnabled;
+        FrozenBackgroundService.BeginDrawing();
     }
 
     public void ReleaseFrozenBackground()
     {
+        FrozenBackgroundService?.EndDrawing();
     }
 }

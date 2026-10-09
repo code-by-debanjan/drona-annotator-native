@@ -225,9 +225,19 @@ public partial class ToolbarWindow : Window
         {
             Style = (WpfStyle)FindResource("ToggleActionButtonStyle"),
             Content = ToolbarIcons.Snowflake(),
-            IsEnabled = false, // Toolbar UI spec/Roadmap Scenario 10: wired in Scenario 25
+            IsChecked = _viewModel.FrozenBackground,
+            Command = _viewModel.ToggleFrozenBackgroundCommand,
+            ToolTip = MakeTooltip("Freeze background", Shortcut(AppAction.ToggleFrozenBackground)),
         };
-        AutomationProperties.SetName(freezeBackground, "Freeze background (coming soon)");
+        AutomationProperties.SetName(freezeBackground, "Freeze background");
+        _viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ToolbarViewModel.FrozenBackground)) { freezeBackground.IsChecked = _viewModel.FrozenBackground; }
+        };
+        _shortcuts.Changed += (_, _) => freezeBackground.ToolTip = MakeTooltip("Freeze background", Shortcut(AppAction.ToggleFrozenBackground));
+        var refreshBackground = new MenuItem { Header = "Refresh background", Command = _viewModel.RefreshBackgroundCommand };
+        freezeBackground.ContextMenu = new ContextMenu();
+        freezeBackground.ContextMenu.Items.Add(refreshBackground);
         RootPanel.Children.Add(freezeBackground);
 
         AddActionButton(ToolbarIcons.Settings(), "Settings", Shortcut(AppAction.OpenSettings), _viewModel.OpenSettingsCommand, action: AppAction.OpenSettings);

@@ -213,6 +213,13 @@ public sealed partial class ToolbarViewModel : ObservableObject
     public event Action? QuitRequested;
 
     public event Action? SettingsRequested;
+    public event Action? RefreshBackgroundRequested;
+
+    [RelayCommand]
+    private void ToggleFrozenBackground() => FrozenBackground = !FrozenBackground;
+
+    [RelayCommand]
+    private void RefreshBackground() => RefreshBackgroundRequested?.Invoke();
 
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke();

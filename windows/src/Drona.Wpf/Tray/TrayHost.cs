@@ -90,6 +90,14 @@ public sealed class TrayHost : ITrayHost
             Forms.ToolTipIcon.Info);
     }
 
+    public void ShowFrozenBackgroundHint()
+    {
+        if (_disposed) { return; }
+        _icon.ShowBalloonTip(10000, AppIdentity.Name,
+            "The screen is frozen while drawing. Turn it off with the toolbar snowflake or Settings > Drawing. Refresh background captures a new frame.",
+            Forms.ToolTipIcon.Info);
+    }
+
     public void Dispose()
     {
         if (_disposed) { return; }

@@ -123,12 +123,16 @@ public class HotkeyActionRouterTests
     }
 
     [Fact]
-    public void Not_yet_wired_actions_are_harmless_noops()
+    public void Frozen_background_actions_use_the_toolbar_commands()
     {
-        var (router, _, _, _, _) = MakeRouter();
-
+        var (router, toolbar) = MakeRouterWithToolbar();
+        var refreshed = 0;
+        toolbar.RefreshBackgroundRequested += () => refreshed++;
+        Assert.True(toolbar.FrozenBackground);
         router.Handle(AppAction.ToggleFrozenBackground);
+        Assert.False(toolbar.FrozenBackground);
         router.Handle(AppAction.RefreshBackground);
+        Assert.Equal(1, refreshed);
         router.Handle(AppAction.OpenSettings); // must not throw
     }
 

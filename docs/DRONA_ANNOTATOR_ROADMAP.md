@@ -1582,6 +1582,8 @@ using (var g = Graphics.FromImage(bmp))
 
 **ID:** `CAP-3` · **Module:** CAP · **Size:** W: M / M: M · **Builds on:** Scenarios 9, 24
 
+**Windows implementation status (2026-10-09):** implemented with parallel display capture, per-overlay input readiness, cancellable release, transparent failure fallback, persisted snowflake setting, Refresh, and a one-time hint. Automated checks cover the lifecycle and actual WPF pixels. Hardware video, dual-4K memory recovery and timing acceptance remain pending in [Scenario 25 QA](qa/scenario25-frozen-background.md); this scenario is not yet hands-on certified. macOS remains deferred.
+
 **Goal:** Fix the black-video problem (contract 3.8).
 
 **Acceptance (both apps):**

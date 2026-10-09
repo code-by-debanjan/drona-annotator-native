@@ -33,6 +33,7 @@ public sealed record AppSettings
     public ThemeMode Theme { get; init; } = ThemeMode.Light;
     public bool FrozenBackground { get; init; } = true;
     public bool TrayHintShown { get; init; }
+    public bool FrozenBackgroundHintShown { get; init; }
     public Dictionary<string, string?> Shortcuts { get; init; } = [];
     public Dictionary<string, ToolStyleSetting> ToolStyles { get; init; } = [];
 

@@ -8,8 +8,6 @@ namespace Drona.Wpf.Composition;
 
 // Roadmap Scenario 14 (KEY-2): routes a global hotkey press to the same effect a toolbar click
 // would cause, through ToolbarViewModel so tool/color selection stays in sync with its UI state.
-// AppAction.ToggleFrozenBackground, RefreshBackground and OpenSettings have no effect yet - they
-// are wired in the scenarios that build the feature they belong to (later, later, 19).
 public sealed class HotkeyActionRouter
 {
     private readonly ToolbarViewModel _toolbar;
@@ -61,6 +59,8 @@ public sealed class HotkeyActionRouter
             case AppAction.ClearAll: toolbar.ClearAllCommand.Execute(null); break;
             case AppAction.ToggleClickThrough: toolbar.ToggleClickThroughCommand.Execute(null); break;
             case AppAction.ToggleLayout: toolbar.ToggleLayoutCommand.Execute(null); break;
+            case AppAction.ToggleFrozenBackground: toolbar.ToggleFrozenBackgroundCommand.Execute(null); break;
+            case AppAction.RefreshBackground: toolbar.RefreshBackgroundCommand.Execute(null); break;
             case AppAction.QuickAnnotate: mode.Handle(ModeEvent.QuickAnnotate); break;
             case AppAction.ExitDrawing: mode.Handle(ModeEvent.Escape); break;
         }
