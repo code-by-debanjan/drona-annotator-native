@@ -34,7 +34,9 @@ About shows **Drona Annotator**, a placeholder icon, version/build information, 
 
 The export pipeline and PNG compositor are implemented and tested at 100% and 150% scaling. Encoding and file writes run off the UI thread, with success/failure feedback in the toolbar. Exports use `Pictures\Drona\Drona_yyyyMMdd_HHmmss_<display>.png`.
 
-**Save Screenshot is disabled until the real screen-capture implementation is added in Scenario 24.** Existing files are not overwritten if two exports produce the same timestamped name.
+**Save Screenshot is enabled.** Windows capture uses desktop duplication where supported and falls back to GDI on unavailable, protected, resized, or empty output. The toolbar is hidden before capture; capture affinity is applied only to marked overlays, with a temporary-opacity fallback if unsupported. Existing files are not overwritten if two exports produce the same timestamped name.
+
+Live validation on the current 1080p/150% display measured GDI capture at 58-63 ms and verified exclusion of a layered WPF window. Cold DXGI setup took 563 ms and returned empty frames on this machine; those frames fall back safely, and unsupported outputs are remembered until display configuration changes to avoid repeating that cost. The cold-DXGI timing target is not met here. 4K, integrated/discrete GPU comparison, and Teams/Zoom/Meet flicker checks remain pending. macOS capture/permission work remains deferred.
 
 ## Build, Run, and Test (Windows)
 

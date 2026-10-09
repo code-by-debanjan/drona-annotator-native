@@ -16,6 +16,8 @@ using Drona.Windows.Interop.Hotkeys;
 using Drona.Windows.Interop.Paths;
 using Drona.Windows.Interop.Windowing;
 using Drona.Windows.Interop.Tray;
+using Drona.Windows.Interop.Capture;
+using Drona.Core.Application.Export;
 using Drona.Wpf.Composition;
 using Drona.Wpf.Overlay;
 using Drona.Wpf.Toolbar;
@@ -121,6 +123,25 @@ public partial class App : Application
         toolbarWindow.Hide();
         settingsBinding.AttachWindow(toolbarWindow, displayService);
         toolOptions.Closed += settingsStore.Flush;
+        var capture = new WindowsScreenCaptureService(new DxgiDesktopDuplicationCapture(), new GdiCapture(), async (_, cancellation) =>
+        {
+            var snapshot = await Dispatcher.InvokeAsync(() =>
+            {
+                var windows = Windows.Cast<Window>().ToArray();
+                var overlays = overlayManager.Windows.ToDictionary(pair => (Window)pair.Value,
+                    pair => store.ShapesFor(pair.Key).Count > 0);
+                return (Windows: windows, Overlays: overlays);
+            });
+            return await CaptureWindowScope.PrepareAsync(Dispatcher, snapshot.Windows, snapshot.Overlays, gate, tool, cancellation);
+        }, log);
+        toolbarViewModel.ConfigureExport(new ExportService(capture, new WpfExportCompositor(), paths), () =>
+        {
+            var center = toolbarWindow.PointToScreen(new Point(toolbarWindow.ActualWidth / 2, toolbarWindow.ActualHeight / 2));
+            var displays = displayService.GetDisplays();
+            return displays.FirstOrDefault(display => center.X >= display.Bounds.X && center.X < display.Bounds.X + display.Bounds.Width
+                && center.Y >= display.Bounds.Y && center.Y < display.Bounds.Y + display.Bounds.Height)
+                ?? displays.First(display => display.IsPrimary);
+        });
 
         // Tool options popup spec FR-7/S24: a press on the canvas closes the popup, without
         // swallowing it - the stroke still begins normally right after.

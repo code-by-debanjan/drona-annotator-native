@@ -4,7 +4,9 @@ Lists every behavior in Spec section 3 with its status in each app and any inten
 
 Scenario 22 (Windows): session-local single-instance activation is implemented, tray icons follow the system taskbar theme, and the Windows 11 overflow hint is remembered. Human Alt+Tab/taskbar/tray-click checks remain a QA gate.
 
-Scenario 23 (Windows): capture/compositor interfaces and asynchronous PNG export are implemented and tested with fake capture at scales 1.0 and 1.5. Toolbar success/failure feedback is ready; Save Screenshot remains disabled until Scenario 24 supplies real screen capture.
+Scenario 23 (Windows): capture/compositor interfaces and asynchronous PNG export are implemented and tested with fake capture at scales 1.0 and 1.5. Toolbar success/failure feedback is implemented.
+
+Scenario 24 (Windows): Save Screenshot is enabled with DXGI/GDI capture and marked-overlay-only exclusion. Current-machine live validation passed through GDI (58-63 ms at 1080p/150%) and verified layered-window exclusion. Empty DXGI frames trigger cached GDI fallback. 4K and integrated/discrete GPU comparison, protected-video behavior, and Teams/Zoom/Meet screen-sharing flicker are still unverified; this scenario's hardware acceptance gates are not yet complete.
 
 | Rule / behavior                                                                              | Windows                                                                                                                                                                         | macOS   | Difference                                                                    |
 | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------- |

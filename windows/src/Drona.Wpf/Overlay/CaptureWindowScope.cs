@@ -1,0 +1,96 @@
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Drona.Core.Application;
+using Drona.Core.Application.ToolOptions;
+using Drona.Core.Domain.Displays;
+using Drona.Windows.Interop.Capture;
+using Drona.Wpf.Toolbar;
+
+namespace Drona.Wpf.Overlay;
+
+public sealed class CaptureWindowScope : IAsyncDisposable
+{
+    private readonly Dispatcher _dispatcher;
+    private readonly ToolbarGate _gate;
+    private readonly ToolController _tool;
+    private readonly bool _inputWasSuspended;
+    private readonly bool _ownsGate;
+    private readonly List<(Window Window, double Opacity)> _transparent = [];
+    private readonly List<Window> _hidden = [];
+    private readonly List<IDisposable> _affinities = [];
+    private bool _disposed;
+
+    private CaptureWindowScope(Dispatcher dispatcher, ToolbarGate gate, ToolController tool)
+    {
+        _dispatcher = dispatcher;
+        _gate = gate;
+        _tool = tool;
+        _inputWasSuspended = tool.IsInputSuspended;
+        _ownsGate = !gate.IsLocked;
+        if (_ownsGate) { gate.Lock(); }
+        tool.IsInputSuspended = true;
+    }
+
+    public static async Task<IAsyncDisposable> PrepareAsync(Dispatcher dispatcher, IReadOnlyList<Window> windows,
+        IReadOnlyDictionary<Window, bool> markedOverlays, ToolbarGate gate, ToolController tool, CancellationToken cancellationToken,
+        Func<nint, IDisposable?>? exclude = null, Action? flush = null)
+    {
+        CaptureWindowScope? scope = null;
+        try
+        {
+            await dispatcher.InvokeAsync(() =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                scope = new CaptureWindowScope(dispatcher, gate, tool);
+                foreach (var window in windows.Where(window => window.IsVisible))
+                {
+                    if (markedOverlays.TryGetValue(window, out var marked))
+                    {
+                        if (!marked) { continue; }
+                        var affinity = (exclude ?? CaptureExclusion.TryApply)(new WindowInteropHelper(window).Handle);
+                        if (affinity is not null) { scope._affinities.Add(affinity); }
+                        else
+                        {
+                            scope._transparent.Add((window, window.Opacity));
+                            window.Opacity = 0;
+                        }
+                    }
+                    else
+                    {
+                        scope._hidden.Add(window);
+                        window.Hide();
+                    }
+                }
+            }, DispatcherPriority.Normal, cancellationToken);
+            await dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render, cancellationToken);
+            await Task.Run(flush ?? CaptureExclusion.FlushCompositor, cancellationToken).ConfigureAwait(false);
+            return scope!;
+        }
+        catch
+        {
+            if (scope is not null) { await scope.DisposeAsync(); }
+            throw;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed) { return; }
+        _disposed = true;
+        await _dispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                foreach (var affinity in _affinities.AsEnumerable().Reverse()) { affinity.Dispose(); }
+                foreach (var (window, opacity) in _transparent) { window.Opacity = opacity; }
+                foreach (var window in _hidden) { window.Show(); }
+            }
+            finally
+            {
+                _tool.IsInputSuspended = _inputWasSuspended;
+                if (_ownsGate) { _gate.Unlock(); }
+            }
+        });
+    }
+}

@@ -395,6 +395,13 @@
         "net10.0-windows": {
           "framework": "net10.0-windows7.0",
           "targetAlias": "net10.0-windows",
+          "dependencies": {
+            "Vortice.Direct3D11": {
+              "target": "Package",
+              "version": "[3.8.3, )",
+              "versionCentrallyManaged": true
+            }
+          },
           "centralPackageVersions": {
             "CommunityToolkit.Mvvm": "8.4.2",
             "coverlet.collector": "6.0.4",

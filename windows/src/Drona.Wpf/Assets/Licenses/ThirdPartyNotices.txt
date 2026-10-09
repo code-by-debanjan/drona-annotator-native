@@ -161,6 +161,24 @@ SOFTWARE.
 =========================================
 END OF Sergio0694/ComputeSharp NOTICES AND INFORMATION
 
+SharpGen.Runtime.COM/2.4.2-beta
+License: MIT
+
+SharpGen.Runtime/2.4.2-beta
+License: MIT
+
+Vortice.Direct3D11/3.8.3
+License: MIT
+
+Vortice.DirectX/3.8.3
+License: MIT
+
+Vortice.DXGI/3.8.3
+License: MIT
+
+Vortice.Mathematics/2.1.0
+License: MIT
+
 Fonts: Windows-provided fonts only; no third-party font files are bundled.
 Icons: original Drona vector icons and placeholder app icon; no third-party icon set is bundled.
 The .NET and Windows Desktop frameworks are provided by Microsoft under their own licenses.

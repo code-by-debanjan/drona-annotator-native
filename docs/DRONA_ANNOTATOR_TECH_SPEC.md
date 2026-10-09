@@ -799,8 +799,8 @@ public enum BackgroundStrategy { Transparent, Frozen, Live, Board }
 | `CommunityToolkit.Mvvm`                                        | MVVM helpers                        |
 | `Microsoft.Extensions.DependencyInjection`                     | Dependency injection                |
 | `H.NotifyIcon.Wpf` (or WinForms `NotifyIcon`)                  | Tray icon                           |
-| `Vortice.Direct3D11` + `Vortice.DXGI` (or CsWin32 COM interop) | DXGI Desktop Duplication            |
-| `System.Drawing.Common`                                        | GDI capture fallback (Windows only) |
+| `Vortice.Direct3D11` 3.8.3 (`Vortice.DXGI` transitively)     | DXGI Desktop Duplication; SharpGen runtime dependencies are included in generated notices |
+| Native Win32 GDI P/Invoke                                      | GDI capture fallback (no additional System.Drawing package) |
 | `Microsoft.Windows.CsWin32` (optional)                         | Generated Win32 P/Invoke            |
 | Logging: `Microsoft.Extensions.Logging` + a local file sink    | Local logs only                     |
 | Tests: `xunit`, `Shouldly`, `NSubstitute`, `NetArchTest.Rules` | Tests                               |
