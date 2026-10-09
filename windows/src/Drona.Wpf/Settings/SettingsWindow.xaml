@@ -134,5 +134,8 @@
                 <CheckBox Content="Freeze background while drawing" Foreground="{DynamicResource ink.primary}" IsChecked="{Binding Toolbar.FrozenBackground, Mode=TwoWay}" />
             </StackPanel>
         </TabItem>
+        <TabItem x:Name="AboutTab" Header="About">
+            <local:AboutView DataContext="{Binding About}" />
+        </TabItem>
     </TabControl>
 </Window>

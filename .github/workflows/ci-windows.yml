@@ -70,10 +70,17 @@ jobs:
           python-version: "3.12"
       - name: Restore
         run: dotnet restore windows/DronaAnnotator.Windows.slnx
+      - name: Generate and validate open-source notices
+        shell: pwsh
+        run: |
+          ./build/Generate-Notices.ps1
+          $notices = Get-Content windows/src/Drona.Wpf/Assets/Licenses/ThirdPartyNotices.txt -Raw
+          if ([string]::IsNullOrWhiteSpace($notices)) { throw 'Open-source notices are missing or empty.' }
       - name: Verify generated theme tokens
         run: python shared/tools/gen-tokens-xaml.py --check
       - name: Build
-        run: dotnet build windows/DronaAnnotator.Windows.slnx -c Release --no-restore
+        shell: pwsh
+        run: dotnet build windows/DronaAnnotator.Windows.slnx -c Release --no-restore -p:Version=1.0.0 -p:InformationalVersion="1.0.0+$env:GITHUB_RUN_NUMBER.$env:GITHUB_SHA" -p:IncludeSourceRevisionInInformationalVersion=false
       - name: Test
         run: dotnet test windows/DronaAnnotator.Windows.slnx -c Release --no-build
       - name: Contract coverage check

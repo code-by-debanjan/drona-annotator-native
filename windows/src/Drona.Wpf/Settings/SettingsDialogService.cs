@@ -19,11 +19,12 @@ public sealed class SettingsDialogService : IDisposable
     private readonly ToolbarGate _gate;
     private bool _ownsToolbarLock;
     private readonly Action? _flush;
+    private readonly AboutViewModel _about;
     private SettingsWindow? _window;
     private readonly HashSet<Window> _wired = [];
 
     public SettingsDialogService(ToolbarViewModel toolbar, ToolbarWindow owner, ShortcutEditorViewModel editor,
-        ShortcutMap shortcuts, IWindowController controller, IDisplayService displays, ToolbarGate gate, Action? flush = null)
+        ShortcutMap shortcuts, IWindowController controller, IDisplayService displays, ToolbarGate gate, Action? flush = null, AboutViewModel? about = null)
     {
         _toolbar = toolbar;
         _owner = owner;
@@ -33,6 +34,7 @@ public sealed class SettingsDialogService : IDisposable
         _displays = displays;
         _gate = gate;
         _flush = flush;
+        _about = about ?? new AboutViewModel();
     }
 
     public bool IsOpen => _window?.IsVisible == true;
@@ -62,10 +64,14 @@ public sealed class SettingsDialogService : IDisposable
         }
     }
 
-    public void Open()
+    public void Open() => OpenSection(false);
+    public void OpenAbout() => OpenSection(true);
+
+    private void OpenSection(bool about)
     {
         if (_window is not null)
         {
+            if (about) { _window.SelectAbout(); }
             _window.Show();
             _window.Activate();
             BringToFront();
@@ -76,7 +82,8 @@ public sealed class SettingsDialogService : IDisposable
         {
             _ownsToolbarLock = true;
             _gate.Lock();
-            _window = new SettingsWindow(_toolbar, _editor, _owner, _controller, _displays);
+            _window = new SettingsWindow(_toolbar, _editor, _owner, _controller, _displays, _about);
+            if (about) { _window.SelectAbout(); }
             var window = _window;
             window.Closed += (_, _) =>
             {
@@ -103,7 +110,8 @@ public sealed class SettingsDialogService : IDisposable
 
     public void HandleEscape()
     {
-        if (_editor.RecordingRow is not null || _editor.HasConflict) { _editor.Cancel(); }
+        if (_about.IsPreviewVisible) { _about.ClosePreviewCommand.Execute(null); }
+        else if (_editor.RecordingRow is not null || _editor.HasConflict) { _editor.Cancel(); }
         else { _window?.Close(); }
     }
 

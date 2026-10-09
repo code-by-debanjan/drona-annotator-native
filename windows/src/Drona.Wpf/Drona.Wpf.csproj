@@ -11,6 +11,10 @@
   </ItemGroup>
 
   <PropertyGroup>
+    <ApplicationIcon>Assets\Icons\Drona.ico</ApplicationIcon>
+    <Product>Drona Annotator</Product>
+    <AssemblyTitle>Drona Annotator</AssemblyTitle>
+    <Copyright>Copyright &#169; 2026 Debanjan Bhattacharya. All rights reserved.</Copyright>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
@@ -18,5 +22,16 @@
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Icons\Drona.png" />
+    <Resource Include="Assets\Icons\Drona.ico" />
+    <Resource Include="Assets\Licenses\ThirdPartyNotices.txt" />
+  </ItemGroup>
+
+  <Target Name="GenerateThirdPartyNotices" BeforeTargets="PrepareForBuild" Condition="'$(MSBuildProjectName)' == 'Drona.Wpf'">
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\..\build\Generate-Notices.ps1&quot; -AssetsPath &quot;$(ProjectAssetsFile)&quot; -OutputPath &quot;$(MSBuildProjectDirectory)\Assets\Licenses\ThirdPartyNotices.txt&quot;" />
+    <Error Condition="!Exists('Assets\Licenses\ThirdPartyNotices.txt')" Text="Third-party notices are required." />
+  </Target>
 
 </Project>

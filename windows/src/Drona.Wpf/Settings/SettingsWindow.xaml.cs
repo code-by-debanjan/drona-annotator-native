@@ -15,11 +15,13 @@ public partial class SettingsWindow : Window
     private readonly nint _previousForeground;
 
     public SettingsWindow(ToolbarViewModel toolbar, ShortcutEditorViewModel shortcuts, Window owner,
-        IWindowController controller, IDisplayService displays)
+        IWindowController controller, IDisplayService displays, AboutViewModel? about = null)
     {
         InitializeComponent();
         Toolbar = toolbar;
         Shortcuts = shortcuts;
+        About = about ?? new AboutViewModel();
+        Icon = AppIdentity.LoadIcon();
         _controller = controller;
         _displays = displays;
         _toolbar = owner;
@@ -50,6 +52,8 @@ public partial class SettingsWindow : Window
 
     public ToolbarViewModel Toolbar { get; }
     public ShortcutEditorViewModel Shortcuts { get; }
+    public AboutViewModel About { get; }
+    public void SelectAbout() => Sections.SelectedItem = AboutTab;
 
     public void PositionOnToolbarDisplay()
     {
@@ -73,7 +77,8 @@ public partial class SettingsWindow : Window
     {
         if (e.Key == Key.Escape)
         {
-            if (Shortcuts.RecordingRow is not null || Shortcuts.HasConflict) { Shortcuts.Cancel(); }
+            if (About.IsPreviewVisible) { About.ClosePreviewCommand.Execute(null); }
+            else if (Shortcuts.RecordingRow is not null || Shortcuts.HasConflict) { Shortcuts.Cancel(); }
             else { Close(); }
             e.Handled = true;
             return;

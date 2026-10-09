@@ -124,7 +124,9 @@ public partial class App : Application
         var hotkeyService = new WindowsHotkeyService(new Win32HotkeyNativeApi(), messageWindow, messageWindow.Handle);
         var shortcutBindings = new ShortcutBindingCoordinator(shortcuts, hotkeyService);
         var shortcutEditor = new ShortcutEditorViewModel(shortcuts, hotkeyService, shortcutBindings);
-        var settingsDialog = new SettingsDialogService(toolbarViewModel, toolbarWindow, shortcutEditor, shortcuts, controller, displayService, gate, settingsStore.Flush);
+        var about = new AboutViewModel(() => DiagnosticsReportFactory.Create(paths, displayService,
+            () => settingsStore.Current.SchemaVersion >= 1));
+        var settingsDialog = new SettingsDialogService(toolbarViewModel, toolbarWindow, shortcutEditor, shortcuts, controller, displayService, gate, settingsStore.Flush, about);
         toolbarViewModel.SettingsRequested += () =>
         {
             if (gate.IsLocked) { return; }
@@ -135,7 +137,11 @@ public partial class App : Application
         {
             toolOptions.Close();
             settingsDialog.Open();
-        }, Shutdown);
+        }, Shutdown, () =>
+        {
+            toolOptions.Close();
+            settingsDialog.OpenAbout();
+        });
 
         hotkeyService.SetScopeActive(HotkeyScope.Always, true);
         modeEffects.HotkeyService = hotkeyService;

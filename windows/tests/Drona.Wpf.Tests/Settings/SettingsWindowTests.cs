@@ -171,7 +171,7 @@ public class SettingsWindowTests
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.Contains(OverlayLayer.Dialog, controller.Layers);
             var sections = (TabControl)dialog.FindName("Sections");
-            Assert.Equal(new[] { "Shortcuts", "Appearance", "Layout", "Drawing" }, sections.Items.Cast<TabItem>().Select(tab => tab.Header));
+            Assert.Equal(new[] { "Shortcuts", "Appearance", "Layout", "Drawing", "About" }, sections.Items.Cast<TabItem>().Select(tab => tab.Header));
             var recorder = Descendants(dialog).OfType<ShortcutRecorder>().First();
             Assert.True(recorder.Focus());
             Assert.True(recorder.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
@@ -201,6 +201,20 @@ public class SettingsWindowTests
                 Assert.True(tab.IsKeyboardFocusWithin || (tab.IsSelected && ((FrameworkElement)tab.Content).IsKeyboardFocusWithin),
                     $"Keyboard focus did not reach {tab.Header}.");
             }
+            dialog.SelectAbout();
+            theme.SetMode(ThemeMode.Light);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            SaveScreenshot(dialog, "about-light");
+            theme.SetMode(ThemeMode.Dark);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            SaveScreenshot(dialog, "about-dark");
+            dialog.About.PreviewDiagnosticsCommand.Execute(null);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            SaveScreenshot(dialog, "diagnostics-preview");
+            dialog.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(dialog), 0, Key.Escape)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            Assert.False(dialog.About.IsPreviewVisible);
+            Assert.True(dialog.IsVisible);
         }
         finally
         {
