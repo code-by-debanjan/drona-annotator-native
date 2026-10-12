@@ -12,11 +12,14 @@ public enum Tool
     Ellipse,
     Pen,
     Text,
+    Select,
 }
 
 // Drives an in-progress (not yet committed) shape during a drag. Style is fixed on the shape at the
 // moment the drag begins (Spec 3.2: style is fixed on each shape at creation). Text is placed, not
 // dragged (see CreateText); BeginDrag/UpdateDrag only cover the four drag-based tools.
+public enum EraserMode { Shape, Pixel }
+
 public sealed class ToolController(Style initialStyle)
 {
     private Vec2 _anchor;
@@ -54,6 +57,7 @@ public sealed class ToolController(Style initialStyle)
     }
 
     public Style CurrentStyle { get; set; } = initialStyle;
+    public EraserMode EraserMode { get; set; } = EraserMode.Shape;
 
     // Tool options popup spec FR-7/S24: a press on the canvas closes the popup without swallowing
     // the press - the caller (AnnotationCanvas) raises this before acting on the press itself.

@@ -8,6 +8,8 @@ public enum AppAction
     ToolEllipse,
     ToolPen,
     ToolText,
+    ToolSelect,
+    DeleteSelected,
     SelectColor1,
     SelectColor2,
     SelectColor3,

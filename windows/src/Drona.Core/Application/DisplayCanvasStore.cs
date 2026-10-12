@@ -15,9 +15,57 @@ public sealed class DisplayCanvasStore
     public IReadOnlyList<Shape> ShapesFor(string displayId) =>
         _byDisplay.TryGetValue(displayId, out var shapes) ? shapes : [];
 
+    public Shape? GetById(string displayId, Guid shapeId)
+    {
+        var shapes = GetOrCreate(displayId);
+        return shapes.FirstOrDefault(shape => shape.Id == shapeId);
+    }
+
+    public int IndexOf(string displayId, Guid shapeId)
+    {
+        var shapes = GetOrCreate(displayId);
+        for (var index = 0; index < shapes.Count; index++)
+        {
+            if (shapes[index].Id == shapeId)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
     public void Add(string displayId, Shape shape)
     {
         GetOrCreate(displayId).Add(shape);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void InsertAt(string displayId, int index, Shape shape)
+    {
+        var shapes = GetOrCreate(displayId);
+        if (index < 0 || index > shapes.Count)
+        {
+            shapes.Add(shape);
+            Changed?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        shapes.Insert(index, shape);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void ReplaceAt(string displayId, int index, Shape shape)
+    {
+        var shapes = GetOrCreate(displayId);
+        if (index < 0 || index >= shapes.Count)
+        {
+            shapes.Add(shape);
+            Changed?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        shapes[index] = shape;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

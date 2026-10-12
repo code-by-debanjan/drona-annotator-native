@@ -28,6 +28,8 @@ Open Settings from the toolbar gear or tray menu. Settings includes Shortcuts, A
 
 Light is the default theme for new settings; Light, Dark, and System can be selected in Appearance. Existing saved choices are preserved.
 
+Enable **Eraser tool** in Settings > Drawing to show Eraser after Text. Press **E** in Drawing mode to activate it. Right-click Eraser to choose **Erase by Shape** (default, removes whole shapes) or **Erase by Pixel** (a 20-DIP circular eraser removes only the ink beneath its trail). The active mode has a leading check mark and is remembered after restart. Pixel erasing previews live, stays transparent over the background, appears in exports, and uses one Undo step per drag; cancelling an unfinished pixel drag restores its ink. Shape removals are individually undoable. The previous Select setting and saved tool choice are retained for compatibility, and its old default shortcut **S** migrates to **E**.
+
 About shows **Drona Annotator**, a placeholder icon, version/build information, and **Copyright &copy; 2026 Debanjan Bhattacharya. All rights reserved.** Export Diagnostics and Open-Source Notices are not displayed in About. Required third-party licence notices remain bundled with the application.
 
 ## Frozen Background

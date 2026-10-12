@@ -45,6 +45,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
         CurrentTool = tool.CurrentTool;
         CurrentColor = tool.CurrentStyle.Color;
+        EraserMode = tool.EraserMode;
         IsClickThroughOn = mode.Current is AppMode.Background or AppMode.ClickThroughWithToolbar;
         ApplyStyle();
 
@@ -108,6 +109,22 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool FrozenBackground { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShapeSelectionEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial EraserMode EraserMode { get; set; }
+
+    partial void OnEraserModeChanged(EraserMode value) => _tool.EraserMode = value;
+
+    partial void OnShapeSelectionEnabledChanged(bool value)
+    {
+        if (!value && CurrentTool == Tool.Select)
+        {
+            SelectTool(Tool.Arrow);
+        }
+    }
 
     [ObservableProperty]
     public partial bool IsDimmed { get; set; }

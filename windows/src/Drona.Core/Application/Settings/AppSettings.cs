@@ -33,6 +33,9 @@ public sealed record AppSettings
     public ToolbarSettings Toolbar { get; init; } = new();
     public ThemeMode Theme { get; init; } = ThemeMode.Light;
     public bool FrozenBackground { get; init; } = true;
+    public bool ShapeSelectionEnabled { get; init; } = false;
+    [JsonConverter(typeof(JsonStringEnumConverter<EraserMode>))]
+    public EraserMode EraserMode { get; init; } = EraserMode.Shape;
     public bool TrayHintShown { get; init; }
     public bool FrozenBackgroundHintShown { get; init; }
     public Dictionary<string, string?> Shortcuts { get; init; } = [];
@@ -50,7 +53,9 @@ public sealed record AppSettings
             }
             try
             {
-                shortcuts[name] = combo is null ? null : KeyCombo.Parse(combo).ToString();
+                var normalizedCombo = combo is null ? null : KeyCombo.Parse(combo).ToString();
+                shortcuts[name] = action == AppAction.ToolSelect && normalizedCombo == "S" ? "E"
+                    : action == AppAction.DeleteSelected ? null : normalizedCombo;
             }
             catch (Exception exception) when (exception is ArgumentException or FormatException or OverflowException)
             {
@@ -83,6 +88,8 @@ public sealed record AppSettings
             FontSize = Clamp(FontSize, 14, 72, 24, true),
             Opacity = Clamp(Opacity, 0.1, 1, 1),
             Theme = Enum.IsDefined(Theme) ? Theme : ThemeMode.Light,
+            ShapeSelectionEnabled = ShapeSelectionEnabled,
+            EraserMode = Enum.IsDefined(EraserMode) ? EraserMode : EraserMode.Shape,
             Toolbar = toolbar with
             {
                 Layout = Enum.IsDefined(toolbar.Layout) ? toolbar.Layout : ToolbarLayout.Horizontal,

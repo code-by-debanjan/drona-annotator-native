@@ -13,6 +13,185 @@ public class AnnotationCanvasTests
 {
     private static readonly CoreStyle TestStyle = CoreStyle.Create(Swatches.All[0], 1.0, 4, 24);
 
+    private static byte[] RenderPixels(Shape shape)
+    {
+        var visual = new System.Windows.Media.DrawingVisual();
+        using (var context = visual.RenderOpen()) { ShapeRenderer.Draw(context, shape); }
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(256, 128, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var pixels = new byte[256 * 128 * 4];
+        bitmap.CopyPixels(pixels, 256 * 4, 0);
+        return pixels;
+    }
+
+    [WpfFact]
+    public void Pixel_eraser_cuts_a_continuous_transparent_trail_and_undoes_the_whole_gesture()
+    {
+        var store = new DisplayCanvasStore();
+        var undo = new UndoCoordinator();
+        var original = new PenShape { Style = TestStyle, Points = [new(10, 50), new(220, 50)] };
+        store.Add("A", original);
+        var tool = new ToolController(TestStyle) { CurrentTool = Tool.Select, EraserMode = EraserMode.Pixel };
+        var canvas = new AnnotationCanvas(store, undo, tool, "A");
+        canvas.BeginDrag(new Point(100, 50));
+        canvas.UpdateDrag(new Point(160, 50));
+        var preview = Assert.Single(store.ShapesFor("A"));
+        var pixels = RenderPixels(preview);
+        Assert.Equal(0, pixels[(50 * 256 + 100) * 4 + 3]);
+        Assert.Equal(0, pixels[(50 * 256 + 130) * 4 + 3]);
+        Assert.Equal(0, pixels[(50 * 256 + 160) * 4 + 3]);
+        Assert.True(pixels[(50 * 256 + 30) * 4 + 3] > 0);
+        Assert.Equal(original.Id, preview.Id);
+        Assert.Equal(original.Style, preview.Style);
+        canvas.CommitDrag();
+        Assert.True(undo.CanUndo);
+        undo.Undo();
+        Assert.Same(original, Assert.Single(store.ShapesFor("A")));
+        Assert.False(undo.CanUndo);
+        undo.Redo();
+        Assert.Equal(preview, Assert.Single(store.ShapesFor("A")));
+        Assert.Equal(pixels, RenderPixels(Assert.Single(store.ShapesFor("A"))));
+
+        canvas.BeginDrag(new Point(30, 50));
+        canvas.CancelDrag();
+        Assert.Equal(preview, Assert.Single(store.ShapesFor("A")));
+        canvas.BeginDrag(new Point(30, 50));
+        tool.IsInputSuspended = true;
+        Assert.Equal(preview, Assert.Single(store.ShapesFor("A")));
+    }
+
+    [WpfTheory]
+    [InlineData("arrow", 60, 50)]
+    [InlineData("rectangle", 20, 40)]
+    [InlineData("ellipse", 70, 20)]
+    [InlineData("pen", 60, 50)]
+    [InlineData("text", 40, 35)]
+    public void Pixel_eraser_removes_only_part_of_each_shape_kind(string kind, double x, double y)
+    {
+        Shape original = kind switch
+        {
+            "arrow" => new ArrowShape { Style = TestStyle, Start = new(20, 50), End = new(120, 50) },
+            "rectangle" => new RectShape { Style = TestStyle, Bounds = new(20, 20, 100, 60) },
+            "ellipse" => new EllipseShape { Style = TestStyle, Bounds = new(20, 20, 100, 60) },
+            "pen" => new PenShape { Style = TestStyle, Points = [new(20, 50), new(120, 50)] },
+            _ => new TextShape { Style = TestStyle, Position = new(20, 20), Text = "MMMMMM" },
+        };
+        var store = new DisplayCanvasStore();
+        store.Add("A", original);
+        var tool = new ToolController(TestStyle) { CurrentTool = Tool.Select, EraserMode = EraserMode.Pixel };
+        var canvas = new AnnotationCanvas(store, new UndoCoordinator(), tool, "A");
+        canvas.BeginDrag(new Point(x, y));
+        canvas.CommitDrag();
+        var erased = Assert.Single(store.ShapesFor("A"));
+        var before = RenderPixels(original).Where((_, index) => index % 4 == 3).Count(alpha => alpha > 0);
+        var after = RenderPixels(erased).Where((_, index) => index % 4 == 3).Count(alpha => alpha > 0);
+        Assert.InRange(after, 1, before - 1);
+    }
+
+    [WpfFact]
+    public void Pixel_eraser_leaves_other_displays_and_future_marks_untouched()
+    {
+        var store = new DisplayCanvasStore();
+        var undo = new UndoCoordinator();
+        var original = new PenShape { Style = TestStyle, Points = [new(10, 50), new(220, 50)] };
+        store.Add("A", original);
+        store.Add("B", original);
+        var tool = new ToolController(TestStyle) { CurrentTool = Tool.Select, EraserMode = EraserMode.Pixel };
+        var canvas = new AnnotationCanvas(store, undo, tool, "A");
+        canvas.BeginDrag(new Point(240, 100));
+        canvas.CommitDrag();
+        Assert.False(undo.CanUndo);
+        canvas.BeginDrag(new Point(100, 50));
+        canvas.CommitDrag();
+        Assert.Same(original, Assert.Single(store.ShapesFor("B")));
+        tool.CurrentTool = Tool.Pen;
+        canvas.BeginDrag(new Point(100, 50));
+        canvas.CommitDrag();
+        Assert.Empty(store.ShapesFor("A")[1].ErasedSegments);
+    }
+
+    [WpfFact]
+    public void Pixel_eraser_does_not_record_undo_when_crossing_empty_rectangle_interior()
+    {
+        var store = new DisplayCanvasStore();
+        var undo = new UndoCoordinator();
+        var original = new RectShape { Style = TestStyle, Bounds = new(10, 10, 200, 100) };
+        store.Add("A", original);
+        var tool = new ToolController(TestStyle) { CurrentTool = Tool.Select, EraserMode = EraserMode.Pixel };
+        var canvas = new AnnotationCanvas(store, undo, tool, "A");
+        canvas.BeginDrag(new Point(60, 60));
+        canvas.UpdateDrag(new Point(100, 60));
+        canvas.CommitDrag();
+        Assert.Same(original, Assert.Single(store.ShapesFor("A")));
+        Assert.False(undo.CanUndo);
+    }
+
+    [WpfFact]
+    public void Eraser_click_removes_only_topmost_overlap_and_undo_restores_z_order()
+    {
+        var store = new DisplayCanvasStore();
+        var undo = new UndoCoordinator();
+        var tool = new ToolController(TestStyle);
+        var canvas = new AnnotationCanvas(store, undo, tool, "A");
+        for (var index = 0; index < 2; index++)
+        {
+            canvas.BeginDrag(new Point(0, 0));
+            canvas.UpdateDrag(new Point(40, 0));
+            canvas.CommitDrag();
+        }
+        var originals = store.ShapesFor("A").ToArray();
+        tool.CurrentTool = Tool.Select;
+        canvas.BeginDrag(new Point(0, 0));
+        canvas.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left)
+        {
+            RoutedEvent = System.Windows.Input.Mouse.MouseUpEvent,
+        });
+        Assert.Equal(originals[0], Assert.Single(store.ShapesFor("A")));
+        undo.Undo();
+        Assert.Equal(originals, store.ShapesFor("A"));
+        undo.Redo();
+        Assert.Equal(originals[0], Assert.Single(store.ShapesFor("A")));
+    }
+
+    [WpfFact]
+    public void Eraser_deletes_shapes_without_drawing_and_undo_restores_them()
+    {
+        var store = new DisplayCanvasStore();
+        var undo = new UndoCoordinator();
+        var tool = new ToolController(TestStyle);
+        var canvas = new AnnotationCanvas(store, undo, tool, "A");
+        canvas.BeginDrag(new Point(10, 10));
+        canvas.UpdateDrag(new Point(50, 10));
+        canvas.CommitDrag();
+        var original = Assert.IsType<ArrowShape>(Assert.Single(store.ShapesFor("A")));
+        var host = Assert.IsType<ShapeVisualHost>(canvas.Children[0]);
+        var visual = Assert.IsType<System.Windows.Media.DrawingVisual>(System.Windows.Media.VisualTreeHelper.GetChild(host, 0));
+        var originalBounds = visual.ContentBounds;
+
+        tool.CurrentTool = Tool.Select;
+        canvas.BeginDrag(new Point(200, 200));
+        canvas.UpdateDrag(new Point(220, 220));
+        canvas.CommitDrag();
+        Assert.Same(original, Assert.Single(store.ShapesFor("A")));
+        Assert.False(canvas.IsDragging);
+
+        canvas.BeginDrag(new Point(30, 10));
+        canvas.CommitDrag();
+        Assert.Empty(store.ShapesFor("A"));
+        Assert.Equal(0, host.VisualCount);
+        undo.Undo();
+        Assert.Equal(original, Assert.Single(store.ShapesFor("A")));
+        Assert.Equal(originalBounds, Assert.IsType<System.Windows.Media.DrawingVisual>(System.Windows.Media.VisualTreeHelper.GetChild(host, 0)).ContentBounds);
+
+        canvas.BeginDrag(new Point(200, 200));
+        canvas.UpdateDrag(new Point(30, 10));
+        Assert.Empty(store.ShapesFor("A"));
+        tool.CurrentTool = Tool.Arrow;
+        canvas.CommitDrag();
+        undo.Undo();
+        Assert.Equal(original, Assert.Single(store.ShapesFor("A")));
+    }
+
     [WpfFact]
     public void Suspension_blocks_drawing_and_text_on_all_canvases_without_removing_marks()
     {

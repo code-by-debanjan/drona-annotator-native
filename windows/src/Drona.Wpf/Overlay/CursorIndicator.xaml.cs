@@ -63,6 +63,7 @@ public partial class CursorIndicator : UserControl, IDisposable
             Tool.Ellipse => AppAction.ToolEllipse,
             Tool.Pen => AppAction.ToolPen,
             Tool.Text => AppAction.ToolText,
+            Tool.Select => AppAction.ToolSelect,
             _ => throw new ArgumentOutOfRangeException(),
         };
         var binding = _shortcuts.Get(action);

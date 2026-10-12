@@ -50,6 +50,8 @@ public static class ToolbarIcons
 
     public static FrameworkElement Text() => Path("M3,4 L14,4 M8.5,4 L8.5,14");
 
+    public static FrameworkElement Eraser() => Path("M3,10 L10,3 L17,10 L11,16 L9,16 Z M6,7 L14,13 M9,16 L18,16");
+
     public static FrameworkElement Undo() =>
         Path("M12,7 C9,4 4,5 3,9 C2,13 6,16 10,14 M3,9 L1.5,6.5 M3,9 L6,10.3");
 

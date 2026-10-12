@@ -63,43 +63,43 @@ S: 1 to 3 days. M: 4 to 7 days. L: 1 to 2 weeks. XL: 2+ weeks. Planning guesses,
 
 ## 2. Scenario Index
 
-| #   | ID     | Scenario                                          | Builds on (#)  | Size W | Size M | Gate |
-| --- | ------ | ------------------------------------------------- | -------------- | ------ | ------ | ---- |
-| 1   | SOL-1  | Repository, projects, CI, parity kit              | none           | M      | S      |      |
-| 2   | OVL-0  | Spike: transparent click-through overlay          | 1              | M      | L      | Yes  |
-| 3   | CORE-1 | Domain: shapes, style, geometry                   | 1              | M      | M      |      |
-| 4   | CORE-2 | History and global undo                           | 3              | M      | M      |      |
-| 5   | RND-1  | Canvas with committed and live layers, Arrow tool | 2, 3           | L      | L      |      |
-| 6   | RND-2  | All five tools, group opacity, smoothing, text    | 5              | L      | L      |      |
-| 7   | DSP-1  | Display service                                   | 1              | M      | M      |      |
-| 8   | OVL-1  | Overlay per display, exact bounds                 | 5, 7           | L      | M      |      |
-| 9   | CORE-3 | Mode controller and state machine                 | 4              | M      | S      |      |
-| 10  | TBR-1  | Toolbar window: tools, colors, actions            | 6, 8, 9        | L      | L      |      |
-| 11  | TBR-2  | Style controls                                    | 10             | M      | S      |      |
-| 12  | OVL-2  | Click-through integration and layer order         | 9, 10          | M      | M      |      |
-| 13  | KEY-1  | Shortcut model, defaults, validation, scopes      | 3              | M      | S      |      |
-| 14  | KEY-2  | Global hotkey service with scoped registration    | 9, 13          | M      | M      |      |
-| 15  | TBR-3  | Vertical layout and idle collapse                 | 10, 11         | M      | M      |      |
-| 16  | TBR-4  | Active tool cursor indicator                      | 6, 13          | S      | S      |      |
-| 17  | SET-1  | Persistence                                       | 10, 13         | M      | S      |      |
-| 18  | SET-2  | Themes: System, Light, Dark                       | 10             | S      | S      |      |
-| 19  | SET-3  | Settings dialog and shortcut editor               | 13, 14, 17, 18 | L      | L      |      |
-| 20  | SET-4  | About dialog                                      | 19             | S      | S      |      |
-| 21  | TRY-1  | Background mode and Quick Annotate logic          | 9, 13          | M      | S      |      |
-| 22  | TRY-2  | Tray / status item and single instance            | 21             | M      | M      |      |
-| 23  | CAP-1  | Capture abstraction and export compositor         | 6              | M      | M      |      |
-| 24  | CAP-2  | Screen capture implementation and permission      | 23, 8          | L      | L      |      |
-| 25  | CAP-3  | Frozen background while drawing                   | 9, 24          | M      | M      |      |
-| 26  | DSP-2  | Monitor hot-plug                                  | 8, 10          | M      | S      |      |
-| 27  | QA-1   | Hardening, accessibility, soak                    | 1 to 26        | L      | L      |      |
-| 28  | PKG-1  | Packaging, signing, release                       | 27             | L      | XL     |      |
-| 29  | SET-5  | Launch at login                                   | 19, 22, 28     | M      | S      |      |
-| 30  | TBR-5  | Custom color picker                               | 3, 10, 13, 17  | M      | M      |      |
-| 31  | SEL-1  | Select, move and delete a shape (setting)         | 4, 6, 12, 13, 17, 19 | L | L    |      |
-| 32  | CORE-4 | Per-display undo (setting)                        | 4, 10, 17, 19, 31 | S   | S      |      |
-| 33  | CAP-4  | Copy screenshot to the clipboard                  | 23, 24         | S      | S      |      |
-| 34  | WBD-1  | Whiteboard mode                                   | 4, 8, 9, 10, 12, 23, 26, 31, 32, 33 | L | M |  |
-| 35  | CAP-5  | Live background drawing without a full freeze (setting) | 19, 24, 25, 26, 34 | L | L | Yes (spike) |
+| #   | ID     | Scenario                                                | Builds on (#)                       | Size W | Size M | Gate        |
+| --- | ------ | ------------------------------------------------------- | ----------------------------------- | ------ | ------ | ----------- |
+| 1   | SOL-1  | Repository, projects, CI, parity kit                    | none                                | M      | S      |             |
+| 2   | OVL-0  | Spike: transparent click-through overlay                | 1                                   | M      | L      | Yes         |
+| 3   | CORE-1 | Domain: shapes, style, geometry                         | 1                                   | M      | M      |             |
+| 4   | CORE-2 | History and global undo                                 | 3                                   | M      | M      |             |
+| 5   | RND-1  | Canvas with committed and live layers, Arrow tool       | 2, 3                                | L      | L      |             |
+| 6   | RND-2  | All five tools, group opacity, smoothing, text          | 5                                   | L      | L      |             |
+| 7   | DSP-1  | Display service                                         | 1                                   | M      | M      |             |
+| 8   | OVL-1  | Overlay per display, exact bounds                       | 5, 7                                | L      | M      |             |
+| 9   | CORE-3 | Mode controller and state machine                       | 4                                   | M      | S      |             |
+| 10  | TBR-1  | Toolbar window: tools, colors, actions                  | 6, 8, 9                             | L      | L      |             |
+| 11  | TBR-2  | Style controls                                          | 10                                  | M      | S      |             |
+| 12  | OVL-2  | Click-through integration and layer order               | 9, 10                               | M      | M      |             |
+| 13  | KEY-1  | Shortcut model, defaults, validation, scopes            | 3                                   | M      | S      |             |
+| 14  | KEY-2  | Global hotkey service with scoped registration          | 9, 13                               | M      | M      |             |
+| 15  | TBR-3  | Vertical layout and idle collapse                       | 10, 11                              | M      | M      |             |
+| 16  | TBR-4  | Active tool cursor indicator                            | 6, 13                               | S      | S      |             |
+| 17  | SET-1  | Persistence                                             | 10, 13                              | M      | S      |             |
+| 18  | SET-2  | Themes: System, Light, Dark                             | 10                                  | S      | S      |             |
+| 19  | SET-3  | Settings dialog and shortcut editor                     | 13, 14, 17, 18                      | L      | L      |             |
+| 20  | SET-4  | About dialog                                            | 19                                  | S      | S      |             |
+| 21  | TRY-1  | Background mode and Quick Annotate logic                | 9, 13                               | M      | S      |             |
+| 22  | TRY-2  | Tray / status item and single instance                  | 21                                  | M      | M      |             |
+| 23  | CAP-1  | Capture abstraction and export compositor               | 6                                   | M      | M      |             |
+| 24  | CAP-2  | Screen capture implementation and permission            | 23, 8                               | L      | L      |             |
+| 25  | CAP-3  | Frozen background while drawing                         | 9, 24                               | M      | M      |             |
+| 26  | DSP-2  | Monitor hot-plug                                        | 8, 10                               | M      | S      |             |
+| 27  | QA-1   | Hardening, accessibility, soak                          | 1 to 26                             | L      | L      |             |
+| 28  | PKG-1  | Packaging, signing, release                             | 27                                  | L      | XL     |             |
+| 29  | SET-5  | Launch at login                                         | 19, 22, 28                          | M      | S      |             |
+| 30  | TBR-5  | Four-color palette and custom color dialog              | 3, 10, 13, 17                       | M      | M      |             |
+| 31  | SEL-1  | Eraser: shape and pixel modes (setting)                 | 4, 6, 12, 13, 17, 19                | L      | L      |             |
+| 32  | CORE-4 | Per-display undo (setting)                              | 4, 10, 17, 19, 31                   | S      | S      |             |
+| 33  | CAP-4  | Copy screenshot to the clipboard                        | 23, 24                              | S      | S      |             |
+| 34  | WBD-1  | Whiteboard mode                                         | 4, 8, 9, 10, 12, 23, 26, 31, 32, 33 | L      | M      |             |
+| 35  | CAP-5  | Live background drawing without a full freeze (setting) | 19, 24, 25, 26, 34                  | L      | L      | Yes (spike) |
 
 Scenario 2's macOS block is done first, in Phase 0, once a Mac and an Apple Developer Program membership exist (currently planned for next year); every other macOS block follows it in Phase 2.
 
@@ -1853,59 +1853,63 @@ public Task<StartupState> SetEnabledAsync(bool on)
 
 ---
 
-### Scenario 30 · Custom color picker
+### Scenario 30 · Four-color palette and custom color dialog
 
 **ID:** `TBR-5` · **Module:** TBR · **Size:** W: M / M: M · **Builds on:** Scenarios 3, 10, 13, 17
 
-**Goal:** Reduce the number of colors to 4. Update the toolbar and in the Shortcuts. On double click of the any of the 4 colors, user-defined color, chosen with an in-app picker (saturation/brightness square, hue slider, hex field) and remembered (Spec 3.2, rules `C-COL-1` to `C-COL-3`). Final-feature-set scenario.
+**Goal:** Four fixed toolbar colors, with a double-click on any color opening a native color dialog to choose a custom annotation color. No ninth cell, rainbow placeholder or custom in-toolbar picker is required. Final-feature-set scenario; this replaces the earlier picker design.
+
+**Windows implementation status (2026-10-13):** `Swatches.All` contains Red, Orange, Yellow and Green. `ToolbarWindow.MakeSwatchButton` opens a Windows Forms `ColorDialog` on double-click; OK selects a custom color and Cancel makes no custom-color change. Core palette/parse/ink tests and the WPF build pass. Full picker focus, hotkey, mixed-DPI and persistence acceptance is not certified; remaining gaps are listed below. macOS is a deferred port plan, not implemented.
 
 **Acceptance (both apps):**
 
-- **Given** the toolbar, **then** a **Custom color** cell follows the 8 swatches. Before the user picks anything it shows a rainbow ring; after, it shows the chosen color. **When** it is clicked and has no color yet (or is already selected), **then** the picker panel opens; **when** it has a color and is not selected, **then** the first click only selects it.
-- **Given** the picker, **when** the user drags in the square or the hue slider, or types a valid hex (`#RRGGBB`, `RRGGBB`, `#RGB`, any case), **then** the current color changes live and the next mark uses it. **Given** an invalid hex, **then** the field shows an error state and the last valid color stays.
+- **Given** the toolbar, **then** exactly four fixed swatches are shown: Red `#D40007`, Orange `#C54B00`, Yellow `#FEE000` and Green `#2A7350`. Their default shortcuts are `1`, `2`, `3` and `4`; there is no separate custom-color cell.
+- **Given** a swatch, **when** it is clicked once, **then** it selects that fixed color; **when** it is double-clicked, **then** the native color dialog opens initialized to that swatch's color.
+- **Given** the dialog, **when** a color is confirmed, **then** it becomes the current custom color for the next annotation. **When** the dialog is cancelled, **then** no new custom color is applied; the preceding swatch click may already have selected its fixed color. Live annotation-color changes while adjusting the dialog are not required.
 - **Given** a mark drawn in the custom color, **when** the custom color or the selected color changes, **then** that mark does not change (`C-TOOL-5`). Opacity, weight and the Text tool work with it exactly as with a swatch.
-- **Given** a restart, **then** `customColor` and the selection (`colorIndex` 8) are restored; **given** `colorIndex` 8 with no `customColor`, **then** Red is selected.
-- **Given** any custom color, **then** the check mark inside the selected cell uses the dark ink `#1A1300` or white, whichever has the higher contrast ratio (`C-COL-3`; ties go to dark), the same rule that gives the 8 existing swatches their inks.
-- **Given** the hex field has focus, **when** keys such as `A`, `R` or `1` are typed, **then** they type into the field and no tool or color changes; global hotkeys are suspended while the picker panel is open and resume when it closes.
-- **Given** the picker is open, **then** `Esc` closes **only** the panel (it does not leave Drawing); a click outside also closes it; every control is reachable and operable by keyboard.
+- **Given** a restart with a custom color selected, **then** `customColor` and the compatibility selection index `colorIndex: 8` restore it; index 8 without a valid custom value falls back to Red. Fixed swatches use indices 0 to 3.
+- **Given** a custom color in Core, **then** it is normalized to uppercase `#RRGGBB` and its check ink is the higher-contrast choice of `#1A1300` and white, with ties going to dark. There is no custom cell requiring a check-mark rendering in this scenario.
+- **Given** the native dialog has focus, **then** typing and navigation must not trigger drawing shortcuts; cancelling the dialog must not leave Drawing. These focus/hotkey requirements remain Windows verification and integration work, not a claim of current completion.
 - **Given** a theme change, **then** the custom color itself never changes (only the picker chrome).
 
-**Vectors** (`custom-color.json`):
+**Core color test cases** (retain for both ports; these do not require a custom hex field in the native dialog):
 
 ```json
 {
   "parse": [
     { "input": "#ff6b00", "expected": "#FF6B00" },
-    { "input": "FF6B00",  "expected": "#FF6B00" },
-    { "input": "#f60",    "expected": "#FF6600" },
+    { "input": "FF6B00", "expected": "#FF6B00" },
+    { "input": "#f60", "expected": "#FF6600" },
     { "input": "#GG0000", "expected": null },
-    { "input": "#12345",  "expected": null }
+    { "input": "#12345", "expected": null }
   ],
   "checkInk": [
-    { "hex": "#000000", "ink": "#FFFFFF" }, { "hex": "#808080", "ink": "#1A1300" },
-    { "hex": "#777777", "ink": "#FFFFFF" }, { "hex": "#FF6B00", "ink": "#1A1300" },
-    { "hex": "#1E3A8A", "ink": "#FFFFFF" }, { "hex": "#3E63DD", "ink": "#FFFFFF" }
+    { "hex": "#000000", "ink": "#FFFFFF" },
+    { "hex": "#808080", "ink": "#1A1300" },
+    { "hex": "#777777", "ink": "#FFFFFF" },
+    { "hex": "#FF6B00", "ink": "#1A1300" },
+    { "hex": "#1E3A8A", "ink": "#FFFFFF" },
+    { "hex": "#3E63DD", "ink": "#FFFFFF" }
   ],
-  "hsvRoundTrip": [ { "hex": "#E5484D", "tolerance": 1 } ]
+  "hsvRoundTrip": [{ "hex": "#E5484D", "tolerance": 1 }]
 }
 ```
 
-(The eight fixed swatches are also run through `checkInk`; the expected inks are the ones in Design 3.3, which proves the rule.)
+(The four fixed swatches and the custom-color contrast rule remain independently testable. HSV helpers remain Core utilities, not evidence of an implemented custom picker panel.)
 
 #### Windows (WPF)
 
-**Touches:** `Drona.Core/Domain/Style` (`CustomColor`, `Hsv`, `CheckInk`), `Drona.Core/Application/AppState.cs`, `Drona.Wpf/Toolbar/Controls/ColorSwatchRow.xaml` (extend), `ColorPickerPanel.xaml` (new), `Drona.Core.Tests`.
+**Touches:** `windows/src/Drona.Core/Domain/Style/{Swatches,SwatchColor,CustomColor,CheckInk,Hsv}.cs`, `Drona.Core/Application/Settings/AppSettings.cs`, `Drona.Wpf/Toolbar/{ToolbarWindow.xaml.cs,ToolbarViewModel.cs}`, `Drona.Wpf/Composition/SettingsBinding.cs`, Core and WPF tests.
 
-**Implementation plan:**
+**Current implementation:**
 
-1. Core: `CustomColor.TryParse(string, out SwatchColor)` (accepts 6 or 3 hex digits, optional `#`, any case; returns normalized `#RRGGBB` uppercase), `Hsv` with `FromRgb` and `ToRgb`, and `CheckInk.For(hex)` (WCAG relative-luminance contrast against `#1A1300` and `#FFFFFF`; the higher wins, ties go to dark). `SwatchColor` gains `IsCustom`; `Swatches.Custom(hex)` builds the ninth value. Write the vector tests first.
-2. `AppState`: `CustomColor` (nullable hex) and `SelectedColorIndex` 0 to 8; `CurrentStyle` uses the custom value when index 8. `Style.Create` is unchanged (it takes any `SwatchColor`).
-3. `ColorSwatchRow`: add the ninth cell (24 x 32, 20 px circle, Design 3.3a): rainbow ring placeholder, the color when set, 2 px selection ring and check when selected; same roving-arrow-key behavior.
-4. `ColorPickerPanel`: **inside the toolbar window**, not a WPF `Popup`, because a `Popup` is a separate top-level window and would fight the layer order of Spec 5.4.3. It appears below the settings panel (horizontal) or beside it (vertical), same placement rules as messages (Design 5.8). Parts: saturation/brightness square (200 x 140), hue slider, hex field, preview, **Done**. Arrow keys move the square by 1% (Shift: 10%).
-5. Keyboard and hotkeys: when the panel opens call `SetActivatable(toolbarHwnd, true)` (same exception as text editing, Spec 5.4.3) and `IHotkeyService.SuspendAll()`; when it closes call `ResumeAll()`, `SetActivatable(false)` and restore the previous foreground window. The panel's own `Esc` handling closes it and marks the key as handled.
-6. Persistence (Scenario 17): add `customColor`; `colorIndex` range becomes 0 to 8; update `settings.schema.json` and add `settings/v1-custom-color.json` to the migration vectors (a file without the new fields loads with defaults).
-7. Vertical layout and compact wrap: the ninth cell joins the swatch column (5 rows in compact wrap, Design 5.2); the panel opens beside the bar.
-8. Tests: parse, ink, HSV round trip, view-model (select, persist, invalid hex keeps the last color), tags `// contract: C-COL-1`, `-2`, `-3`. Hands-on: picker on a second monitor at 150%; type `a`, `r`, `1` in the hex field in a Drawing state; `Esc` closes only the panel.
+1. `Swatches.All` exposes four fixed `SwatchColor` values. `CustomColor.TryParse` accepts three or six hex digits with an optional `#`; `Swatches.Custom` builds a custom value with `IsCustom = true` and contrast-selected ink. `Swatches.Resolve(8, customColor)` supports the existing saved custom selection and falls back to Red if invalid.
+2. `ToolbarWindow` creates four radio-button swatches. `Checked` selects a fixed color through `ToolbarViewModel.SelectColorCommand`; `MouseDoubleClick` calls `OpenColorPicker(swatch)`. The fixed cells are not rewritten with the chosen custom color.
+3. `OpenColorPicker` uses `System.Windows.Forms.ColorDialog` with `AllowFullOpen`, `AnyColor` and `FullOpen` enabled. It initializes the dialog from the clicked swatch, calls `ShowDialog`, and applies `Swatches.Custom(ColorTranslator.ToHtml(dialog.Color))` only for `DialogResult.OK`. This is a native dialog, not an in-toolbar HSV/hex panel.
+4. `ToolbarViewModel` applies the selected color only to the current style for subsequent shapes; committed shapes keep their original style. `SettingsBinding` stores custom selections as `colorIndex: 8` with `customColor`, and fixed selections as indices 0 to 3.
+5. Existing Core tests cover four-swatch count/default keys, custom parsing, ink choice, HSV conversion and custom resolution. Build success is not proof of native focus, layer-order or mixed-DPI behavior.
+
+**Remaining Windows checks/gaps:** remove or reconcile legacy Color 5 to 8 shortcut rows/actions; ensure named colors returned by `ColorTranslator.ToHtml` are converted to hex rather than silently falling back; verify custom restoration and the current clearing of `customColor` when a fixed swatch is selected; reconcile the shared settings schema with custom index 8. `OpenColorPicker` currently has no explicit hotkey suspension, owner/layer-order handling or foreground restoration. Test and address these before certifying this scenario. No code fixes are authorized by this documentation update.
 
 **Key code (ink rule, sketch):**
 
@@ -1919,103 +1923,281 @@ public static string For(string hex)
 
 #### macOS (Swift)
 
-**Touches:** `DronaCore/.../Domain/Style`, `DronaAnnotator/Toolbar/Controls/ColorSwatchRow.swift` (extend), `ColorPickerPanel.swift` (new), `DronaCoreTests`.
+**Status:** deferred; the following is the revised port plan, not completed Mac functionality.
+
+**Touches (proposed Mac files):** `macos/DronaCore/Sources/DronaCore/Domain/Style/{SwatchColor,Swatches,CustomColor,CheckInk}.swift`, `.../Application/Settings/AppSettings.swift`, `macos/DronaAnnotator/Toolbar/Controls/ColorSwatchRow.swift`, `.../Toolbar/NativeColorDialogCoordinator.swift`, `.../Platform/CarbonHotkeyService.swift`, `.../Platform/SettingsStore.swift`, `DronaCoreTests` and `DronaAnnotatorTests`.
 
 **Implementation plan:**
 
-1. Same Core types and the same `custom-color.json` tests (`accuracy` 1 on the HSV round trip).
-2. Do **not** use `NSColorPanel` or SwiftUI `ColorPicker`: they open a separate system panel whose level can sit under the overlay and whose look differs from Windows. Build the same SwiftUI panel (square, hue slider, hex field) inside `ToolbarView`.
-3. Use the **sRGB** color space everywhere (`NSColor(srgbRed:...)`, `CGColorSpace.sRGB`) so a hex value looks the same as on Windows.
-4. Typing: while the panel is open set the toolbar panel's `allowsKey = true` and make it key (same technique as text editing, Spec 6.4.3), call `suspendAll()` on the Carbon service, and restore both on close.
-5. Persistence, vertical layout and tests as on Windows. Hands-on: Retina and non-Retina, typing letters in the hex field in a Drawing state.
+1. **Core palette:** define `SwatchColor` as a `Codable`, `Equatable`, `Sendable` value with name, normalized hex, check ink, default key and `isCustom`. `Swatches.all` contains only Red `#D40007`, Orange `#C54B00`, Yellow `#FEE000` and Green `#2A7350`; their shortcuts are `1` to `4`. Keep AppKit out of `DronaCore`.
+2. **Core custom color:** implement optional-`#`, three/six-digit, case-insensitive hex parsing to uppercase `#RRGGBB`; invalid input returns no value. Port the relative-luminance contrast rule for dark `#1A1300` versus white, including ties to dark. `Swatches.resolve(index:customColor:)` uses fixed indices 0 to 3 and compatibility index 8 for custom; an invalid custom selection resolves to Red. Port the color cases above before UI work.
+3. **Toolbar gestures:** build four single-select swatch controls with accessible color names and shortcut help. An AppKit-backed control (`NSViewRepresentable` when hosted in SwiftUI) handles `mouseUp` and `event.clickCount`: one click selects its fixed color; the second click opens the dialog initialized from that swatch. Avoid competing single/double SwiftUI gestures that open two dialogs. There is no separate custom-color cell, and choosing a custom value does not rewrite a fixed swatch.
+4. **Dialog ownership:** add an `@MainActor NativeColorDialogCoordinator` owned by the app, not recreated during SwiftUI body updates. It owns use of `NSColorPanel.shared`, configures RGB-capable controls with alpha disabled, and records the current pending color. Because the shared panel is reused, initialize its color and replace/clear the coordinator's callbacks for each opening. This intentionally supersedes the former prohibition on a native panel.
+5. **Confirmation:** provide explicit **Done** and **Cancel** controls using the panel's accessory view or an AppKit-managed confirmation surface. The color panel's ordinary change action only updates `pendingColor`; it must not modify the toolbar's current style. Done converts and commits the pending value once. Cancel, Escape and window-close discard it. Opening the chooser follows the swatch click, so cancellation does not undo an already-selected fixed swatch. Route all close paths through an idempotent `finish(confirmed:)` method.
+6. **Color conversion:** create the initial `NSColor` in sRGB. On Done, call `usingColorSpace(.sRGB)`, clamp/round RGB channels to bytes and format uppercase hex; do not persist localized color names or arbitrary display-P3 components. An unconvertible color must leave the last valid annotation color unchanged and keep the dialog usable. Alpha remains controlled by the annotation opacity setting, not the chooser.
+7. **Foreground and layers:** place the chooser on the toolbar's screen and above Drona's overlay/toolbar levels, using the existing window-order coordinator. Record the previous frontmost application and toolbar key eligibility before opening, allow the chooser to become key, and order it front. Restore previous panel configuration and focus after closing; do not accidentally make the drawing overlays key or stop the whole app when the shared color panel closes.
+8. **Input isolation:** suspend Carbon hotkeys and annotation input while the chooser is editing, using the same coordinated suspension mechanism as Settings/text entry. Resume the correct scopes in every success/cancel/error path without overwriting an outer suspension. Escape closes only the chooser, not Drawing; typed letters, digits, arrows and Space go to its controls rather than tool/color actions. Verify the panel delegate, target/action and Escape behavior against the pinned AppKit SDK on the Mac.
+9. **Style and persistence:** confirm through the existing toolbar color-selection action, copying color into subsequent immutable shapes only. Persist `customColor` as hex and `colorIndex: 8` when custom is selected; store indices 0 to 3 for fixed selections. Keep the latest custom value available when switching to a fixed color, rather than porting Windows' currently documented clearing behavior. Test older settings and reconcile shared schema/shortcut compatibility before shipping.
+10. **Shortcuts and themes:** display only the four active palette actions in the shortcut editor; retire legacy Color 5 to 8 entries safely when loading older settings. Theme changes affect toolbar/dialog chrome only. A custom color must remain identical across forced Light, Dark and System modes.
+11. **Automated checks:** XCTest the palette/default keys, parser and contrast cases, invalid custom fallback, confirm versus cancel/close, unchanged existing marks, and restart restoration. Use fake hotkey/window services to assert balanced suspension and restoration on Done, Cancel, Escape and conversion failure. UI tests cover one chooser per double-click, four controls, keyboard traversal and accessible labels.
+12. **Hands-on checks:** two screens at 1x/2x, chooser opened from horizontal/vertical toolbars, another app focused beneath the overlays, keyboard-only confirmation/cancellation, colors from each chooser mode, System theme changes and text input with `A`, `R`, `1`. Check real layer order and foreground restoration; record results in `docs/qa/records/`. Do not treat a Windows build or synthetic input as Mac acceptance evidence.
 
-**Do not proceed until:** the vectors pass, a custom-colored mark keeps its color after the custom color changes, and typing in the hex field never triggers a shortcut.
+**Key code (AppKit boundary, sketch):**
+
+```swift
+import AppKit
+
+func annotationHex(from color: NSColor) -> String? {
+  guard let rgb = color.usingColorSpace(.sRGB) else { return nil }
+  func channel(_ component: CGFloat) -> Int {
+    Int((min(1, max(0, component)) * 255).rounded())
+  }
+  return String(format: "#%02X%02X%02X",
+          channel(rgb.redComponent),
+          channel(rgb.greenComponent),
+          channel(rgb.blueComponent))
+}
+```
+
+**Mac completion gate:** chooser confirmation/cancellation, focus/scopes and custom-color persistence must pass on real Mac hardware. These Swift steps and sketches are planned work; no Mac implementation or tests have run yet.
+
+**Do not proceed until:** four-swatches/double-click/confirm/cancel behavior, normalized color restoration and unchanged committed marks are verified, and native dialog input never triggers drawing shortcuts. Windows gaps above must be resolved or explicitly accepted; macOS remains deferred.
 
 **Done when:** every acceptance item above passes and the Definition of Done in section 1.3 is ticked.
 
 ---
 
-### Scenario 31 · Select, move and delete a shape (setting)
+### Scenario 31 · Eraser: shape and pixel modes (setting)
+
+**Scope revision (2026-10-13):** Eraser replaces Select. The existing `SEL-1` planning ID/module and saved `Select`/`ToolSelect`/`shapeSelectionEnabled` identifiers are retained for compatibility, not as user-facing names. Selection, moving, resizing, a selection outline and a delete chip are no longer requirements. Both platform plans now target the two Eraser modes; macOS remains deferred.
 
 **ID:** `SEL-1` · **Module:** SEL · **Size:** W: L / M: L · **Builds on:** Scenarios 4, 6, 12, 13, 17, 19
 
-**Goal:** An optional **Select tool** that picks a committed shape, moves it and deletes it, controlled by the setting **Allow selecting and moving shapes** (Settings > Drawing, default **Off**) (Spec 3.2a, rules `C-SEL-1` to `C-SEL-5`). Final-feature-set scenario. Resizing, rotating, re-styling, copy/paste and multi-select are **not** part of it.
+**Goal:** An optional **Eraser** after Text, controlled by **Enable Eraser tool** (Settings > Drawing, default **Off**) and activated by **E** in Drawing scope. Right-click offers exactly **Erase by Shape** and **Erase by Pixel**, with a leading check mark on the selected mode. Whole-shape deletion is the default; pixel mode removes only ink under a circular trail. Final-feature-set scenario.
+
+**Windows implementation status (2026-10-13):** both modes, live setting-controlled toolbar visibility, exclusive menu checks, `E` cursor/shortcut mapping, mode persistence, transparent pixel cutouts and Undo/Redo are implemented. Release build, 29 focused WPF tests and 149 Core tests passed in the latest eraser validation; pixel tests include all five tools and exports at 100%/150%. These runs are not full hands-on certification. Real mixed-DPI input, shortcut scoping, layer order and 2,000-shape erasing performance remain to be checked. Existing unrelated legacy fifth-swatch golden-image failures remain outside this scenario's implementation work.
 
 **Acceptance (both apps):**
 
-- **Given** the setting is Off (default), **then** there is no Select tool in the toolbar, no Select or Delete shortcut rows, nothing registered for them, and drawing behaves exactly as before (`C-SEL-1`).
-- **Given** the setting is On, **then** a sixth tool, **Select**, appears after Text (default key `S`, Drawing scope).
-- **Given** the Select tool, **when** the user presses on a shape's stroke (arrow shaft or head, rectangle or ellipse outline, pen path, or a text shape's bounds) within the tolerance, **then** the **topmost** such shape is selected and shown with a dashed outline and a small delete chip (`C-SEL-2`). **Given** a press on empty space, **then** the selection clears and nothing is drawn.
-- **Given** a drag that starts on a shape, **then** the shape is selected and follows the pointer; it stays on its display and at least 24 DIP of its bounds stay inside it; **when** released, **then** exactly **one** undo step exists; Undo puts it back; its style and size never change (`C-SEL-3`).
-- **Given** a selected shape, **when** the user presses Delete (`Delete` on Windows, `Backspace` on macOS) or clicks the delete chip, **then** it is removed; Undo restores it at its **original z-order position** (`C-SEL-4`).
-- **Given** a selection, **when** `Esc` is pressed, **then** the selection clears and the app stays in Drawing; **when** nothing is selected, **then** `Esc` exits Drawing as before (`C-SEL-5`). The selection also clears on tool change, leaving Drawing, Undo, Redo and Clear all.
-- **Given** the setting is turned Off while Select is active or a shape is selected, **then** the tool falls back to Arrow, the selection clears, and the Select UI disappears; earlier move and delete steps stay undoable.
-- **Given** 2,000 shapes, **then** finding the shape under the pointer takes under 5 ms; dragging stays within one frame.
-- **Given** an export, **then** the outline and the delete chip are never in the image.
-- **Given** `hit-testing.json`, `move-clamp.json` and the extended `history-sequences.json`, **then** both apps produce the same results.
+- **Given** the setting is Off, **then** Eraser is hidden. Turning it On shows Eraser immediately after Text without restarting; turning it Off while Eraser is active falls back to Arrow. Ordinary drawing remains available.
+- **Given** Eraser, **when** it is right-clicked, **then** the menu contains only **Erase by Shape** and **Erase by Pixel**. Exactly one entry has a leading check mark; choosing the checked entry does not leave both unchecked. Shape is the initial default; `eraserMode` remembers the choice across restarts.
+- **Given** **Erase by Shape**, **when** the user left-clicks a hit shape, **then** only the topmost hit shape is removed immediately. A held left-button drag removes encountered shapes. Each removal is individually undoable; Undo restores the original shape and z-order. Empty space creates no mark, and mouse release must not erase an overlapping second shape on the same click.
+- **Given** **Erase by Pixel**, **then** a 20-DIP circular eraser removes only intersecting ink, including ink in overlapping shapes beneath the trail. Connected round-ended segments fill the distance between pointer samples, so a fast drag leaves no sampling gaps.
+- **Given** pixel erasing, **then** cutouts are transparent, not white or background-colored paint. Arrow, Rectangle, Ellipse, Pen and Text retain their IDs, styles, order and un-erased geometry; their remaining ink previews live.
+- **Given** a completed pixel gesture, **then** one Undo restores all ink changed by that gesture and Redo reapplies it. A gesture through empty space or an unfilled shape's empty interior records no history entry. Cancelling an unfinished pixel gesture, changing tools or suspending input restores its preview changes.
+- **Given** an erase on display A, **then** display B is untouched. A mark drawn later over an erased area is not affected by earlier eraser segments.
+- **Given** an export, **then** the same pixel cutouts reveal the captured background at the display's scale; the eraser circle and menu are not exported.
+- **Given** the default shortcut, **then** `E` activates Eraser in Drawing scope. Existing default `S` migrates to `E`; custom non-`S` or unassigned bindings are retained. The old Delete-selected shortcut is unassigned and has no editor row.
+- **Given** native pointer input, shortcut scope changes and 2,000 shapes, **then** responsiveness and non-hijacking of other apps' keys must be verified on hardware. Toolbar hiding alone does not prove that the Eraser shortcut is unregistered while its setting is Off; this remains a scoping check.
 
-**Vectors** (`hit-testing.json`, excerpt; tolerance = `6 + weight / 2` DIP; ellipse = polyline of 64 segments; pen = polyline through the kept points):
+**Shape-mode hit-test examples** (`hit-testing.json`, existing selection-era examples retained as a port reference; verify against the implemented hit tester rather than assuming all examples are certified):
 
 ```json
 {
   "tolerance": { "base": 6, "perHalfWeight": 1 },
   "cases": [
-    { "shapes": [ { "id": "a1", "type": "arrow", "start": [100,100], "end": [200,100], "weight": 4 } ],
-      "point": [150,104], "expect": "a1" },
-    { "shapes": [ { "id": "a1", "type": "arrow", "start": [100,100], "end": [200,100], "weight": 4 } ],
-      "point": [150,110], "expect": null },
-    { "shapes": [ { "id": "r1", "type": "rect", "x": 100, "y": 100, "w": 100, "h": 50, "weight": 4 } ],
-      "point": [150,125], "expect": null },
-    { "shapes": [ { "id": "r1", "type": "rect", "x": 100, "y": 100, "w": 100, "h": 50, "weight": 4 } ],
-      "point": [104,125], "expect": "r1" },
-    { "shapes": [ { "id": "e1", "type": "ellipse", "x": 100, "y": 100, "w": 100, "h": 50, "weight": 4 } ],
-      "point": [150,100], "expect": "e1" },
-    { "shapes": [ { "id": "p1", "type": "pen", "points": [[0,0],[100,0],[100,100]], "weight": 2 } ],
-      "point": [105,50], "expect": "p1" },
-    { "shapes": [ { "id": "r1", "type": "rect", "x": 100, "y": 100, "w": 100, "h": 100, "weight": 4 },
-                  { "id": "r2", "type": "rect", "x": 100, "y": 100, "w": 100, "h": 100, "weight": 4 } ],
-      "point": [100,150], "expect": "r2" },
-    { "shapes": [ { "id": "t1", "type": "text", "bounds": [10,10,80,24] } ],
-      "point": [50,20], "expect": "t1" }
+    {
+      "shapes": [
+        {
+          "id": "a1",
+          "type": "arrow",
+          "start": [100, 100],
+          "end": [200, 100],
+          "weight": 4
+        }
+      ],
+      "point": [150, 104],
+      "expect": "a1"
+    },
+    {
+      "shapes": [
+        {
+          "id": "a1",
+          "type": "arrow",
+          "start": [100, 100],
+          "end": [200, 100],
+          "weight": 4
+        }
+      ],
+      "point": [150, 110],
+      "expect": null
+    },
+    {
+      "shapes": [
+        {
+          "id": "r1",
+          "type": "rect",
+          "x": 100,
+          "y": 100,
+          "w": 100,
+          "h": 50,
+          "weight": 4
+        }
+      ],
+      "point": [150, 125],
+      "expect": null
+    },
+    {
+      "shapes": [
+        {
+          "id": "r1",
+          "type": "rect",
+          "x": 100,
+          "y": 100,
+          "w": 100,
+          "h": 50,
+          "weight": 4
+        }
+      ],
+      "point": [104, 125],
+      "expect": "r1"
+    },
+    {
+      "shapes": [
+        {
+          "id": "e1",
+          "type": "ellipse",
+          "x": 100,
+          "y": 100,
+          "w": 100,
+          "h": 50,
+          "weight": 4
+        }
+      ],
+      "point": [150, 100],
+      "expect": "e1"
+    },
+    {
+      "shapes": [
+        {
+          "id": "p1",
+          "type": "pen",
+          "points": [
+            [0, 0],
+            [100, 0],
+            [100, 100]
+          ],
+          "weight": 2
+        }
+      ],
+      "point": [105, 50],
+      "expect": "p1"
+    },
+    {
+      "shapes": [
+        {
+          "id": "r1",
+          "type": "rect",
+          "x": 100,
+          "y": 100,
+          "w": 100,
+          "h": 100,
+          "weight": 4
+        },
+        {
+          "id": "r2",
+          "type": "rect",
+          "x": 100,
+          "y": 100,
+          "w": 100,
+          "h": 100,
+          "weight": 4
+        }
+      ],
+      "point": [100, 150],
+      "expect": "r2"
+    },
+    {
+      "shapes": [{ "id": "t1", "type": "text", "bounds": [10, 10, 80, 24] }],
+      "point": [50, 20],
+      "expect": "t1"
+    }
   ]
 }
 ```
 
-(Text bounds depend on the platform's font measuring, so the vector passes the measured bounds in; each app tests its own measuring separately with a tolerance.)
+(Text measurements differ by platform. These examples concern whole-shape hits only. Pixel-mode acceptance is checked with actual rendered pixels and remaining-ink geometry; `move-clamp.json` is no longer an Eraser gate.)
 
 #### Windows (WPF)
 
-**Touches:** `Drona.Core/Domain/Geometry/ShapeHitTester.cs`, `ShapeTranslator.cs`, `Drona.Core/Domain/History` (`MoveShapeCommand`, `DeleteShapeCommand`), `Drona.Core/Application/SelectionController.cs`, `Drona.Core/Domain/Input` (new actions), `Drona.Wpf/Overlay/SelectionLayer.cs`, `Drona.Wpf/Rendering/AnnotationCanvas.cs` (route input), `Drona.Wpf/Toolbar` (Select tool button), `Drona.Wpf/Settings/DrawingView.xaml`.
+**Touches:** `Drona.Core/Application/{ToolController,SelectionController}.cs`, `Drona.Core/Domain/Shapes/Shape.cs`, `Drona.Core/Domain/History/{DeleteShapeCommand,ErasePixelsCommand}.cs`, `Drona.Core/Domain/Input/DefaultShortcuts.cs`, `Drona.Core/Application/Settings/AppSettings.cs`, `Drona.Wpf/Rendering/{AnnotationCanvas,ShapeRenderer,ShapeVisualHost}.cs`, `Drona.Wpf/Toolbar`, `Drona.Wpf/Overlay/CursorIndicator.xaml.cs`, `Drona.Wpf/Settings/{SettingsWindow.xaml,ShortcutEditorViewModel.cs}`, `Drona.Wpf/Composition/SettingsBinding.cs`, `shared/schemas/settings.schema.json`.
 
-**Implementation plan:**
+**Current implementation:**
 
-1. Core `ShapeHitTester.HitTest(shapes /* in z-order */, point, ITextBounds)`: scan from the top (last drawn) down; a cheap bounding-box test first, then exact distance: point-to-segment for the arrow (shaft and the two head edges), distance to the four edges for the rectangle, distance to a 64-segment polyline for the ellipse, distance to the kept-point polyline for the pen, and the measured bounds inflated by 4 DIP for text. Unfilled shapes are **not** selectable from their inside (otherwise they would block the shapes beneath). Tolerance `6 + weight / 2`.
-2. `ShapeTranslator.Translate(shape, delta)` returns a new immutable shape (arrow: both ends; rectangle and ellipse: origin; pen: every point; text: origin). Style is copied untouched (`C-TOOL-5`). `MoveClamp.Clamp(bounds, delta, displayBounds, minVisible: 24)` is pure and covered by `move-clamp.json`.
-3. Commands: `MoveShapeCommand(store, displayId, shapeId, delta)` and `DeleteShapeCommand(store, displayId, shape, index)` (the index is what restores the z-order). Both go through `UndoCoordinator.Execute`.
-4. `SelectionController` (Core): `PointerDown`, `PointerMove` (accumulates the clamped delta, no commit), `PointerUp` (one `MoveShapeCommand` if the delta is not zero), `Clear()`, `DeleteSelected()`, `HasSelection`, `Changed`. It holds the shape **id** and display id, never a reference.
-5. `ToolType.Select`. `ToolController` ignores Select; `AnnotationCanvas` sends pointer events to `SelectionController` when the tool is Select. The tool is unavailable while `AppState.ShapeSelectionEnabled` is false.
-6. Rendering: during a drag apply a `TranslateTransform` to that shape's `DrawingVisual` (no rebuild per mouse move); on release replace the visual once with the committed geometry. `SelectionLayer` is a separate `DrawingVisual` above the shapes and below the cursor chip: a 1 px dashed outline in `accent` around the shape's bounds inflated by 6 DIP, plus the **delete chip** (a 32 x 32 button at the outline's top-right, clamped into the display; Design 4.19). Hit-testing stays in Core: the visual host keeps `IsHitTestVisible = false` (Spec 5.4.2).
-7. Cursor: `Cursors.SizeAll` over a selectable shape and while dragging; the system arrow elsewhere (throttle the hit test on mouse move).
-8. Shortcuts (Scenario 13 and 14): `AppAction.ToolSelect` (default `S`, Drawing scope, registered only while the setting is On) and `AppAction.DeleteSelected` (default `Delete`, Drawing scope, **registered only while a shape is selected** so it can never take the key from another app or from text typing). The editor lists both rows only while the setting is On. Add both to `shortcuts.json` (defaults and a duplicate case).
-9. `Esc`: the handler checks `SelectionController.HasSelection` first; if true it clears the selection and consumes the key, otherwise the normal `Escape` event goes to `ModeController` (`C-SEL-5`; `mode-transitions.json` is unchanged).
-10. Settings (Scenario 19 Drawing section): switch **Allow selecting and moving shapes**, stored as `shapeSelection` (default false). Turning it off calls `AppState.SetShapeSelection(false)`: tool to Arrow, selection cleared, hotkeys unregistered.
-11. Extend `history-sequences.json` with `move` and `delete` steps (shape ids and positions after each step, including the z-order restore), add `hit-testing.json` and `move-clamp.json`.
-12. Tests: vectors, controller (select, drag, one undo step, Esc rules, setting off), 2,000-shape performance, registration counts (the self-check of Spec 3.13 expects `DeleteSelected` only with a selection), tags `C-SEL-1` to `C-SEL-5`.
-13. Hands-on: overlapping shapes (topmost wins), drag toward the display edge on two monitors, delete and undo, `Delete` typed in another app while only Select is active (must not be hijacked), screen share (outline visible to viewers is fine).
+1. `ToolbarWindow` builds one Eraser radio button after Text using `ToolbarIcons.Eraser`. Its visibility follows `ToolbarViewModel.ShapeSelectionEnabled` live; disabling the setting while active selects Arrow. The Settings checkbox is **Enable Eraser tool**. Eraser has no old tool-options flyout.
+2. The button's WPF `ContextMenu` contains two checkable `MenuItem`s: **Erase by Shape** and **Erase by Pixel**. Click/open/property-change handlers keep exactly one item checked. `ToolbarViewModel.EraserMode` updates the shared `ToolController.EraserMode`.
+3. Shape mode routes left-click/drag hits through the existing per-display `SelectionController.PointerDown` and `DeleteSelected`, using `DeleteShapeCommand` and the original list index. It does not expose selection/move UI. The ordinary drawing-only `ToolController.BeginDrag` is never used for Eraser.
+4. `Shape` stores immutable `ErasedSegments`; each `ErasedSegment` has `Start`, `End` and `Radius`. Pixel mode uses radius 10 DIP, a disk for a tap and a round-ended capsule for each movement segment. The gesture captures its chosen mode at pointer-down.
+5. `ShapeRenderer.RemainingInk` derives filled geometry, widened stroke geometry and glyph geometry, then subtracts existing cutouts for accurate pixel hits. Intersections affect all touched shapes on the current display, not just the topmost one. Bounding-box checks alone are insufficient for empty interiors; clipped WPF visual hit tests were insufficient for trails beginning in an old hole.
+6. `AnnotationCanvas` retains original affected shapes, updates immutable replacements for live preview, and displays a non-hit-testable 20-DIP ring. On release it submits one `ErasePixelsCommand` containing before/after shapes. Cancel, capture loss, tool change or input suspension restores the originals. Empty gestures create no command; existing shape-mode deletions are not rolled back on capture loss.
+7. `ShapeRenderer.Draw` subtracts cutout geometry with transparent clipping rather than painting a background color. `ShapeVisualHost` redraws changed shapes inside their existing `DrawingVisual`, preserving order. `WpfExportCompositor` uses the same renderer, so cutouts reveal the original captured background and do not affect future marks.
+8. `AppAction.ToolSelect` remains the serialized/internal compatibility action, displayed as **Eraser**, default `E`; `CursorIndicator` maps the legacy `Tool.Select` value without throwing. Settings normalization migrates the old default `S` to `E`, retains other/unassigned Eraser bindings and clears obsolete `DeleteSelected` bindings; that action has no shortcut-editor row.
+9. `AppSettings`/`SettingsBinding` persist the existing `shapeSelectionEnabled` switch and `eraserMode` (`Shape` or `Pixel`, default `Shape`). Mode changes do not reset completed history. The schema defines `eraserMode`; general legacy tool/schema compatibility and Off-setting shortcut registration still require reconciliation/verification.
+10. Tests cover exclusive check marks, mode restart, live tool visibility, topmost deletion/z-order Undo, transparent cutouts on all five shape kinds, continuous trails, one-step pixel Undo/Redo, cancellation/suspension, empty interiors, display isolation, future marks and exports at 100%/150%. Hands-on gates: two displays, right-click menu placement/checks, `E`/Off-setting scopes, captured input at edges, screen sharing, and performance with 2,000 shapes.
+
+**Contract note:** the old `C-SEL-*` selection/move rules do not describe Eraser anymore. Spec/design/parity references and contract tags/vectors need an explicit Eraser reconciliation before full certification; retaining the planning ID is not proof that the old rules pass.
 
 #### macOS (Swift)
 
-**Touches:** same Core files under `DronaCore`; `DronaAnnotator/Overlay/SelectionLayer.swift`, `CanvasView.swift` (route input), `DronaAnnotator/Toolbar`, `DronaAnnotator/Settings/DrawingView.swift`.
+**Status:** deferred; the following is the revised port plan, not completed Mac functionality.
+
+**Touches (proposed Mac files):** `macos/DronaCore/Sources/DronaCore/Domain/Shapes/{Shape,ErasedSegment}.swift`, `.../Domain/History/{DeleteShapeCommand,ErasePixelsCommand}.swift`, `.../Application/EraserController.swift`, `.../Application/Settings/AppSettings.swift`, `macos/DronaAnnotator/Overlay/{CanvasView,ShapeLayerFactory,EraserMaskRenderer}.swift`, `.../Toolbar/EraserButton.swift`, `.../Settings/DrawingView.swift`, `.../Platform/{CarbonHotkeyService,SettingsStore}.swift`, `.../Overlay/LayerExportCompositor.swift`, Core/history/pixel/UI tests.
 
 **Implementation plan:**
 
-1. Same Core types and vectors (`accuracy` 0.01 for geometry).
-2. Drag: move the shape's layer with `CATransaction.setDisableActions(true)` and `layer.position`; on release rebuild the layer once from the committed shape.
-3. `SelectionLayer`: a `CAShapeLayer` with `lineDashPattern` in `accent`, plus the delete chip as a small `NSButton` subview of the canvas view; the cursor is `NSCursor.openHand` over a shape and `closedHand` while dragging.
-4. Carbon registration: `ToolSelect` default `S`; `DeleteSelected` default `Backspace` (the key labeled delete; `kVK_Delete`), registered only while a selection exists. Text typing and other apps are never affected.
-5. `Esc`, settings switch, history commands and tests as on Windows. Hands-on: Retina and non-Retina, two displays.
+1. **Core state:** define `EraserMode: String, Codable, Sendable` with serialized values `Shape` and `Pixel`; older settings default to Shape. Keep `shapeSelectionEnabled` default false and compatibility `Select`/`ToolSelect` values for stored tool/action IDs, while all UI labels say **Eraser**. Define value-type `ErasedSegment` with display-local start/end points and radius, and an erasure-segment array on each shape. Core must not import AppKit or Core Animation.
+2. **Settings and visibility:** bind **Enable Eraser tool** in Drawing settings to the app model. Show one Eraser button after Text when enabled; hide it immediately when disabled. Disabling an active Eraser cancels any unfinished pixel preview and selects Arrow. Save `eraserMode` and the enable switch through the existing debounced settings writer, without resetting completed history.
+3. **Context menu:** give `EraserButton` an AppKit-backed secondary-click/control-click handler opening an `NSMenu` with exactly **Erase by Shape** and **Erase by Pixel**. Both items call one mode-selection action; use `NSMenuItem.state` `.on`/`.off` from model state when opening and after changes. Selecting the active entry keeps it checked, never toggles to no selection. Do not use a selection-tool options panel or add Delete-selected to this menu.
+4. **Shortcut wiring:** register compatibility action `ToolSelect` as default `E` in Drawing scope only while Eraser is enabled. Migrate the old default `S` to `E`, retain other explicit/unassigned bindings, and clear obsolete Delete-selected assignments/editor rows. Update the cursor chip to the current Eraser binding. Recompute registration on settings/mode changes, not solely when showing the toolbar; another app must receive `E`, Delete and Backspace whenever Drona is not entitled to those keys.
+5. **Pointer routing:** `CanvasView.mouseDown` handles primary-button Eraser input without calling drawing-only shape creation; `mouseDragged` follows the gesture and `mouseUp` completes it. Convert `event.locationInWindow` with the view's local conversion, then normalize to the same top-left display coordinates used by shapes. Capture display/surface ID and mode at gesture start. Keep right-click/control-click out of destructive input, and retain the existing first-click/non-activating overlay behavior.
+6. **Shape mode:** scan committed shapes from topmost down using their stroked/filled arrow, outline, smoothed-pen or text hit geometry. Execute `DeleteShapeCommand` for the first hit, preserving shape value, display/surface ID and original list index. Held primary dragging repeats hits; each removed shape has its own undo entry. Mouse-up must not hit again and delete an underlying overlapping shape after a stationary click. Empty interiors create no command. Remove the old selection outline, moving and delete-chip workflow from this port.
+7. **Pixel geometry:** use radius 10 logical points (20-point diameter, equivalent to 20 Windows DIP). A tap adds a disk; movement adds a capsule between previous and current points, with round caps. Broad-phase bounds reject distant shapes; exact intersection must use rendered filled ink, widened stroked paths and laid-out text glyph paths after prior cutouts. Do not hit-test unfilled interiors or text bounding boxes as if they were solid ink. Use the same pen smoothing and text layout as normal rendering.
+8. **Transparent masks:** create `EraserMaskRenderer` at the AppKit/Core Graphics boundary. For each affected shape container, produce an alpha mask with retained areas opaque and the union of eraser disks/capsules cleared. Apply it to that shape's existing `CALayer` container, preserving z-order, shape style and group opacity. Rebuild masks at the current backing scale with correctly aligned local bounds/origin; do not put a global eraser overlay above all shapes or paint white. Prior masks belong only to shapes that existed and were hit during those gestures.
+9. **Live preview and cursor:** update immutable shape replacements and masks inside a `CATransaction` with implicit actions disabled. Display a 20-point outline following the actual erase center; its view/layer must not intercept events and must hide when the pointer leaves, the mode changes, input is suspended or Drawing ends. At 1x/2x, scale mask pixels, not stored points. Marks behind the cutout must reveal the frozen/live background or whiteboard beneath.
+10. **Gesture history:** an `@MainActor EraserController` records each affected shape's original value once per pixel gesture, preserving IDs/order. Apply segment additions for preview. On release, submit one `ErasePixelsCommand` with before/after values for every changed shape; Undo/Redo replace those values in their existing indices. Skip gestures with no remaining-ink intersection. Cancel restores before-values without committing a history entry; shape-mode deletions already committed remain individually undoable.
+11. **Cancellation and lifecycle:** route Escape while a pixel gesture is active, tool change, disable-switch, input suspension, view/window teardown and display removal through one cancellation path. Restore preview ink before releasing mask/gesture references. Do not cancel merely on mouse exit while a valid primary drag continues; AppKit must continue tracking the drag until release or an actual interruption. After gesture cancellation, normal mode-controller Escape behavior may resume.
+12. **History integration:** initially use global screen history from Scenario 4. When Scenario 32/34 is implemented, tag eraser commands with the affected display/surface and route them to that display's history or the board's own history; never combine marks from another display/surface into the gesture. Reset/clear/Undo during an unfinished gesture must cancel its preview first to prevent stale shape restoration.
+13. **Export:** have `LayerExportCompositor` use the same per-shape masks in its isolated render tree, at output scale 1x/2x. Avoid exporting cursor/context-menu layers or the original unmasked shape rendering. Verify erased pixels reveal the capture's original opaque colors (or the board's white background), retained ink keeps its group opacity, and later marks across a hole are fully visible. Board routing remains dependent on Scenario 34, not a claim it already exists.
+14. **Automated checks:** XCTest defaults, compatibility migration, mode persistence, exclusive menu states, default-Off behavior and registration counts with fake services. History tests cover topmost overlap, original z-order restoration, one pixel command per gesture, Redo, no-op interiors, cancellation and per-display isolation. Render bitmap tests for all five tools at 1x/2x assert alpha zero in erased ink, retained alpha/color outside the trail, no gaps between widely separated samples, correct overlap erasure, future marks and identical exported cutouts.
+15. **Hands-on checks:** actual secondary-click/control-click and leading ticks; primary drag across the window/display edge; mixed Retina/non-Retina pointer alignment; `E` from another app in all modes with the setting On/Off; cancellation on a dialog/mode change; Undo/Redo after erasing overlap and text; export/paste transparency; screen-share visibility; 2,000-shape responsiveness and mask-memory recovery. Record the hardware/results in `docs/qa/records/`, update parity/contract documentation and do not mark the Mac scenario complete before these pass.
 
-**Do not proceed until:** the hit-test and clamp vectors pass, one drag equals one undo step, Undo of a delete restores the z-order, and `Delete` or `Backspace` is never intercepted when nothing is selected.
+**Key code (Swift/Core Graphics boundary, sketches):**
+
+```swift
+enum EraserMode: String, Codable, Sendable {
+  case shape = "Shape"
+  case pixel = "Pixel"
+}
+```
+
+```swift
+import CoreGraphics
+
+func clearEraserSegment(in mask: CGContext,
+             start: CGPoint, end: CGPoint, radius: CGFloat) {
+  mask.saveGState()
+  defer { mask.restoreGState() }
+  mask.setBlendMode(.clear)
+  if start == end {
+    mask.fillEllipse(in: CGRect(x: start.x - radius,
+                   y: start.y - radius,
+                   width: radius * 2, height: radius * 2))
+  } else {
+    mask.setLineCap(.round)
+    mask.setLineWidth(radius * 2)
+    mask.beginPath()
+    mask.move(to: start)
+    mask.addLine(to: end)
+    mask.strokePath()
+  }
+}
+```
+
+Initialize a dedicated alpha-capable mask bitmap opaque before clearing segments; pass points transformed into the mask's local coordinates. Never run `.clear` against the composited desktop/background itself. Render the mask at the target backing scale, apply it to the individual shape container, and verify Core Animation mask orientation on a Mac.
+
+**Mac completion gate:** the two check-marked modes, `E` scoping, transparent per-shape masks, gesture history/cancellation, 1x/2x exports and hardware checks must pass. File names and API sketches above describe planned implementation only; no Swift app changes or Mac tests are performed by this roadmap edit.
+
+**Do not proceed until:** both menu modes and their leading checks work; shape deletion restores z-order on Undo; pixel erasure is transparent and continuous with one Undo step per gesture; export/persistence tests pass; and real input, shortcut scope and performance checks are recorded. Spec/parity reconciliation remains required. macOS remains deferred.
 
 **Done when:** every acceptance item above passes and the Definition of Done in section 1.3 is ticked.
 
@@ -2036,7 +2218,7 @@ public static string For(string hex)
 - **Given** the setting is On, **when** Clear all runs, **then** it clears **only the target display** and is one undo step for that display; the button's tooltip reads "Clear this display" while the setting is On.
 - **Given** the user changes the setting, **then** Undo and Redo history is **reset** on every display (the marks stay on screen) and a message says so (`C-HIST-7`, M13).
 - **Given** a display is unplugged and replugged, **then** its marks and its own history return with it (`C-HIST-5` extended).
-- **Given** the Select tool is enabled (Scenario 31), **then** move and delete steps belong to the display of the shape.
+- **Given** Eraser is enabled (Scenario 31), **then** whole-shape deletions and pixel-erasure gestures belong to the display of the affected shapes.
 - **Given** the toolbar, **then** the Undo, Redo and Clear all enabled states reflect the toolbar's display while the setting is On.
 
 **Vector** (`history-sequences.json`, new case; `target` names the display the action applies to):
@@ -2072,7 +2254,7 @@ public static string For(string hex)
 
 **Implementation plan:**
 
-1. Add `IReadOnlySet<string> DisplayIds { get; }` to `IHistoryCommand`; `CommitShapeCommand`, `MoveShapeCommand` and `DeleteShapeCommand` return their one display; the global `ClearAllCommand` returns every display it cleared; new `ClearDisplayCommand(store, displayId)`.
+1. Add `IReadOnlySet<string> DisplayIds { get; }` to `IHistoryCommand`; `CommitShapeCommand`, `DeleteShapeCommand` and `ErasePixelsCommand` return their one display; the global `ClearAllCommand` returns every display it cleared; new `ClearDisplayCommand(store, displayId)`.
 2. `UndoCoordinator` keeps **one ordered list** plus the redo stack and gets `bool PerDisplay`. Global mode is unchanged. In per-display mode: `Undo(displayId)` takes the **last command whose `DisplayIds` contains** that display; `Redo(displayId)` takes the top-most redo entry for that display; `Execute` clears only that display's redo entries and trims that display's commands to 200; `CanUndo(displayId)` and `CanRedo(displayId)` answer per display. `SetPerDisplay(bool)` clears both lists and raises `Changed`.
 3. `UndoTargetResolver.Resolve(pointerDisplayId?, toolbarDisplayId)` (pure, tested). In Interop add `IPointerLocator` (`GetCursorPos`, then `MonitorFromPoint`, then the stable display id); the hotkey handler calls the resolver; the toolbar view model always passes its own display.
 4. Per-display `Clear all`: `ToolbarViewModel` and the shortcut handler create `ClearDisplayCommand` when the setting is On, `ClearAllCommand` otherwise; the tooltip text switches.
@@ -2154,7 +2336,7 @@ public static string For(string hex)
 - **Given** the toolbar in a Drawing state, **then** a **Whiteboard** button is in the mode group. **When** it is clicked with two or more displays, **then** a chooser lists every connected display by its friendly name (with "Primary" and "Toolbar is here" hints); **when** the user picks one, **then** a whiteboard opens on **that display only** (`C-WB-1`). With one display the board opens at once.
 - **Given** a board is open, **then** the button shows the active (amber) state; clicking it opens the same chooser with the current display checked and a **Close whiteboard** item; choosing another display **moves** the board there (only one board exists at a time, `C-WB-2`).
 - **Given** a board, **then** it is an opaque white surface exactly covering that display's overlay, beneath the marks; no screen capture, frozen background or live background runs for that display; other displays keep their mode.
-- **Given** marks drawn on the board, **then** they belong to the board, not to the screen layer. **While a board is open** Undo, Redo and Clear all act on **the board's own history** (depth 200) regardless of the per-display setting (`C-WB-3`). The Select tool, if enabled, works on board shapes.
+- **Given** marks drawn on the board, **then** they belong to the board, not to the screen layer. **While a board is open** Undo, Redo and Clear all act on **the board's own history** (depth 200) regardless of the per-display setting (`C-WB-3`). Eraser, if enabled, supports both shape and pixel modes on board shapes, with pixel cutouts revealing the white board.
 - **Given** the user toggles click-through (the eye), **then** the board is **hidden** (content kept) so the screen is usable, and returns when drawing resumes. **Given** Esc, Hide toolbar or Quick Annotate off (Background), **then** the board is **closed**; opening a board on that display again in the same session restores its marks (`C-WB-4`). Nothing is ever saved to disk.
 - **Given** the board's display is unplugged, **then** the board closes with a message and its marks return when the display returns (`C-WB-5`); the toolbar moves to the primary display as before.
 - **Given** Save or Copy screenshot while a board is open on a display, **then** the image for that display is the white board plus its marks, with no screen capture and no permission needed (`C-WB-6`).
@@ -2166,13 +2348,36 @@ public static string For(string hex)
 ```json
 {
   "steps": [
-    { "op": "open", "display": "B",       "after": { "board": "B", "visible": true,  "mode": "Drawing" } },
-    { "op": "commit", "display": "B", "id": "w1", "after": { "boardShapes": { "B": ["w1"] }, "screenShapes": { "B": [] } } },
-    { "op": "toggleClickThrough",        "after": { "board": "B", "visible": false, "mode": "ClickThroughWithToolbar" } },
-    { "op": "toggleClickThrough",        "after": { "board": "B", "visible": true,  "mode": "Drawing" } },
-    { "op": "escape",                    "after": { "board": null, "mode": "Background" } },
-    { "op": "open", "display": "B",       "after": { "board": "B", "visible": true, "boardShapes": { "B": ["w1"] } } },
-    { "op": "open", "display": "A",       "after": { "board": "A", "visible": true } }
+    {
+      "op": "open",
+      "display": "B",
+      "after": { "board": "B", "visible": true, "mode": "Drawing" }
+    },
+    {
+      "op": "commit",
+      "display": "B",
+      "id": "w1",
+      "after": { "boardShapes": { "B": ["w1"] }, "screenShapes": { "B": [] } }
+    },
+    {
+      "op": "toggleClickThrough",
+      "after": {
+        "board": "B",
+        "visible": false,
+        "mode": "ClickThroughWithToolbar"
+      }
+    },
+    {
+      "op": "toggleClickThrough",
+      "after": { "board": "B", "visible": true, "mode": "Drawing" }
+    },
+    { "op": "escape", "after": { "board": null, "mode": "Background" } },
+    {
+      "op": "open",
+      "display": "B",
+      "after": { "board": "B", "visible": true, "boardShapes": { "B": ["w1"] } }
+    },
+    { "op": "open", "display": "A", "after": { "board": "A", "visible": true } }
   ]
 }
 ```
@@ -2187,7 +2392,7 @@ public static string For(string hex)
 2. `HistoryRouter` decides which coordinator the Undo, Redo and Clear commands use: the open and visible board's coordinator if there is one, else the screen coordinator (global or per-display, Scenario 32). Toolbar enable states and shortcuts both go through it.
 3. `ModeController`: add the rules of `C-WB-4` through `IModeEffects.SetWhiteboardVisible(displayId, visible)`: visible in `Drawing` only; hidden in `ClickThroughWithToolbar`; closed on the way to `Background`. `whiteboard.json` drives a runner test, plus an `Open` request that is ignored in `QuickDrawing` and `Background`.
 4. Overlay: each `OverlayWindow` has **two** `ShapeVisualHost` elements (screen and board) and a `WhiteboardLayer` (a solid `#FFFFFF` rectangle from `tokens.json`, `board.background`); toggling visibility swaps them instantly with no rebuild. `FrozenBackgroundService` skips the board display and releases its bitmap if the board opens after the capture. The input gate treats a board display as always ready.
-5. Toolbar: `WhiteboardButton` (icon `edit_square`) in the mode group; `DisplayChooserPanel` is shown **inside the toolbar window** like the color picker panel of Scenario 30 (no separate popup window), listing `IDisplayService.GetDisplays()` by friendly name.
+5. Toolbar: `WhiteboardButton` (icon `edit_square`) in the mode group; `DisplayChooserPanel` is shown **inside the toolbar window** (no separate popup window), listing `IDisplayService.GetDisplays()` by friendly name. This chooser is distinct from Scenario 30's native color dialog.
 6. Hot-plug (Scenario 26): on removal of the board's display call `Close(keepContent: true)` and show M15; the board store entry is never deleted.
 7. Export (Scenario 23 and 33): `ExportService.ComposeAsync(display)` checks the board state; for a board display it skips capture and the compositor fills white, then draws the board's shapes.
 8. Tests: the runner for `whiteboard.json`; `HistoryRouter` (board versus screen, per-display on and off); export golden image of a board; hot-plug; tags `C-WB-1` to `C-WB-6`.
@@ -2235,13 +2440,55 @@ public static string For(string hex)
 ```json
 {
   "cases": [
-    { "frozen": true,  "live": false, "board": false, "liveAvailable": true,  "expect": "Frozen" },
-    { "frozen": false, "live": false, "board": false, "liveAvailable": true,  "expect": "Transparent" },
-    { "frozen": true,  "live": true,  "board": false, "liveAvailable": true,  "expect": "Live" },
-    { "frozen": false, "live": true,  "board": false, "liveAvailable": true,  "expect": "Live" },
-    { "frozen": true,  "live": true,  "board": false, "liveAvailable": false, "expect": "Frozen" },
-    { "frozen": false, "live": true,  "board": false, "liveAvailable": false, "expect": "Transparent" },
-    { "frozen": true,  "live": true,  "board": true,  "liveAvailable": true,  "expect": "Board" }
+    {
+      "frozen": true,
+      "live": false,
+      "board": false,
+      "liveAvailable": true,
+      "expect": "Frozen"
+    },
+    {
+      "frozen": false,
+      "live": false,
+      "board": false,
+      "liveAvailable": true,
+      "expect": "Transparent"
+    },
+    {
+      "frozen": true,
+      "live": true,
+      "board": false,
+      "liveAvailable": true,
+      "expect": "Live"
+    },
+    {
+      "frozen": false,
+      "live": true,
+      "board": false,
+      "liveAvailable": true,
+      "expect": "Live"
+    },
+    {
+      "frozen": true,
+      "live": true,
+      "board": false,
+      "liveAvailable": false,
+      "expect": "Frozen"
+    },
+    {
+      "frozen": false,
+      "live": true,
+      "board": false,
+      "liveAvailable": false,
+      "expect": "Transparent"
+    },
+    {
+      "frozen": true,
+      "live": true,
+      "board": true,
+      "liveAvailable": true,
+      "expect": "Board"
+    }
   ]
 }
 ```
@@ -2316,29 +2563,29 @@ Scenario 28 produces v1.0 from Scenarios 1 to 27. Scenarios 29 to 35 are the **l
 
 **Scenarios that need hands-on verification**
 
-| Scenario | What a human must check                                                                                                                                            | Hardware                    |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
-| 2 OVL-0  | Click-through on every monitor; coverage; toggling; hotkey from another app; Windows screen-share flicker; macOS Spaces, full-screen apps, first click, TestFlight | Full lab                    |
-| 7 DSP-1  | Id stability after re-plugging                                                                                                                                     | 2+ monitors                 |
-| 8 OVL-1  | Exact bounds and pointer alignment                                                                                                                                 | Mixed scaling               |
-| 10 TBR-1 | Toolbar clickable in click-through; drag across monitors                                                                                                           | 2 monitors                  |
-| 12 OVL-2 | Layer order after taskbar, Start menu, Space changes; text-edit focus                                                                                              | 2+ monitors                 |
-| 14 KEY-2 | Hotkeys in other apps; scoping; no leaked registrations                                                                                                            | Another app with text input |
-| 15 TBR-3 | Layout and collapse look                                                                                                                                           | Any                         |
-| 19 SET-3 | Keyboard-only pass                                                                                                                                                 | Any                         |
-| 22 TRY-2 | Tray or status icon, Alt+Tab or Cmd+Tab, second launch                                                                                                             | Any                         |
-| 24 CAP-2 | Capture content, timing, screen-share flicker                                                                                                                      | GPUs, call setup            |
-| 25 CAP-3 | Video freeze, user impression of the freeze, memory release                                                                                                        | Video apps                  |
-| 26 DSP-2 | Plug and unplug cycles                                                                                                                                             | Real monitors               |
-| 27 QA-1  | The whole checklist                                                                                                                                                | Full lab                    |
-| 28 PKG-1 | Clean-machine installs                                                                                                                                             | VMs, clean Macs             |
-| 29 SET-5 | Sign-out and sign-in start in Background; disable in the OS startup settings and reopen Settings; uninstall leaves no entry                                         | Windows 10 and 11 (packaged and unpackaged); a Mac |
-| 30 TBR-5 | Picker on a second monitor at mixed scaling; typing `A`, `R`, `1` in the hex field triggers no shortcut; `Esc` closes only the panel                               | 2 monitors                  |
-| 31 SEL-1 | Overlapping shapes (topmost wins); drag toward display edges; Delete or Backspace is not intercepted when nothing is selected                                       | 2 monitors, another app with text input |
-| 32 CORE-4 | Undo with the pointer on each display; toolbar buttons from each display; unplug and replug                                                                        | 2 monitors                  |
-| 33 CAP-4 | Paste into at least three apps; clipboard locked by another app                                                                                                    | Any                         |
-| 34 WBD-1 | Open on each display; Done and resume; Esc and reopen; unplug the board's display; screenshot of a board                                                           | 2+ monitors, mixed scaling  |
-| 35 CAP-5 | Video visible and not frozen; marks visible to a screen-share viewer (Windows); ink latency; energy use                                                            | GPUs, call setup, video apps |
+| Scenario  | What a human must check                                                                                                                                            | Hardware                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| 2 OVL-0   | Click-through on every monitor; coverage; toggling; hotkey from another app; Windows screen-share flicker; macOS Spaces, full-screen apps, first click, TestFlight | Full lab                                           |
+| 7 DSP-1   | Id stability after re-plugging                                                                                                                                     | 2+ monitors                                        |
+| 8 OVL-1   | Exact bounds and pointer alignment                                                                                                                                 | Mixed scaling                                      |
+| 10 TBR-1  | Toolbar clickable in click-through; drag across monitors                                                                                                           | 2 monitors                                         |
+| 12 OVL-2  | Layer order after taskbar, Start menu, Space changes; text-edit focus                                                                                              | 2+ monitors                                        |
+| 14 KEY-2  | Hotkeys in other apps; scoping; no leaked registrations                                                                                                            | Another app with text input                        |
+| 15 TBR-3  | Layout and collapse look                                                                                                                                           | Any                                                |
+| 19 SET-3  | Keyboard-only pass                                                                                                                                                 | Any                                                |
+| 22 TRY-2  | Tray or status icon, Alt+Tab or Cmd+Tab, second launch                                                                                                             | Any                                                |
+| 24 CAP-2  | Capture content, timing, screen-share flicker                                                                                                                      | GPUs, call setup                                   |
+| 25 CAP-3  | Video freeze, user impression of the freeze, memory release                                                                                                        | Video apps                                         |
+| 26 DSP-2  | Plug and unplug cycles                                                                                                                                             | Real monitors                                      |
+| 27 QA-1   | The whole checklist                                                                                                                                                | Full lab                                           |
+| 28 PKG-1  | Clean-machine installs                                                                                                                                             | VMs, clean Macs                                    |
+| 29 SET-5  | Sign-out and sign-in start in Background; disable in the OS startup settings and reopen Settings; uninstall leaves no entry                                        | Windows 10 and 11 (packaged and unpackaged); a Mac |
+| 30 TBR-5  | Four swatches; native dialog on double-click; confirm/cancel, focus, shortcuts and restart on mixed-scaling displays                                               | 2 monitors                                         |
+| 31 SEL-1  | Eraser right-click modes/checks; topmost shape deletion; continuous transparent pixel trails; Undo/Redo; Off-setting shortcut scopes and exports                   | 2 monitors, another app with text input            |
+| 32 CORE-4 | Undo with the pointer on each display; toolbar buttons from each display; unplug and replug                                                                        | 2 monitors                                         |
+| 33 CAP-4  | Paste into at least three apps; clipboard locked by another app                                                                                                    | Any                                                |
+| 34 WBD-1  | Open on each display; Done and resume; Esc and reopen; unplug the board's display; screenshot of a board                                                           | 2+ monitors, mixed scaling                         |
+| 35 CAP-5  | Video visible and not frozen; marks visible to a screen-share viewer (Windows); ink latency; energy use                                                            | GPUs, call setup, video apps                       |
 
 ---
 
@@ -2384,7 +2631,7 @@ At a part-time pace this is long (for example, 465 days is about 3,700 hours). T
 | End of **Scenario 24**                                                                                        | Is capture fast, and is any flicker during screen sharing (Windows) acceptable?                                                                                                                             | Use the opacity fallback or capture before showing the overlay                                                                                                                                |
 | End of **Scenario 27**                                                                                        | Is memory within budget, and is parity explained?                                                                                                                                                           | Optimize first; do not release                                                                                                                                                                |
 | End of **Scenario 28** (Windows v1.0)                                                                         | Using the real Windows velocity, is the macOS plan still affordable?                                                                                                                                        | Re-scope with the options in section 5, or pause Phase 2                                                                                                                                      |
-| End of **Scenario 35** (Windows, final feature set) | Did the live-background spike pass on Windows: video stays visible and unfrozen, ink latency unchanged, and the marks are still visible to people watching a Teams, Zoom or Meet share? | Do not ship the Live background setting on Windows; record the platform difference in `docs/PARITY.md`; the macOS app may still ship it |
+| End of **Scenario 35** (Windows, final feature set)                                                           | Did the live-background spike pass on Windows: video stays visible and unfrozen, ink latency unchanged, and the marks are still visible to people watching a Teams, Zoom or Meet share?                     | Do not ship the Live background setting on Windows; record the platform difference in `docs/PARITY.md`; the macOS app may still ship it                                                       |
 
 ---
 
@@ -2392,22 +2639,22 @@ At a part-time pace this is long (for example, 465 days is about 3,700 hours). T
 
 The scenarios above are in build order. This table groups them by module.
 
-| Module | What it covers                         | Scenarios (number, ID)                         |
-| ------ | -------------------------------------- | ---------------------------------------------- |
-| SOL    | Repository, tooling, CI, parity kit    | 1 (SOL-1)                                      |
-| CORE   | Domain and application logic           | 3 (CORE-1), 4 (CORE-2), 9 (CORE-3), 32 (CORE-4) |
-| RND    | Rendering and drawing tools            | 5 (RND-1), 6 (RND-2)                           |
-| TBR    | Toolbar and panels                     | 10 (TBR-1), 11 (TBR-2), 15 (TBR-3), 16 (TBR-4), 30 (TBR-5) |
-| SEL    | Select, move, delete a shape           | 31 (SEL-1)                                     |
-| WBD    | Whiteboard                             | 34 (WBD-1)                                     |
-| OVL    | Overlay windows                        | 2 (OVL-0), 8 (OVL-1), 12 (OVL-2)               |
-| DSP    | Display management                     | 7 (DSP-1), 26 (DSP-2)                          |
-| KEY    | Hotkeys and shortcuts                  | 13 (KEY-1), 14 (KEY-2)                         |
-| TRY    | Tray, background mode, Quick Annotate  | 21 (TRY-1), 22 (TRY-2)                         |
+| Module | What it covers                              | Scenarios (number, ID)                                     |
+| ------ | ------------------------------------------- | ---------------------------------------------------------- |
+| SOL    | Repository, tooling, CI, parity kit         | 1 (SOL-1)                                                  |
+| CORE   | Domain and application logic                | 3 (CORE-1), 4 (CORE-2), 9 (CORE-3), 32 (CORE-4)            |
+| RND    | Rendering and drawing tools                 | 5 (RND-1), 6 (RND-2)                                       |
+| TBR    | Toolbar and panels                          | 10 (TBR-1), 11 (TBR-2), 15 (TBR-3), 16 (TBR-4), 30 (TBR-5) |
+| SEL    | Eraser: whole shapes and pixel cutouts      | 31 (SEL-1, compatibility ID)                               |
+| WBD    | Whiteboard                                  | 34 (WBD-1)                                                 |
+| OVL    | Overlay windows                             | 2 (OVL-0), 8 (OVL-1), 12 (OVL-2)                           |
+| DSP    | Display management                          | 7 (DSP-1), 26 (DSP-2)                                      |
+| KEY    | Hotkeys and shortcuts                       | 13 (KEY-1), 14 (KEY-2)                                     |
+| TRY    | Tray, background mode, Quick Annotate       | 21 (TRY-1), 22 (TRY-2)                                     |
 | CAP    | Capture, frozen and live background, export | 23 (CAP-1), 24 (CAP-2), 25 (CAP-3), 33 (CAP-4), 35 (CAP-5) |
-| SET    | Settings, themes, persistence, dialogs | 17 (SET-1), 18 (SET-2), 19 (SET-3), 20 (SET-4), 29 (SET-5) |
-| QA     | Quality and hardening                  | 27 (QA-1)                                      |
-| PKG    | Packaging and distribution             | 28 (PKG-1)                                     |
+| SET    | Settings, themes, persistence, dialogs      | 17 (SET-1), 18 (SET-2), 19 (SET-3), 20 (SET-4), 29 (SET-5) |
+| QA     | Quality and hardening                       | 27 (QA-1)                                                  |
+| PKG    | Packaging and distribution                  | 28 (PKG-1)                                                 |
 
 ---
 
@@ -2415,21 +2662,23 @@ The scenarios above are in build order. This table groups them by module.
 
 The former backlog is closed. Seven items were accepted and are now Scenarios 29 to 35; every other backlog item was removed and is not planned.
 
-| Scenario | Feature | Form in the app |
-| -------- | ------- | --------------- |
-| 29 SET-5 | Launch at login | Switch in Settings > General (default Off) |
-| 30 TBR-5 | Custom color picker | Ninth swatch with an in-app picker |
-| 31 SEL-1 | Select, move and delete a shape | Setting in Settings > Drawing (default Off) |
-| 32 CORE-4 | Per-display undo | Setting in Settings > Drawing (default Off) |
-| 33 CAP-4 | Copy screenshot to the clipboard | Toolbar button |
-| 34 WBD-1 | Whiteboard mode | Toolbar button with a display chooser |
-| 35 CAP-5 | Live background drawing without a full freeze | Setting in Settings > Drawing (default Off) |
+| Scenario  | Feature                                       | Form in the app                             |
+| --------- | --------------------------------------------- | ------------------------------------------- |
+| 29 SET-5  | Launch at login                               | Switch in Settings > General (default Off)  |
+| 30 TBR-5  | Four-color palette and custom color dialog    | Double-click any of four swatches           |
+| 31 SEL-1  | Eraser: shape and pixel modes                 | Drawing setting (Off); E; right-click modes |
+| 32 CORE-4 | Per-display undo                              | Setting in Settings > Drawing (default Off) |
+| 33 CAP-4  | Copy screenshot to the clipboard              | Toolbar button                              |
+| 34 WBD-1  | Whiteboard mode                               | Toolbar button with a display chooser       |
+| 35 CAP-5  | Live background drawing without a full freeze | Setting in Settings > Drawing (default Off) |
 
 **Once Scenario 35 is done, there is no further feature development.** After the final release gate, work is limited to bug fixes, store and OS-compatibility requirements, and security updates. A new feature request needs a new product decision and a new roadmap version.
 
 ---
 
 ## 9. Revision History
+
+**2026-10-13 scenario revisions:** Scenario 30 is **Four-color palette and custom color dialog**: four fixed swatches and a native dialog on double-click, replacing the ninth-cell/custom-panel plan. Scenario 31 is **Eraser: shape and pixel modes (setting)**: `E`, an exclusive checked right-click menu, whole-shape deletion and transparent 20-DIP pixel erasing with Undo, replacing Select/move/delete UI. Windows sections describe implemented behavior and remaining verification gaps; Mac sections are revised deferred port plans. Related index, verification, module, scope and dependent-scenario references updated. Existing IDs retained; this documentation change does not certify incomplete acceptance or implement Mac code.
 
 **v0.7 (Native)**: Backlog closed. Seven backlog items added as Scenarios 29 to 35 (Launch at login; Custom color picker; Select, move and delete a shape as a setting; Per-display undo as a setting; Copy screenshot to the clipboard; Whiteboard mode with a display chooser; Live background drawing as a setting with a research spike). Remaining backlog items removed. Section 8 is now a scope freeze; no further features after Scenario 35. Phase 1 now covers Scenarios 1 to 35; the Scenario 28 release workflow is run again after Scenario 35 (final release gate). Section 4, 5, 6 and 7 updated. Effort recalculated.
 

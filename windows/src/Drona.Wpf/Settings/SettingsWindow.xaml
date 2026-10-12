@@ -139,6 +139,7 @@
             <StackPanel>
                 <TextBlock Text="Drawing" FontSize="16" Margin="0,0,0,20" />
                 <CheckBox Content="Freeze background while drawing" Foreground="{DynamicResource ink.primary}" IsChecked="{Binding Toolbar.FrozenBackground, Mode=TwoWay}" />
+                <CheckBox Content="Enable Eraser tool" Foreground="{DynamicResource ink.primary}" Margin="0,12,0,0" IsChecked="{Binding Toolbar.ShapeSelectionEnabled, Mode=TwoWay}" />
             </StackPanel>
         </TabItem>
         <TabItem x:Name="AboutTab" Header="About">

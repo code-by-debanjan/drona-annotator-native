@@ -36,6 +36,7 @@ public partial class ToolbarWindow : Window
         (ToolEnum.Ellipse, ToolbarIcons.Ellipse, AppAction.ToolEllipse, "Ellipse"),
         (ToolEnum.Pen, ToolbarIcons.Pen, AppAction.ToolPen, "Pen"),
         (ToolEnum.Text, ToolbarIcons.Text, AppAction.ToolText, "Text"),
+        (ToolEnum.Select, ToolbarIcons.Eraser, AppAction.ToolSelect, "Eraser"),
     ];
 
     private readonly IWindowController _controller;
@@ -119,6 +120,11 @@ public partial class ToolbarWindow : Window
                 ApplyLayout();
                 ClampAfterLayoutChange();
             }
+            else if (e.PropertyName == nameof(ToolbarViewModel.ShapeSelectionEnabled))
+            {
+                _toolButtons[ToolEnum.Select].Visibility = _viewModel.ShapeSelectionEnabled ? Visibility.Visible : Visibility.Collapsed;
+                ClampAfterLayoutChange();
+            }
             else if (e.PropertyName is nameof(ToolbarViewModel.IsDimmed) or nameof(ToolbarViewModel.IsCollapsed))
             {
                 ApplyIdleState();
@@ -200,17 +206,42 @@ public partial class ToolbarWindow : Window
 
         foreach (var (tool, icon, action, name) in Tools)
         {
+            var optionsHint = tool == ToolEnum.Select ? null : "Double-click for options";
             var button = new RadioButton
             {
                 Style = (WpfStyle)FindResource("ToolButtonStyle"),
                 GroupName = "Tools",
                 Content = icon(),
-                ToolTip = MakeTooltip(name, Shortcut(action), hint: "Double-click for options"),
+                ToolTip = MakeTooltip(name, Shortcut(action), hint: optionsHint),
                 IsChecked = tool == _viewModel.CurrentTool,
+                Visibility = tool == ToolEnum.Select && !_viewModel.ShapeSelectionEnabled ? Visibility.Collapsed : Visibility.Visible,
             };
             AutomationProperties.SetName(button, $"Tool: {name}");
             button.Checked += (_, _) => _viewModel.SelectToolCommand.Execute(tool);
-            _shortcuts.Changed += (_, _) => button.ToolTip = MakeTooltip(name, Shortcut(action), "Double-click for options");
+            _shortcuts.Changed += (_, _) => button.ToolTip = MakeTooltip(name, Shortcut(action), optionsHint);
+
+            if (tool == ToolEnum.Select)
+            {
+                var menu = new ContextMenu();
+                var shapeItem = new MenuItem { Header = "Erase by Shape", IsCheckable = true };
+                var pixelItem = new MenuItem { Header = "Erase by Pixel", IsCheckable = true };
+                void RefreshMode()
+                {
+                    shapeItem.IsChecked = _viewModel.EraserMode == Drona.Core.Application.EraserMode.Shape;
+                    pixelItem.IsChecked = _viewModel.EraserMode == Drona.Core.Application.EraserMode.Pixel;
+                }
+                shapeItem.Click += (_, _) => { _viewModel.EraserMode = Drona.Core.Application.EraserMode.Shape; RefreshMode(); };
+                pixelItem.Click += (_, _) => { _viewModel.EraserMode = Drona.Core.Application.EraserMode.Pixel; RefreshMode(); };
+                menu.Opened += (_, _) => RefreshMode();
+                _viewModel.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(ToolbarViewModel.EraserMode)) { RefreshMode(); }
+                };
+                menu.Items.Add(shapeItem);
+                menu.Items.Add(pixelItem);
+                button.ContextMenu = menu;
+                RefreshMode();
+            }
 
             // Tool options popup spec §5.2/§5.3: open on the SECOND pointer-up (not pointer-down).
             // MouseButtonEventArgs.ClickCount on the UP event is unreliable here (observed stuck at
@@ -220,12 +251,13 @@ public partial class ToolbarWindow : Window
             button.PreviewMouseLeftButtonDown += (_, e) => pendingClickCount = e.ClickCount;
             button.PreviewMouseLeftButtonUp += (_, _) =>
             {
+                if (tool == ToolEnum.Select) { return; }
                 _lastOpenWasKeyboard = false;
                 _toolOptions.OnToolPointerUp(tool, pendingClickCount);
             };
             button.PreviewKeyDown += (_, e) =>
             {
-                if (e.Key == Key.F4 || (e.Key == Key.Down && Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Alt))
+                if (tool != ToolEnum.Select && (e.Key == Key.F4 || (e.Key == Key.Down && Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Alt)))
                 {
                     _viewModel.SelectToolCommand.Execute(tool);
                     _lastOpenWasKeyboard = true;
@@ -568,8 +600,37 @@ public partial class ToolbarWindow : Window
         };
         AutomationProperties.SetName(button, $"Color: {swatch.Name}");
         button.Checked += (_, _) => _viewModel.SelectColorCommand.Execute(swatch);
+        button.MouseDoubleClick += (_, _) => OpenColorPicker(swatch);
         _shortcuts.Changed += (_, _) => button.ToolTip = MakeTooltip(swatch.Name, Shortcut(action));
         return button;
+    }
+
+    private void OpenColorPicker(SwatchColor swatch)
+    {
+        var dialog = new System.Windows.Forms.ColorDialog
+        {
+            AllowFullOpen = true,
+            AnyColor = true,
+            FullOpen = true,
+            SolidColorOnly = false,
+        };
+
+        try
+        {
+            dialog.Color = System.Drawing.ColorTranslator.FromHtml(swatch.Hex);
+        }
+        catch
+        {
+            dialog.Color = System.Drawing.Color.Red;
+        }
+
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+        {
+            return;
+        }
+
+        var color = System.Drawing.ColorTranslator.ToHtml(dialog.Color);
+        _viewModel.SelectColorCommand.Execute(Swatches.Custom(color));
     }
 
     private string? Shortcut(AppAction action) => _shortcuts.Get(action)?.ToString();

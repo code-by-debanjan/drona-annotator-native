@@ -29,6 +29,7 @@ public sealed class ToolStyleStore
             [Tool.Ellipse] = new(4, 1.0),
             [Tool.Pen] = new(4, 1.0),
             [Tool.Text] = new(24, 1.0),
+            [Tool.Select] = new(4, 1.0),
         };
 
         foreach (var (tool, values) in _repository?.Load() ?? new Dictionary<Tool, ToolStyleValues>())

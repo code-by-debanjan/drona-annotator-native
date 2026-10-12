@@ -15,7 +15,8 @@ public sealed partial class ShortcutRow : ObservableObject
     public string Name => Action switch
     {
         AppAction.ToolArrow => "Arrow", AppAction.ToolRectangle => "Rectangle", AppAction.ToolEllipse => "Ellipse",
-        AppAction.ToolPen => "Pen", AppAction.ToolText => "Text", AppAction.ClearAll => "Clear all",
+        AppAction.ToolPen => "Pen", AppAction.ToolText => "Text", AppAction.ToolSelect => "Eraser",
+        AppAction.DeleteSelected => "Delete selected", AppAction.ClearAll => "Clear all",
         AppAction.ToggleLayout => "Switch layout", AppAction.ToggleFrozenBackground => "Freeze background",
         AppAction.RefreshBackground => "Refresh background", AppAction.ExitDrawing => "Exit drawing",
         AppAction.ToggleClickThrough => "Hide annotations", AppAction.QuickAnnotate => "Quick annotate",
@@ -39,7 +40,7 @@ public sealed partial class ShortcutEditorViewModel : ObservableObject, IDisposa
         _map = map;
         _hotkeys = hotkeys;
         _bindings = bindings;
-        Rows = new ObservableCollection<ShortcutRow>(Enum.GetValues<AppAction>().Select(action => new ShortcutRow(action)));
+        Rows = new ObservableCollection<ShortcutRow>(Enum.GetValues<AppAction>().Where(action => action != AppAction.DeleteSelected).Select(action => new ShortcutRow(action)));
         Refresh();
         _map.Changed += OnMapChanged;
     }

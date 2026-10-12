@@ -9,6 +9,20 @@ namespace Drona.Core.Tests.Application;
 
 public class SettingsTests
 {
+    [Theory]
+    [InlineData("S", "E")]
+    [InlineData("Ctrl+Q", "Ctrl+Q")]
+    [InlineData(null, null)]
+    public void Legacy_select_shortcut_becomes_eraser_without_resetting_custom_bindings(string? saved, string? expected)
+    {
+        var settings = new AppSettings
+        {
+            Shortcuts = new Dictionary<string, string?> { ["ToolSelect"] = saved, ["DeleteSelected"] = "Delete" },
+        }.Normalize();
+        Assert.Equal(expected, settings.Shortcuts["ToolSelect"]);
+        Assert.Null(settings.Shortcuts["DeleteSelected"]);
+    }
+
     [Fact]
     public void Light_is_default_but_an_explicit_saved_theme_is_preserved()
     {
@@ -85,6 +99,7 @@ public class SettingsTests
         Assert.Equal(48, settings.GetToolStyles()[Tool.Text].Primary);
         Assert.Equal(0.4, settings.GetToolStyles()[Tool.Text].Opacity);
         Assert.True(new AppSettings().FrozenBackground);
+        Assert.False(new AppSettings().ShapeSelectionEnabled);
     }
 
     [Fact]

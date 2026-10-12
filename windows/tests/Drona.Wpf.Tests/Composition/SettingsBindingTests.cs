@@ -15,6 +15,25 @@ namespace Drona.Wpf.Tests.Composition;
 
 public class SettingsBindingTests
 {
+    [WpfFact]
+    public void Eraser_mode_is_shape_by_default_and_pixel_choice_survives_restart()
+    {
+        using var paths = new TestPaths();
+        using (var settings = new JsonSettingsStore(paths, new TestLog()))
+        {
+            var toolbar = MakeToolbar();
+            using var binding = new SettingsBinding(settings, toolbar, new ShortcutMap(DefaultShortcuts.Windows));
+            Assert.Equal(EraserMode.Shape, toolbar.EraserMode);
+            toolbar.EraserMode = EraserMode.Pixel;
+            settings.Flush();
+        }
+        using var reloaded = new JsonSettingsStore(paths, new TestLog());
+        var restored = MakeToolbar();
+        using var restoredBinding = new SettingsBinding(reloaded, restored, new ShortcutMap(DefaultShortcuts.Windows));
+        Assert.Equal(EraserMode.Pixel, restored.EraserMode);
+        Assert.Equal(EraserMode.Pixel, reloaded.Current.EraserMode);
+    }
+
     private sealed class Hotkeys : IHotkeyService
     {
         public HotkeyResult Register(AppAction action, KeyCombo combo, HotkeyScope scope) => HotkeyResult.Ok;

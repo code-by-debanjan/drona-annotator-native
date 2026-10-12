@@ -12,6 +12,33 @@ namespace Drona.Wpf.Tests.Rendering;
 
 public class WpfExportCompositorTests
 {
+    [WpfTheory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    public async Task Pixel_erasure_reveals_original_background_in_export_at_each_scale(double scale)
+    {
+        var pen = new PenShape
+        {
+            Style = Style.Create(Swatches.All[0], 1, 6, 24),
+            Points = [new(20, 50), new(140, 50)],
+            ErasedSegments = [new(new(80, 50), new(100, 50), 10)],
+        };
+        var png = await new WpfExportCompositor().ComposeAsync(Capture(scale), [pen]);
+        using var stream = new MemoryStream(png);
+        var bitmap = BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+        var pixels = Pixels(bitmap);
+        var row = (int)(50 * scale);
+        var column = (int)(90 * scale);
+        var offset = (row * bitmap.PixelWidth + column) * 4;
+        var shade = (byte)(((row / 16 + column / 16) % 2 == 0) ? 230 : 250);
+        Assert.Equal(shade, pixels[offset]);
+        Assert.Equal(shade, pixels[offset + 1]);
+        Assert.Equal(shade, pixels[offset + 2]);
+        Assert.Equal(255, pixels[offset + 3]);
+        var intact = (row * bitmap.PixelWidth + (int)(30 * scale)) * 4;
+        Assert.Equal(212, pixels[intact + 2]);
+    }
+
     [WpfFact]
     public async Task Compositor_applies_opacity_once_even_for_a_self_crossing_pen()
     {

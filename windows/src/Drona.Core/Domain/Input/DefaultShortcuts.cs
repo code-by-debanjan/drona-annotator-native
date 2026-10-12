@@ -10,6 +10,8 @@ public static class DefaultShortcuts
         [AppAction.ToolEllipse] = new KeyCombo(ModifierKeys.None, KeyCode.C),
         [AppAction.ToolPen] = new KeyCombo(ModifierKeys.None, KeyCode.P),
         [AppAction.ToolText] = new KeyCombo(ModifierKeys.None, KeyCode.T),
+        [AppAction.ToolSelect] = new KeyCombo(ModifierKeys.None, KeyCode.E),
+        [AppAction.DeleteSelected] = null,
         [AppAction.SelectColor1] = new KeyCombo(ModifierKeys.None, KeyCode.D1),
         [AppAction.SelectColor2] = new KeyCombo(ModifierKeys.None, KeyCode.D2),
         [AppAction.SelectColor3] = new KeyCombo(ModifierKeys.None, KeyCode.D3),

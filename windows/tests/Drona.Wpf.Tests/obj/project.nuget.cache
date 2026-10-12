@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "P79SUvY9+64=",
+  "dgSpecHash": "31M3/jCUH+w=",
   "success": true,
-  "projectFilePath": "C:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Wpf.Tests\\Drona.Wpf.Tests.csproj",
+  "projectFilePath": "c:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Wpf.Tests\\Drona.Wpf.Tests.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\Debanjan.B\\.nuget\\packages\\communitytoolkit.mvvm\\8.4.2\\communitytoolkit.mvvm.8.4.2.nupkg.sha512",
     "C:\\Users\\Debanjan.B\\.nuget\\packages\\coverlet.collector\\6.0.4\\coverlet.collector.6.0.4.nupkg.sha512",

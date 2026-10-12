@@ -46,6 +46,7 @@ public sealed class HotkeyActionRouter
             case AppAction.ToolEllipse: toolbar.SelectToolCommand.Execute(Tool.Ellipse); break;
             case AppAction.ToolPen: toolbar.SelectToolCommand.Execute(Tool.Pen); break;
             case AppAction.ToolText: toolbar.SelectToolCommand.Execute(Tool.Text); break;
+            case AppAction.ToolSelect: toolbar.SelectToolCommand.Execute(Tool.Select); break;
             case AppAction.SelectColor1: toolbar.SelectColorCommand.Execute(Swatches.All[0]); break;
             case AppAction.SelectColor2: toolbar.SelectColorCommand.Execute(Swatches.All[1]); break;
             case AppAction.SelectColor3: toolbar.SelectColorCommand.Execute(Swatches.All[2]); break;

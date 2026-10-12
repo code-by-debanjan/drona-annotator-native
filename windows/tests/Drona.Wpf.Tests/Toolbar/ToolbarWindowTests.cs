@@ -68,6 +68,76 @@ public class ToolbarWindowTests
         new(new ToolController(CoreStyle.Create(Swatches.All[0], 1.0, 4, 24)), new UndoCoordinator(), new DisplayCanvasStore(), new ModeController(new NoopModeEffects()));
 
     [WpfFact]
+    public void Eraser_context_menu_has_two_modes_with_an_exclusive_leading_check()
+    {
+        var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var model = MakeViewModel();
+        model.ShapeSelectionEnabled = true;
+        var gate = new ToolbarGate();
+        var window = new ToolbarWindow(model, new RecordingWindowController(), display, gate,
+            new ToolOptionsController(gate), model.StyleStore, new FakeDisplayService(display));
+        try
+        {
+            window.Show();
+            var eraser = FindButtons(window).Single(button => AutomationProperties.GetName(button) == "Tool: Eraser");
+            var items = eraser.ContextMenu!.Items.Cast<MenuItem>().ToArray();
+            Assert.Equal(new[] { "Erase by Shape", "Erase by Pixel" }, items.Select(item => item.Header));
+            Assert.All(items, item => Assert.True(item.IsCheckable));
+            Assert.True(items[0].IsChecked);
+            Assert.False(items[1].IsChecked);
+            items[1].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Equal(EraserMode.Pixel, model.EraserMode);
+            Assert.False(items[0].IsChecked);
+            Assert.True(items[1].IsChecked);
+            items[1].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.True(items[1].IsChecked);
+            items[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Equal(EraserMode.Shape, model.EraserMode);
+            Assert.True(items[0].IsChecked);
+            Assert.False(items[1].IsChecked);
+        }
+        finally { window.Close(); }
+    }
+
+    [WpfTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Select_tool_visibility_tracks_setting_without_restarting(bool initiallyEnabled)
+    {
+        var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var model = MakeViewModel();
+        model.ShapeSelectionEnabled = initiallyEnabled;
+        var gate = new ToolbarGate();
+        var window = new ToolbarWindow(model, new RecordingWindowController(), display, gate,
+            new ToolOptionsController(gate), model.StyleStore, new FakeDisplayService(display));
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var tools = FindButtons(window).OfType<RadioButton>()
+                .Where(button => AutomationProperties.GetName(button).StartsWith("Tool: ")).ToList();
+            var select = tools.Single(button => AutomationProperties.GetName(button) == "Tool: Eraser");
+            Assert.Equal(initiallyEnabled ? Visibility.Visible : Visibility.Collapsed, select.Visibility);
+
+            model.ShapeSelectionEnabled = true;
+            Assert.True(select.IsVisible);
+            Assert.Equal("Tool: Text", AutomationProperties.GetName(tools[tools.IndexOf(select) - 1]));
+            select.IsChecked = true;
+            Assert.Equal(Tool.Select, model.CurrentTool);
+
+            model.ShapeSelectionEnabled = false;
+            Assert.Equal(Visibility.Collapsed, select.Visibility);
+            Assert.Equal(Tool.Arrow, model.CurrentTool);
+            Assert.False(select.IsChecked);
+
+            model.ShapeSelectionEnabled = true;
+            Assert.True(select.IsVisible);
+            Assert.Single(FindButtons(window), button => AutomationProperties.GetName(button) == "Tool: Eraser");
+        }
+        finally { window.Close(); }
+    }
+
+    [WpfFact]
     public async Task Explicit_keyboard_entry_focuses_controls_and_close_has_a_focus_indicator()
     {
         var controller = new RecordingWindowController();
@@ -248,19 +318,19 @@ public class ToolbarWindowTests
     }
 
     [WpfFact]
-    public void Has_eight_color_swatches_and_five_tool_buttons()
+    public void Has_four_color_swatches_and_five_visible_tool_buttons_by_default()
     {
         var controller = new RecordingWindowController();
         var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1.0, true);
         var window = MakeWindow(controller, display);
         window.Show();
 
-        var buttons = FindButtons(window).ToList();
+        var buttons = FindButtons(window).Where(button => button.IsVisible).ToList();
         var toolButtons = buttons.Where(b => (AutomationProperties.GetName(b) ?? string.Empty).StartsWith("Tool:")).ToList();
         var colorButtons = buttons.Where(b => (AutomationProperties.GetName(b) ?? string.Empty).StartsWith("Color:")).ToList();
 
         Assert.Equal(5, toolButtons.Count);
-        Assert.Equal(8, colorButtons.Count);
+        Assert.Equal(4, colorButtons.Count);
 
         window.Close();
     }

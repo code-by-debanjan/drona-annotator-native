@@ -14,6 +14,23 @@ namespace Drona.Wpf.Tests.Overlay;
 public class CursorIndicatorTests
 {
     [WpfFact]
+    public void Selecting_and_restoring_select_tool_tracks_its_shortcut_without_throwing()
+    {
+        var tool = new ToolController(Style.Create(Swatches.All[0], 1, 4, 24));
+        var shortcuts = new ShortcutMap(DefaultShortcuts.Windows);
+        using var indicator = new CursorIndicator(tool, shortcuts);
+        tool.CurrentTool = Tool.Select;
+        Assert.Equal("E", indicator.Text);
+        shortcuts.Set(AppAction.ToolSelect, KeyCombo.Parse("E"));
+        Assert.Equal("E", indicator.Text);
+        using var restored = new CursorIndicator(tool, shortcuts);
+        Assert.Equal("E", restored.Text);
+        shortcuts.Set(AppAction.ToolSelect, null);
+        Assert.Empty(indicator.Text);
+        Assert.Empty(restored.Text);
+    }
+
+    [WpfFact]
     public void Tracks_active_tool_and_current_binding_including_remaps()
     {
         var tool = new ToolController(Style.Create(Swatches.All[0], 1, 4, 24));

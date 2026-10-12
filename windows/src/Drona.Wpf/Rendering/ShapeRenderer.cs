@@ -13,6 +13,69 @@ public static class ShapeRenderer
 {
     public static void Draw(DrawingContext context, Shape shape, double pixelsPerDip = 1.0)
     {
+        if (shape.ErasedSegments.Count == 0)
+        {
+            DrawCore(context, shape, pixelsPerDip);
+            return;
+        }
+
+        var drawing = new DrawingGroup();
+        using (var originalContext = drawing.Open()) { DrawCore(originalContext, shape, pixelsPerDip); }
+        if (drawing.Bounds.IsEmpty) { return; }
+        var erased = new GeometryGroup { FillRule = FillRule.Nonzero };
+        foreach (var segment in shape.ErasedSegments) { erased.Children.Add(EraseGeometry(segment)); }
+        var remaining = Geometry.Combine(new RectangleGeometry(drawing.Bounds), erased, GeometryCombineMode.Exclude, null);
+        context.PushClip(remaining);
+        context.DrawDrawing(drawing);
+        context.Pop();
+    }
+
+    internal static Geometry EraseGeometry(ErasedSegment segment)
+    {
+        if (segment.Start == segment.End)
+        {
+            return new EllipseGeometry(ToPoint(segment.Start), segment.Radius, segment.Radius);
+        }
+        var line = new LineGeometry(ToPoint(segment.Start), ToPoint(segment.End));
+        return line.GetWidenedPathGeometry(new Pen(Brushes.Black, segment.Radius * 2)
+        {
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round,
+        });
+    }
+
+    internal static Geometry RemainingInk(Shape shape, double pixelsPerDip)
+    {
+        var drawing = new DrawingGroup();
+        using (var context = drawing.Open()) { DrawCore(context, shape, pixelsPerDip); }
+        var ink = InkGeometry(drawing);
+        if (shape.ErasedSegments.Count == 0) { return ink; }
+        var erased = new GeometryGroup { FillRule = FillRule.Nonzero };
+        foreach (var segment in shape.ErasedSegments) { erased.Children.Add(EraseGeometry(segment)); }
+        return Geometry.Combine(ink, erased, GeometryCombineMode.Exclude, null);
+    }
+
+    private static Geometry InkGeometry(Drawing drawing)
+    {
+        if (drawing is GeometryDrawing geometryDrawing)
+        {
+            var fill = geometryDrawing.Brush is null ? Geometry.Empty : geometryDrawing.Geometry;
+            var stroke = geometryDrawing.Pen is null ? Geometry.Empty : geometryDrawing.Geometry.GetWidenedPathGeometry(geometryDrawing.Pen);
+            return Geometry.Combine(fill, stroke, GeometryCombineMode.Union, null);
+        }
+        if (drawing is GlyphRunDrawing glyphs) { return glyphs.GlyphRun.BuildGeometry(); }
+        if (drawing is DrawingGroup group)
+        {
+            var geometry = new GeometryGroup { FillRule = FillRule.Nonzero };
+            foreach (var child in group.Children) { geometry.Children.Add(InkGeometry(child)); }
+            geometry.Transform = group.Transform;
+            return geometry;
+        }
+        return Geometry.Empty;
+    }
+
+    private static void DrawCore(DrawingContext context, Shape shape, double pixelsPerDip)
+    {
         switch (shape)
         {
             case ArrowShape arrow:

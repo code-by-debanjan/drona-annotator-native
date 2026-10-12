@@ -94,6 +94,20 @@ public class StyleTests
     }
 
     [Fact]
+    public void Provides_four_fixed_swatch_colors_and_custom_color_resolution()
+    {
+        Assert.Equal(4, Swatches.All.Count);
+        Assert.Equal("#D40007", Swatches.All[0].Hex);
+        Assert.Equal("#C54B00", Swatches.All[1].Hex);
+        Assert.Equal("#FEE000", Swatches.All[2].Hex);
+        Assert.Equal("#2A7350", Swatches.All[3].Hex);
+
+        var custom = Swatches.Resolve(8, "#FF6600");
+        Assert.True(custom.IsCustom);
+        Assert.Equal("#FF6600", custom.Hex);
+    }
+
+    [Fact]
     public void Uses_red_when_custom_color_is_unset_for_index_eight()
     {
         var settings = new AppSettings { ColorIndex = 8, CustomColor = null };

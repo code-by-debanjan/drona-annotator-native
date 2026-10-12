@@ -25,6 +25,7 @@
     },
     "theme": { "type": "string", "enum": ["System", "Light", "Dark"], "default": "Light" },
     "frozenBackground": { "type": "boolean" },
+    "eraserMode": { "type": "string", "enum": ["Shape", "Pixel"], "default": "Shape" },
     "trayHintShown": { "type": "boolean", "default": false },
     "frozenBackgroundHintShown": { "type": "boolean", "default": false },
     "toolStyles": {

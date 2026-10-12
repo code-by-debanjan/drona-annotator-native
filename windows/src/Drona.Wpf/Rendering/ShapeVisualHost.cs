@@ -10,6 +10,7 @@ public sealed class ShapeVisualHost : FrameworkElement
 {
     private readonly VisualCollection _visuals;
     private readonly Dictionary<Guid, DrawingVisual> _byId = [];
+    private readonly Dictionary<Guid, Shape> _shapesById = [];
 
     public ShapeVisualHost()
     {
@@ -38,6 +39,7 @@ public sealed class ShapeVisualHost : FrameworkElement
 
         _visuals.Add(visual);
         _byId[shape.Id] = visual;
+        _shapesById[shape.Id] = shape;
         AddCount++;
     }
 
@@ -46,6 +48,7 @@ public sealed class ShapeVisualHost : FrameworkElement
         if (_byId.Remove(id, out var visual))
         {
             _visuals.Remove(visual);
+            _shapesById.Remove(id);
             RemoveCount++;
         }
     }
@@ -65,6 +68,16 @@ public sealed class ShapeVisualHost : FrameworkElement
             if (!_byId.ContainsKey(shape.Id))
             {
                 Add(shape);
+            }
+            else if (!Equals(_shapesById[shape.Id], shape))
+            {
+                var visual = _byId[shape.Id];
+                visual.Opacity = shape.Style.Opacity;
+                using (var context = visual.RenderOpen())
+                {
+                    ShapeRenderer.Draw(context, shape, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                }
+                _shapesById[shape.Id] = shape;
             }
         }
     }
