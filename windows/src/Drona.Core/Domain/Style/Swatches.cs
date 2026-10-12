@@ -13,4 +13,23 @@ public static class Swatches
         new SwatchColor("Purple", "#6B22AA", "#FFFFFF", "7"),
         new SwatchColor("White", "#FFFFFF", "#1A1300", "8"),
     ];
+
+    public static SwatchColor Resolve(int colorIndex, string? customColor = null)
+    {
+        if (colorIndex == 8)
+        {
+            return CustomColor.TryParse(customColor, out var color)
+                ? Custom(color)
+                : All[0];
+        }
+
+        var index = Math.Clamp(colorIndex, 0, All.Count - 1);
+        return All[index];
+    }
+
+    public static SwatchColor Custom(string? color)
+    {
+        var normalized = CustomColor.Parse(color) ?? CustomColor.DefaultHex;
+        return new SwatchColor("Custom", normalized, CheckInk.For(normalized), null, true);
+    }
 }

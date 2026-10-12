@@ -80,7 +80,7 @@ public class SettingsTests
     public void Global_values_seed_each_tool_and_loaded_values_are_clamped()
     {
         var settings = (new AppSettings { Weight = 8, FontSize = 48, Opacity = 0.4, ColorIndex = 20 }).Normalize();
-        Assert.Equal(7, settings.ColorIndex);
+        Assert.Equal(8, settings.ColorIndex);
         Assert.Equal(8, settings.GetToolStyles()[Tool.Pen].Primary);
         Assert.Equal(48, settings.GetToolStyles()[Tool.Text].Primary);
         Assert.Equal(0.4, settings.GetToolStyles()[Tool.Text].Opacity);

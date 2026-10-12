@@ -28,7 +28,7 @@ public sealed class SettingsBinding : IDisposable
             toolbar.StyleStore.Set(tool, values);
         }
         toolbar.SelectToolCommand.Execute(saved.Tool);
-        toolbar.SelectColorCommand.Execute(Swatches.All[saved.ColorIndex]);
+        toolbar.SelectColorCommand.Execute(Swatches.Resolve(saved.ColorIndex, saved.CustomColor));
         toolbar.Layout = saved.Toolbar.Layout;
         toolbar.Theme = saved.Theme;
         toolbar.FrozenBackground = saved.FrozenBackground;
@@ -69,7 +69,8 @@ public sealed class SettingsBinding : IDisposable
         _store.Update(settings => settings with
         {
             Tool = _toolbar.CurrentTool,
-            ColorIndex = Swatches.All.ToList().IndexOf(_toolbar.CurrentColor),
+            ColorIndex = _toolbar.CurrentColor.IsCustom ? 8 : Math.Clamp(Swatches.All.ToList().IndexOf(_toolbar.CurrentColor), 0, Swatches.All.Count - 1),
+            CustomColor = _toolbar.CurrentColor.IsCustom ? _toolbar.CurrentColor.Hex : null,
             Weight = _toolbar.CurrentTool == Drona.Core.Application.Tool.Text ? settings.Weight : active.Primary,
             FontSize = _toolbar.CurrentTool == Drona.Core.Application.Tool.Text ? active.Primary : settings.FontSize,
             Opacity = active.Opacity,

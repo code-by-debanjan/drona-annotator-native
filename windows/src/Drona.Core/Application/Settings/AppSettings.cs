@@ -26,6 +26,7 @@ public sealed record AppSettings
     [JsonConverter(typeof(JsonStringEnumConverter<Tool>))]
     public Tool Tool { get; init; } = Tool.Arrow;
     public int ColorIndex { get; init; }
+    public string? CustomColor { get; init; }
     public double Weight { get; init; } = 4;
     public double FontSize { get; init; } = 24;
     public double Opacity { get; init; } = 1;
@@ -69,10 +70,15 @@ public sealed record AppSettings
         }
 
         var toolbar = Toolbar ?? new ToolbarSettings();
+        var customColor = CustomColor is null || !Drona.Core.Domain.Style.CustomColor.TryParse(CustomColor, out var normalized)
+            ? null
+            : normalized;
+
         return this with
         {
             Tool = Enum.IsDefined(Tool) ? Tool : Tool.Arrow,
-            ColorIndex = Math.Clamp(ColorIndex, 0, 7),
+            ColorIndex = Math.Clamp(ColorIndex, 0, 8),
+            CustomColor = customColor,
             Weight = Clamp(Weight, 1, 20, 4, true),
             FontSize = Clamp(FontSize, 14, 72, 24, true),
             Opacity = Clamp(Opacity, 0.1, 1, 1),

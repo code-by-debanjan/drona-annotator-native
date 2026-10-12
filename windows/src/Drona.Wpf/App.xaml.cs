@@ -88,7 +88,8 @@ public partial class App : Application
         var saved = settingsStore.Current;
         var themeService = new ThemeService(Resources, new WindowsSystemThemeSource(), saved.Theme);
         _themeService = themeService;
-        var initialStyle = CoreStyle.Create(Swatches.All[saved.ColorIndex], saved.Opacity, saved.Weight, saved.FontSize);
+        var selectedColor = Swatches.Resolve(saved.ColorIndex, saved.CustomColor);
+        var initialStyle = CoreStyle.Create(selectedColor, saved.Opacity, saved.Weight, saved.FontSize);
 
         var store = new DisplayCanvasStore();
         var undo = new UndoCoordinator();
