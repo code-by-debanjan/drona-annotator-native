@@ -24,6 +24,72 @@ namespace Drona.Wpf.Tests.Settings;
 
 public class SettingsWindowTests
 {
+    private sealed class Startup : IStartupService
+    {
+        public StartupState State { get; set; }
+        public int Writes { get; private set; }
+        public int SettingsOpens { get; private set; }
+        public StartupState GetState() => State;
+        public Task<StartupState> SetEnabledAsync(bool enabled)
+        {
+            Writes++;
+            State = enabled ? StartupState.Enabled : StartupState.Disabled;
+            return Task.FromResult(State);
+        }
+        public void OpenSystemSettings() => SettingsOpens++;
+    }
+
+    // contract: C-LOGIN-1,C-LOGIN-2
+    [WpfFact]
+    public async Task General_switch_reads_OS_state_changes_without_persistence_and_respects_system_disablement()
+    {
+        var startup = new Startup();
+        var model = new ToolbarViewModel(new ToolController(Drona.Core.Domain.Style.Style.Create(Swatches.All[0], 1, 4, 24)),
+            new UndoCoordinator(), new DisplayCanvasStore(), new ModeController(new ModeEffects()));
+        var map = new ShortcutMap(DefaultShortcuts.Windows);
+        var hotkeys = new Hotkeys();
+        using var bindings = new ShortcutBindingCoordinator(map, hotkeys);
+        using var editor = new ShortcutEditorViewModel(map, hotkeys, bindings);
+        var owner = new Window { Width = 100, Height = 100 };
+        owner.Show();
+        var dialog = new SettingsWindow(model, editor, owner, new Controller(),
+            new Displays(new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true)), startup: startup);
+        try
+        {
+            dialog.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var sections = (TabControl)dialog.FindName("Sections");
+            Assert.Equal("General", ((TabItem)sections.SelectedItem).Header);
+            var toggle = Descendants(dialog).OfType<CheckBox>().Single();
+            Assert.False(toggle.IsChecked);
+            Assert.True(toggle.IsEnabled);
+            Assert.Equal(0, startup.Writes);
+            toggle.IsChecked = true;
+            toggle.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(StartupState.Enabled, startup.State);
+            Assert.True(toggle.IsChecked);
+            toggle.IsChecked = false;
+            toggle.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(StartupState.Disabled, startup.State);
+            Assert.Equal(2, startup.Writes);
+            sections.SelectedIndex = 1;
+            startup.State = StartupState.DisabledByUser;
+            sections.SelectedIndex = 0;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            toggle = Descendants(dialog).OfType<CheckBox>().Single();
+            Assert.False(toggle.IsChecked);
+            Assert.False(toggle.IsEnabled);
+            var open = Descendants(dialog).OfType<Button>().Single(button => Equals(button.Content, "Open startup settings"));
+            Assert.True(open.IsVisible);
+            open.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Equal(1, startup.SettingsOpens);
+            Assert.Equal(2, startup.Writes);
+        }
+        finally { dialog.Close(); owner.Close(); }
+    }
+
     [WpfTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -157,7 +223,7 @@ public class SettingsWindowTests
 
     // contract: C-SET-1,C-KEY-4
     [WpfFact]
-    public async Task Four_sections_are_keyboard_reachable_recording_cancels_and_theme_choices_update_state()
+    public async Task Settings_sections_are_keyboard_reachable_recording_cancels_and_theme_choices_update_state()
     {
         var resources = new ResourceDictionary();
         using var theme = new ThemeService(resources, new SystemTheme(), ThemeMode.Light);
@@ -180,7 +246,9 @@ public class SettingsWindowTests
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.Contains(OverlayLayer.Dialog, controller.Layers);
             var sections = (TabControl)dialog.FindName("Sections");
-            Assert.Equal(new[] { "Shortcuts", "Appearance", "Layout", "Drawing", "About" }, sections.Items.Cast<TabItem>().Select(tab => tab.Header));
+            Assert.Equal(new[] { "General", "Shortcuts", "Appearance", "Layout", "Drawing", "About" }, sections.Items.Cast<TabItem>().Select(tab => tab.Header));
+            sections.SelectedIndex = 1;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             var recorder = Descendants(dialog).OfType<ShortcutRecorder>().First();
             var recorderPeer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(recorder)!;
             Assert.False(string.IsNullOrWhiteSpace(recorderPeer.GetName()));
@@ -201,7 +269,7 @@ public class SettingsWindowTests
             Assert.False(hotkeys.Suspended);
             Assert.True(dialog.IsVisible);
             SaveScreenshot(dialog, "settings-shortcuts-light");
-            sections.SelectedIndex = 1;
+            sections.SelectedIndex = 2;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             var choices = Descendants(dialog).OfType<RadioButton>().ToArray();
             Assert.Equal(3, choices.Length);

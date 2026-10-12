@@ -22,11 +22,13 @@ public sealed class SettingsDialogService : IDisposable
     private bool _returnKeyboardFocus;
     private readonly Action? _flush;
     private readonly AboutViewModel _about;
+    private readonly IStartupService? _startup;
     private SettingsWindow? _window;
     private readonly HashSet<Window> _wired = [];
 
     public SettingsDialogService(ToolbarViewModel toolbar, ToolbarWindow owner, ShortcutEditorViewModel editor,
-        ShortcutMap shortcuts, IWindowController controller, IDisplayService displays, ToolbarGate gate, Action? flush = null, AboutViewModel? about = null)
+        ShortcutMap shortcuts, IWindowController controller, IDisplayService displays, ToolbarGate gate, Action? flush = null, AboutViewModel? about = null,
+        IStartupService? startup = null)
     {
         _toolbar = toolbar;
         _owner = owner;
@@ -37,6 +39,7 @@ public sealed class SettingsDialogService : IDisposable
         _gate = gate;
         _flush = flush;
         _about = about ?? new AboutViewModel();
+        _startup = startup;
     }
 
     public bool IsOpen => _window?.IsVisible == true;
@@ -87,7 +90,7 @@ public sealed class SettingsDialogService : IDisposable
             _ownsToolbarLock = true;
             _toolbar.IsAnnotationInputSuspended = true;
             _gate.Lock();
-            _window = new SettingsWindow(_toolbar, _editor, _owner, _controller, _displays, _about);
+            _window = new SettingsWindow(_toolbar, _editor, _owner, _controller, _displays, _about, _startup);
             if (about) { _window.SelectAbout(); }
             var window = _window;
             window.Closed += (_, _) =>

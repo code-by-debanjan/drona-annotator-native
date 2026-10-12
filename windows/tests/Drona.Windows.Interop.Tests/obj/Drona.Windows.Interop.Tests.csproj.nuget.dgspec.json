@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "c:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Windows.Interop.Tests\\Drona.Windows.Interop.Tests.csproj": {}
+    "C:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Windows.Interop.Tests\\Drona.Windows.Interop.Tests.csproj": {}
   },
   "projects": {
-    "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
+    "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj",
+        "projectUniqueName": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj",
         "projectName": "Drona.Core",
-        "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj",
+        "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj",
         "packagesPath": "C:\\Users\\Debanjan.B\\.nuget\\packages\\",
-        "outputPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\obj\\",
+        "outputPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\obj\\",
         "projectStyle": "PackageReference",
         "centralPackageVersionsManagementEnabled": true,
         "configFilePaths": [
@@ -350,32 +350,32 @@
         }
       }
     },
-    "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj": {
+    "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj",
+        "projectUniqueName": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj",
         "projectName": "Drona.Windows.Interop",
-        "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj",
+        "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj",
         "packagesPath": "C:\\Users\\Debanjan.B\\.nuget\\packages\\",
-        "outputPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\obj\\",
+        "outputPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\obj\\",
         "projectStyle": "PackageReference",
         "centralPackageVersionsManagementEnabled": true,
         "configFilePaths": [
           "C:\\Users\\Debanjan.B\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
-          "net10.0-windows"
+          "net10.0-windows10.0.19041.0"
         ],
         "sources": {
           "https://api.nuget.org/v3/index.json": {}
         },
         "frameworks": {
-          "net10.0-windows": {
-            "framework": "net10.0-windows7.0",
-            "targetAlias": "net10.0-windows",
+          "net10.0-windows10.0.19041.0": {
+            "framework": "net10.0-windows10.0.19041",
+            "targetAlias": "net10.0-windows10.0.19041.0",
             "projectReferences": {
-              "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
-                "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj"
+              "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj": {
+                "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Core\\Drona.Core.csproj"
               }
             }
           }
@@ -393,9 +393,9 @@
         "SdkAnalysisLevel": "10.0.400"
       },
       "frameworks": {
-        "net10.0-windows": {
-          "framework": "net10.0-windows7.0",
-          "targetAlias": "net10.0-windows",
+        "net10.0-windows10.0.19041.0": {
+          "framework": "net10.0-windows10.0.19041",
+          "targetAlias": "net10.0-windows10.0.19041.0",
           "dependencies": {
             "Vortice.Direct3D11": {
               "target": "Package",
@@ -424,8 +424,17 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
+          "downloadDependencies": [
+            {
+              "name": "Microsoft.Windows.SDK.NET.Ref",
+              "version": "[10.0.19041.57, 10.0.19041.57]"
+            }
+          ],
           "frameworkReferences": {
             "Microsoft.NETCore.App": {
+              "privateAssets": "all"
+            },
+            "Microsoft.Windows.SDK.NET.Ref.Windows": {
               "privateAssets": "all"
             }
           },
@@ -707,32 +716,32 @@
         }
       }
     },
-    "c:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Windows.Interop.Tests\\Drona.Windows.Interop.Tests.csproj": {
+    "C:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Windows.Interop.Tests\\Drona.Windows.Interop.Tests.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "c:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Windows.Interop.Tests\\Drona.Windows.Interop.Tests.csproj",
+        "projectUniqueName": "C:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Windows.Interop.Tests\\Drona.Windows.Interop.Tests.csproj",
         "projectName": "Drona.Windows.Interop.Tests",
-        "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Windows.Interop.Tests\\Drona.Windows.Interop.Tests.csproj",
+        "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Windows.Interop.Tests\\Drona.Windows.Interop.Tests.csproj",
         "packagesPath": "C:\\Users\\Debanjan.B\\.nuget\\packages\\",
-        "outputPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Windows.Interop.Tests\\obj\\",
+        "outputPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\tests\\Drona.Windows.Interop.Tests\\obj\\",
         "projectStyle": "PackageReference",
         "centralPackageVersionsManagementEnabled": true,
         "configFilePaths": [
           "C:\\Users\\Debanjan.B\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
-          "net10.0-windows"
+          "net10.0-windows10.0.19041.0"
         ],
         "sources": {
           "https://api.nuget.org/v3/index.json": {}
         },
         "frameworks": {
-          "net10.0-windows": {
-            "framework": "net10.0-windows7.0",
-            "targetAlias": "net10.0-windows",
+          "net10.0-windows10.0.19041.0": {
+            "framework": "net10.0-windows10.0.19041",
+            "targetAlias": "net10.0-windows10.0.19041.0",
             "projectReferences": {
-              "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj": {
-                "projectPath": "c:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj"
+              "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj": {
+                "projectPath": "C:\\git_debanjan\\drona-annotator-native\\windows\\src\\Drona.Windows.Interop\\Drona.Windows.Interop.csproj"
               }
             }
           }
@@ -750,9 +759,9 @@
         "SdkAnalysisLevel": "10.0.400"
       },
       "frameworks": {
-        "net10.0-windows": {
-          "framework": "net10.0-windows7.0",
-          "targetAlias": "net10.0-windows",
+        "net10.0-windows10.0.19041.0": {
+          "framework": "net10.0-windows10.0.19041",
+          "targetAlias": "net10.0-windows10.0.19041.0",
           "dependencies": {
             "Microsoft.NET.Test.Sdk": {
               "target": "Package",
@@ -796,8 +805,17 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
+          "downloadDependencies": [
+            {
+              "name": "Microsoft.Windows.SDK.NET.Ref",
+              "version": "[10.0.19041.57, 10.0.19041.57]"
+            }
+          ],
           "frameworkReferences": {
             "Microsoft.NETCore.App": {
+              "privateAssets": "all"
+            },
+            "Microsoft.Windows.SDK.NET.Ref.Windows": {
               "privateAssets": "all"
             }
           },

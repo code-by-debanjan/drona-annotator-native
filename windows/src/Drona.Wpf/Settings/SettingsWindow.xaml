@@ -80,6 +80,9 @@
         <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
     </Window.Resources>
     <TabControl x:Name="Sections" TabStripPlacement="Left">
+        <TabItem x:Name="GeneralTab" Header="General">
+            <local:GeneralView DataContext="{Binding General}" />
+        </TabItem>
         <TabItem Header="Shortcuts">
             <Grid>
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>

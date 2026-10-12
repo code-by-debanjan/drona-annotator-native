@@ -17,6 +17,7 @@ using Drona.Windows.Interop.Paths;
 using Drona.Windows.Interop.Windowing;
 using Drona.Windows.Interop.Tray;
 using Drona.Windows.Interop.Capture;
+using Drona.Windows.Interop.Startup;
 using Drona.Core.Application.Export;
 using Drona.Wpf.Composition;
 using Drona.Wpf.Overlay;
@@ -56,10 +57,11 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        var loginStartup = StartupServiceFactory.IsStartupLaunch(e.Args);
         var singleInstance = new SingleInstance();
         if (!singleInstance.IsPrimary)
         {
-            try { singleInstance.NotifyPrimary(); }
+            try { if (!loginStartup) { singleInstance.NotifyPrimary(); } }
             finally { singleInstance.Dispose(); }
             Shutdown();
             return;
@@ -82,6 +84,7 @@ public partial class App : Application
         // (tool options popup) now owns the real per-tool weight/font-size/opacity defaults; this is
         // just ToolController's bootstrap value before ToolbarViewModel's constructor overwrites it.
         var settingsStore = new JsonSettingsStore(paths, log);
+        var startupService = StartupServiceFactory.Create();
         var saved = settingsStore.Current;
         var themeService = new ThemeService(Resources, new WindowsSystemThemeSource(), saved.Theme);
         _themeService = themeService;
@@ -202,7 +205,7 @@ public partial class App : Application
         var shortcutEditor = new ShortcutEditorViewModel(shortcuts, hotkeyService, shortcutBindings);
         var about = new AboutViewModel(() => DiagnosticsReportFactory.Create(paths, displayService,
             () => settingsStore.Current.SchemaVersion >= 1));
-        var settingsDialog = new SettingsDialogService(toolbarViewModel, toolbarWindow, shortcutEditor, shortcuts, controller, displayService, gate, settingsStore.Flush, about);
+        var settingsDialog = new SettingsDialogService(toolbarViewModel, toolbarWindow, shortcutEditor, shortcuts, controller, displayService, gate, settingsStore.Flush, about, startupService);
         toolbarViewModel.SettingsRequested += () =>
         {
             if (gate.IsLocked || frozenBackground.IsCapturing) { return; }
@@ -301,7 +304,7 @@ public partial class App : Application
             toolOptions.Close();
             trayController.Handle(TrayAction.ShowToolbar);
         }));
-        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) && !saved.TrayHintShown)
+        if (!loginStartup && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) && !saved.TrayHintShown)
         {
             trayHost.ShowPinningHint();
             settingsStore.Update(settings => settings with { TrayHintShown = true });

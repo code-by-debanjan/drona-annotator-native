@@ -1,0 +1,19 @@
+<UserControl x:Class="Drona.Wpf.Settings.GeneralView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="StartupVisibility" />
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="General" FontSize="16" Foreground="{DynamicResource ink.primary}" Margin="0,0,0,20" />
+        <CheckBox Content="Launch at login" IsChecked="{Binding LaunchAtLogin, Mode=OneWay}"
+                  IsEnabled="{Binding CanToggle}" Click="OnLaunchAtLoginClicked"
+                  Foreground="{DynamicResource ink.primary}" MinHeight="28"
+                  AutomationProperties.Name="Launch at login" />
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Foreground="{DynamicResource ink.secondary}"
+                   Margin="0,12,0,12" AutomationProperties.LiveSetting="Polite" />
+        <Button Content="Open startup settings" HorizontalAlignment="Left" Click="OnOpenSystemSettingsClicked"
+                Visibility="{Binding ShowSystemSettings, Converter={StaticResource StartupVisibility}}"
+                AutomationProperties.Name="Open Windows Startup settings" />
+    </StackPanel>
+</UserControl>

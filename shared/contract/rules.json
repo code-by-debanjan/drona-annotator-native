@@ -36,6 +36,9 @@
     { "id": "C-FRZ-1", "rule": "Frozen background is captured on entering Drawing and released on leaving when enabled", "section": "3.8" },
     { "id": "C-FRZ-2", "rule": "Input is ignored until the frozen layer is ready", "section": "3.8" },
     { "id": "C-FRZ-3", "rule": "If capture fails, drawing still works", "section": "3.8" },
-    { "id": "C-FRZ-4", "rule": "The setting, toolbar toggle and Refresh control the frozen background", "section": "3.8" }
+    { "id": "C-FRZ-4", "rule": "The setting, toolbar toggle and Refresh control the frozen background", "section": "3.8" },
+    { "id": "C-LOGIN-1", "rule": "Launch at login is Off by default and never enabled without a user action", "section": "3.16" },
+    { "id": "C-LOGIN-2", "rule": "Startup state comes from the OS and user-disabled entries are never silently reenabled", "section": "3.16" },
+    { "id": "C-LOGIN-3", "rule": "Login activation starts silently in Background without toolbar or hints", "section": "3.16" }
   ]
 }

@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using Drona.Core.Abstractions;
+using Drona.Core.Application.Settings;
+using Drona.Windows.Interop.Startup;
 using Drona.Core.Domain.Displays;
 using Drona.Wpf.Toolbar;
 
@@ -15,12 +17,13 @@ public partial class SettingsWindow : Window
     private readonly nint _previousForeground;
 
     public SettingsWindow(ToolbarViewModel toolbar, ShortcutEditorViewModel shortcuts, Window owner,
-        IWindowController controller, IDisplayService displays, AboutViewModel? about = null)
+        IWindowController controller, IDisplayService displays, AboutViewModel? about = null, IStartupService? startup = null)
     {
         InitializeComponent();
         Toolbar = toolbar;
         Shortcuts = shortcuts;
         About = about ?? new AboutViewModel();
+        General = new GeneralSettingsViewModel(startup ?? StartupServiceFactory.Create());
         Icon = AppIdentity.LoadIcon();
         _controller = controller;
         _displays = displays;
@@ -37,9 +40,14 @@ public partial class SettingsWindow : Window
             controller.SetActivatable(handle, true);
         };
         Loaded += (_, _) => Sections.Focus();
+        Activated += (_, _) => General.Refresh();
         Sections.SelectionChanged += (_, args) =>
         {
-            if (ReferenceEquals(args.Source, Sections)) { Shortcuts.Cancel(); }
+            if (ReferenceEquals(args.Source, Sections))
+            {
+                Shortcuts.Cancel();
+                if (ReferenceEquals(Sections.SelectedItem, GeneralTab)) { General.Refresh(); }
+            }
         };
         PreviewKeyDown += OnPreviewKeyDown;
         Deactivated += (_, _) => Shortcuts.Cancel();
@@ -53,6 +61,7 @@ public partial class SettingsWindow : Window
     public ToolbarViewModel Toolbar { get; }
     public ShortcutEditorViewModel Shortcuts { get; }
     public AboutViewModel About { get; }
+    public GeneralSettingsViewModel General { get; }
     public void SelectAbout() => Sections.SelectedItem = AboutTab;
 
     public void PositionOnToolbarDisplay()
