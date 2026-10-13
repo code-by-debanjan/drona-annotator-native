@@ -13,7 +13,7 @@ public class HistorySequenceTests
 {
     private static readonly Style TestStyle = Style.Create(Swatches.All[0], 1.0, 4, 24);
 
-    // contract: C-HIST-1,C-HIST-2,C-HIST-3
+    // contract: C-HIST-1,C-HIST-2,C-HIST-3,C-HIST-6,C-HIST-8
     [Fact]
     public void Matches_shared_history_sequence_vectors()
     {
@@ -28,6 +28,8 @@ public class HistorySequenceTests
     {
         var store = new DisplayCanvasStore();
         var coordinator = new UndoCoordinator();
+        var perDisplay = sequence.TryGetProperty("perDisplayUndo", out var flag) && flag.GetBoolean();
+        coordinator.SetPerDisplay(perDisplay);
         var steps = sequence.GetProperty("steps").EnumerateArray().ToList();
         var afterStates = sequence.GetProperty("after").EnumerateArray().ToList();
         var name = sequence.GetProperty("name").GetString();
@@ -46,19 +48,24 @@ public class HistorySequenceTests
                     coordinator.Execute(new CommitShapeCommand(store, display, shape));
                     break;
                 case "undo":
-                    coordinator.Undo();
+                    coordinator.Undo(Target(step));
                     break;
                 case "redo":
-                    coordinator.Redo();
+                    coordinator.Redo(Target(step));
                     break;
                 case "clear":
-                    coordinator.Execute(new ClearAllCommand(store));
+                    coordinator.Execute(perDisplay
+                        ? new ClearDisplayCommand(store, Target(step)!)
+                        : new ClearAllCommand(store));
                     break;
             }
 
             AssertState($"{name} (step {i})", afterStates[i], store);
         }
     }
+
+    private static string? Target(JsonElement step) =>
+        step.TryGetProperty("target", out var target) ? target.GetString() : null;
 
     private static void AssertState(string context, JsonElement expected, DisplayCanvasStore store)
     {

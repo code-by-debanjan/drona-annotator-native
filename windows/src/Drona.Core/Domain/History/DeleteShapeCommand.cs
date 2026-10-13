@@ -10,6 +10,8 @@ public sealed class DeleteShapeCommand(DisplayCanvasStore store, string displayI
     private readonly Shape _shape = shape;
     private readonly int _index = index;
 
+    public IReadOnlySet<string> DisplayIds { get; } = new HashSet<string> { displayId };
+
     public void Do() => _store.RemoveById(_displayId, _shape.Id);
 
     public void Undo() => _store.InsertAt(_displayId, _index, _shape);

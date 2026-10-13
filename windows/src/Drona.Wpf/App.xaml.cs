@@ -249,7 +249,7 @@ public partial class App : Application
         hotkeyService.SetScopeActive(HotkeyScope.Always, true);
         modeEffects.HotkeyService = hotkeyService;
 
-        var hotkeyRouter = new HotkeyActionRouter(toolbarViewModel, mode, gate, toolOptions);
+        var hotkeyRouter = new HotkeyActionRouter(toolbarViewModel, mode, gate, toolOptions, new WindowsPointerLocator(displayService));
         hotkeyService.Pressed += (_, action) =>
         {
             if (settingsDialog.IsOpen && action == AppAction.ExitDrawing)

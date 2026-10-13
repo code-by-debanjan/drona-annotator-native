@@ -103,6 +103,24 @@ public class SettingsTests
     }
 
     [Fact]
+    public void Per_display_undo_is_off_by_default_and_survives_a_save_and_load()
+    {
+        Assert.False(new AppSettings().PerDisplayUndo);
+        Assert.False(new AppSettings().Normalize().PerDisplayUndo);
+
+        using var paths = new TestPaths();
+        var log = new TestLog();
+        using (var store = new JsonSettingsStore(paths, log))
+        {
+            store.Update(settings => settings with { PerDisplayUndo = true });
+            store.Flush();
+        }
+
+        using var restored = new JsonSettingsStore(paths, log);
+        Assert.True(restored.Current.PerDisplayUndo);
+    }
+
+    [Fact]
     public void Full_settings_round_trip_uses_shared_names_and_preserves_per_tool_values()
     {
         using var paths = new TestPaths();

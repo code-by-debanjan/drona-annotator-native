@@ -312,6 +312,44 @@ public class SettingsWindowTests
         }
     }
 
+    // Roadmap Scenario 32: Settings > Drawing > Undo each display separately (default Off) plus the M13 note.
+    [WpfFact]
+    public async Task Drawing_section_has_the_per_display_undo_switch_and_shows_the_reset_message()
+    {
+        var model = new ToolbarViewModel(new ToolController(Drona.Core.Domain.Style.Style.Create(Swatches.All[0], 1, 4, 24)),
+            new UndoCoordinator(), new DisplayCanvasStore(), new ModeController(new ModeEffects()));
+        var map = new ShortcutMap(DefaultShortcuts.Windows);
+        var hotkeys = new Hotkeys();
+        using var bindings = new ShortcutBindingCoordinator(map, hotkeys);
+        using var editor = new ShortcutEditorViewModel(map, hotkeys, bindings);
+        var owner = new Window { Left = 100, Top = 100, Width = 100, Height = 100 };
+        owner.Show();
+        var dialog = new SettingsWindow(model, editor, owner, new Controller(),
+            new Displays(new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true)));
+        try
+        {
+            dialog.Show();
+            var sections = (TabControl)dialog.FindName("Sections");
+            sections.SelectedItem = sections.Items.Cast<TabItem>().Single(tab => Equals(tab.Header, "Drawing"));
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            var toggle = Descendants(dialog).OfType<CheckBox>().Single(box => Equals(box.Content, "Undo each display separately"));
+            var note = (TextBlock)dialog.FindName("HistoryResetNote");
+            Assert.False(toggle.IsChecked);
+            Assert.False(model.PerDisplayUndo);
+            Assert.Equal(string.Empty, note.Text);
+            Assert.Contains(Descendants(dialog).OfType<TextBlock>(), label => label.Text ==
+                "Undo, Redo and Clear all then affect only the display your pointer is on. Changing this resets the undo history.");
+
+            toggle.IsChecked = true;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Assert.True(model.PerDisplayUndo);
+            Assert.Equal("Undo history was reset because you changed this setting.", note.Text);
+        }
+        finally { dialog.Close(); owner.Close(); }
+    }
+
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)

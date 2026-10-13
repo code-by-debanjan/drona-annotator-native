@@ -33,6 +33,7 @@ public sealed class SettingsBinding : IDisposable
         toolbar.Theme = saved.Theme;
         toolbar.FrozenBackground = saved.FrozenBackground;
         toolbar.ShapeSelectionEnabled = saved.ShapeSelectionEnabled;
+        toolbar.LoadPerDisplayUndo(saved.PerDisplayUndo);
         toolbar.EraserMode = saved.EraserMode;
         var bindings = new Dictionary<AppAction, KeyCombo?>(DefaultShortcuts.Windows);
         foreach (var (name, combo) in saved.Shortcuts)
@@ -58,6 +59,7 @@ public sealed class SettingsBinding : IDisposable
         if (e.PropertyName is not (nameof(ToolbarViewModel.CurrentTool) or nameof(ToolbarViewModel.CurrentColor)
             or nameof(ToolbarViewModel.Layout) or nameof(ToolbarViewModel.Theme)
             or nameof(ToolbarViewModel.FrozenBackground) or nameof(ToolbarViewModel.ShapeSelectionEnabled)
+            or nameof(ToolbarViewModel.PerDisplayUndo)
             or nameof(ToolbarViewModel.EraserMode)))
         {
             return;
@@ -82,6 +84,7 @@ public sealed class SettingsBinding : IDisposable
             Theme = _toolbar.Theme,
             FrozenBackground = _toolbar.FrozenBackground,
             ShapeSelectionEnabled = _toolbar.ShapeSelectionEnabled,
+            PerDisplayUndo = _toolbar.PerDisplayUndo,
             EraserMode = _toolbar.EraserMode,
             ToolStyles = Enum.GetValues<Drona.Core.Application.Tool>().ToDictionary(tool => tool.ToString(), tool =>
             {

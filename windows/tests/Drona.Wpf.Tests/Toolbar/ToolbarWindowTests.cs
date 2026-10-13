@@ -137,6 +137,53 @@ public class ToolbarWindowTests
         finally { window.Close(); }
     }
 
+    private static string TooltipTitle(Button button) =>
+        ((TextBlock)((StackPanel)((StackPanel)button.ToolTip).Children[0]).Children[0]).Text;
+
+    // Roadmap Scenario 32: while the setting is On the Clear all tooltip reads "Clear this display".
+    [WpfFact]
+    public async Task Clear_all_tooltip_and_name_follow_the_per_display_setting()
+    {
+        var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var model = MakeViewModel();
+        var gate = new ToolbarGate();
+        var window = new ToolbarWindow(model, new RecordingWindowController(), display, gate,
+            new ToolOptionsController(gate), model.StyleStore, new FakeDisplayService(display));
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var clear = FindButtons(window).OfType<Button>().Single(button => button.Command == model.ClearAllCommand);
+            Assert.Equal("Clear all", TooltipTitle(clear));
+            Assert.Equal("Clear all", AutomationProperties.GetName(clear));
+
+            model.PerDisplayUndo = true;
+            Assert.Equal("Clear this display", TooltipTitle(clear));
+            Assert.Equal("Clear this display", AutomationProperties.GetName(clear));
+
+            model.PerDisplayUndo = false;
+            Assert.Equal("Clear all", TooltipTitle(clear));
+            Assert.Equal("Clear all", AutomationProperties.GetName(clear));
+        }
+        finally { window.Close(); }
+    }
+
+    // Roadmap Scenario 32: the toolbar's own display is the target of its buttons.
+    [WpfFact]
+    public void The_view_model_learns_the_display_that_holds_the_toolbar()
+    {
+        var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var model = MakeViewModel();
+        var gate = new ToolbarGate();
+        var window = new ToolbarWindow(model, new RecordingWindowController(), display, gate,
+            new ToolOptionsController(gate), model.StyleStore, new FakeDisplayService(display));
+        try
+        {
+            Assert.Equal("primary", model.ToolbarDisplayId);
+        }
+        finally { window.Close(); }
+    }
+
     [WpfFact]
     public async Task Explicit_keyboard_entry_focuses_controls_and_close_has_a_focus_indicator()
     {

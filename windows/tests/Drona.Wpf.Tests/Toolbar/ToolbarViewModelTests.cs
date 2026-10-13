@@ -142,6 +142,143 @@ public class ToolbarViewModelTests
         Assert.False(viewModel.HasShapes);
     }
 
+    private static (ToolbarViewModel ViewModel, DisplayCanvasStore Store, UndoCoordinator Undo, FakeIdleTimer MessageTimer)
+        MakePerDisplay(string toolbarDisplay)
+    {
+        var store = new DisplayCanvasStore();
+        var undo = new UndoCoordinator();
+        var messageTimer = new FakeIdleTimer();
+        var viewModel = new ToolbarViewModel(new ToolController(TestStyle), undo, store, new ModeController(new NoopModeEffects()), messageTimer: messageTimer);
+        viewModel.ConfigureToolbarDisplay(() => toolbarDisplay);
+        viewModel.PerDisplayUndo = true;
+        return (viewModel, store, undo, messageTimer);
+    }
+
+    private static RectShape NewShape() => new() { Style = TestStyle, Bounds = default };
+
+    // contract: C-HIST-6
+    [Fact]
+    public void Per_display_toolbar_buttons_act_on_the_display_that_holds_the_toolbar()
+    {
+        var (viewModel, store, undo, _) = MakePerDisplay("A");
+        undo.Execute(new CommitShapeCommand(store, "A", NewShape()));
+        undo.Execute(new CommitShapeCommand(store, "B", NewShape()));
+        undo.Execute(new CommitShapeCommand(store, "A", NewShape()));
+
+        viewModel.UndoCommand.Execute(null);
+        viewModel.UndoCommand.Execute(null);
+
+        Assert.Empty(store.ShapesFor("A"));
+        Assert.Single(store.ShapesFor("B"));
+
+        viewModel.RedoCommand.Execute(null);
+        Assert.Single(store.ShapesFor("A"));
+        Assert.Single(store.ShapesFor("B"));
+    }
+
+    // contract: C-HIST-6
+    [Fact]
+    public void Per_display_clear_all_clears_only_the_toolbars_display_and_undoes_as_one_step()
+    {
+        var (viewModel, store, undo, _) = MakePerDisplay("A");
+        undo.Execute(new CommitShapeCommand(store, "A", NewShape()));
+        undo.Execute(new CommitShapeCommand(store, "A", NewShape()));
+        undo.Execute(new CommitShapeCommand(store, "B", NewShape()));
+
+        viewModel.ClearAllCommand.Execute(null);
+
+        Assert.Empty(store.ShapesFor("A"));
+        Assert.Single(store.ShapesFor("B"));
+
+        viewModel.UndoCommand.Execute(null);
+        Assert.Equal(2, store.ShapesFor("A").Count);
+        Assert.Single(store.ShapesFor("B"));
+    }
+
+    // contract: C-HIST-6
+    [Fact]
+    public void Enable_states_reflect_the_toolbars_display_and_follow_it_when_it_moves()
+    {
+        var store = new DisplayCanvasStore();
+        var undo = new UndoCoordinator();
+        var viewModel = new ToolbarViewModel(new ToolController(TestStyle), undo, store, new ModeController(new NoopModeEffects()), messageTimer: new FakeIdleTimer());
+        var toolbarDisplay = "A";
+        viewModel.ConfigureToolbarDisplay(() => toolbarDisplay);
+        viewModel.PerDisplayUndo = true;
+        undo.Execute(new CommitShapeCommand(store, "B", NewShape()));
+        var changed = new List<string?>();
+        viewModel.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        Assert.False(viewModel.CanUndo);
+        Assert.False(viewModel.HasShapes);
+
+        toolbarDisplay = "B";
+        viewModel.NotifyToolbarDisplayChanged();
+
+        Assert.Contains(nameof(ToolbarViewModel.CanUndo), changed);
+        Assert.True(viewModel.CanUndo);
+        Assert.True(viewModel.HasShapes);
+        Assert.False(viewModel.CanRedo);
+    }
+
+    // contract: C-HIST-7
+    [Fact]
+    public void Changing_the_setting_resets_history_keeps_marks_and_shows_the_message_for_six_seconds()
+    {
+        var store = new DisplayCanvasStore();
+        var undo = new UndoCoordinator();
+        var messageTimer = new FakeIdleTimer();
+        var viewModel = new ToolbarViewModel(new ToolController(TestStyle), undo, store, new ModeController(new NoopModeEffects()), messageTimer: messageTimer);
+        undo.Execute(new CommitShapeCommand(store, "A", NewShape()));
+        Assert.True(viewModel.CanUndo);
+        Assert.Equal(string.Empty, viewModel.HistoryResetMessage);
+
+        viewModel.PerDisplayUndo = true;
+
+        Assert.True(undo.PerDisplay);
+        Assert.False(undo.CanUndo);
+        Assert.Single(store.ShapesFor("A"));
+        Assert.Equal("Undo history was reset because you changed this setting.", viewModel.HistoryResetMessage);
+        Assert.Equal(1, messageTimer.RestartCount);
+
+        messageTimer.RaiseElapsed();
+        Assert.Equal(string.Empty, viewModel.HistoryResetMessage);
+
+        viewModel.PerDisplayUndo = false;
+        Assert.False(undo.PerDisplay);
+        Assert.Equal(ToolbarViewModel.HistoryResetMessageText, viewModel.HistoryResetMessage);
+    }
+
+    [Fact]
+    public void Loading_the_saved_setting_at_startup_shows_no_message()
+    {
+        var messageTimer = new FakeIdleTimer();
+        var undo = new UndoCoordinator();
+        var viewModel = new ToolbarViewModel(new ToolController(TestStyle), undo, new DisplayCanvasStore(), new ModeController(new NoopModeEffects()), messageTimer: messageTimer);
+
+        viewModel.LoadPerDisplayUndo(true);
+
+        Assert.True(viewModel.PerDisplayUndo);
+        Assert.True(undo.PerDisplay);
+        Assert.Equal(string.Empty, viewModel.HistoryResetMessage);
+        Assert.Equal(0, messageTimer.RestartCount);
+    }
+
+    // contract: C-HIST-1
+    [Fact]
+    public void With_the_setting_off_the_toolbar_keeps_the_global_history()
+    {
+        var (viewModel, store, undo, _) = Make();
+        viewModel.ConfigureToolbarDisplay(() => "A");
+        undo.Execute(new CommitShapeCommand(store, "B", NewShape()));
+
+        Assert.True(viewModel.CanUndo);
+        Assert.True(viewModel.HasShapes);
+        viewModel.UndoCommand.Execute(null);
+
+        Assert.Empty(store.ShapesFor("B"));
+    }
+
     [Fact]
     public void Selecting_a_tool_updates_the_shared_tool_controller()
     {

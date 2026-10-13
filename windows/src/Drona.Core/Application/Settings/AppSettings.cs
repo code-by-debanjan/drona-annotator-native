@@ -34,6 +34,7 @@ public sealed record AppSettings
     public ThemeMode Theme { get; init; } = ThemeMode.Light;
     public bool FrozenBackground { get; init; } = true;
     public bool ShapeSelectionEnabled { get; init; } = false;
+    public bool PerDisplayUndo { get; init; } = false;
     [JsonConverter(typeof(JsonStringEnumConverter<EraserMode>))]
     public EraserMode EraserMode { get; init; } = EraserMode.Shape;
     public bool TrayHintShown { get; init; }

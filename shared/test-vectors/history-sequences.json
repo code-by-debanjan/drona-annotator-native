@@ -71,6 +71,69 @@
         { "A": ["s1", "s3"], "B": [] },
         { "A": ["s1", "s3"], "B": [] }
       ]
+    },
+    { "name": "per-display: undo A, B untouched",
+      "perDisplayUndo": true,
+      "steps": [
+        { "op": "commit", "display": "A", "id": "s1" },
+        { "op": "commit", "display": "B", "id": "s2" },
+        { "op": "commit", "display": "A", "id": "s3" },
+        { "op": "undo", "target": "A" },
+        { "op": "undo", "target": "A" },
+        { "op": "undo", "target": "A" },
+        { "op": "redo", "target": "A" }
+      ],
+      "after": [
+        { "A": ["s1"], "B": [] },
+        { "A": ["s1"], "B": ["s2"] },
+        { "A": ["s1", "s3"], "B": ["s2"] },
+        { "A": ["s1"], "B": ["s2"] },
+        { "A": [], "B": ["s2"] },
+        { "A": [], "B": ["s2"] },
+        { "A": ["s1"], "B": ["s2"] }
+      ]
+    },
+    { "name": "per-display: clear this display is one undo step for that display",
+      "perDisplayUndo": true,
+      "steps": [
+        { "op": "commit", "display": "A", "id": "s1" },
+        { "op": "commit", "display": "B", "id": "s2" },
+        { "op": "commit", "display": "A", "id": "s3" },
+        { "op": "clear", "target": "A" },
+        { "op": "undo", "target": "A" },
+        { "op": "undo", "target": "B" },
+        { "op": "redo", "target": "A" }
+      ],
+      "after": [
+        { "A": ["s1"], "B": [] },
+        { "A": ["s1"], "B": ["s2"] },
+        { "A": ["s1", "s3"], "B": ["s2"] },
+        { "A": [], "B": ["s2"] },
+        { "A": ["s1", "s3"], "B": ["s2"] },
+        { "A": ["s1", "s3"], "B": [] },
+        { "A": [], "B": [] }
+      ]
+    },
+    { "name": "per-display: a new mark on A clears only A's redo",
+      "perDisplayUndo": true,
+      "steps": [
+        { "op": "commit", "display": "A", "id": "s1" },
+        { "op": "commit", "display": "B", "id": "s2" },
+        { "op": "undo", "target": "A" },
+        { "op": "undo", "target": "B" },
+        { "op": "commit", "display": "A", "id": "s3" },
+        { "op": "redo", "target": "B" },
+        { "op": "redo", "target": "A" }
+      ],
+      "after": [
+        { "A": ["s1"], "B": [] },
+        { "A": ["s1"], "B": ["s2"] },
+        { "A": [], "B": ["s2"] },
+        { "A": [], "B": [] },
+        { "A": ["s3"], "B": [] },
+        { "A": ["s3"], "B": ["s2"] },
+        { "A": ["s3"], "B": ["s2"] }
+      ]
     }
   ]
 }

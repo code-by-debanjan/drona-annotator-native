@@ -13,6 +13,8 @@ public sealed class MoveShapeCommand(DisplayCanvasStore store, string displayId,
     private Shape? _before;
     private int _index;
 
+    public IReadOnlySet<string> DisplayIds { get; } = new HashSet<string> { displayId };
+
     public void Do()
     {
         var shape = _store.GetById(_displayId, _shapeId);

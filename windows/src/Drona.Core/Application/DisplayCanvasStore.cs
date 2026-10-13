@@ -86,6 +86,18 @@ public sealed class DisplayCanvasStore
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    public void ClearDisplay(string displayId)
+    {
+        GetOrCreate(displayId).Clear();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void RestoreDisplay(string displayId, IReadOnlyList<Shape> shapes)
+    {
+        _byDisplay[displayId] = shapes.ToList();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     public IReadOnlyDictionary<string, IReadOnlyList<Shape>> SnapshotAll() =>
         _byDisplay.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<Shape>)pair.Value.ToList());
 

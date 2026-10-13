@@ -13,24 +13,31 @@ using ThemeMode = Drona.Core.Application.Settings.ThemeMode;
 namespace Drona.Wpf.Toolbar;
 
 // Spec 3.5/Roadmap Scenario 10: the toolbar's state and actions. Undo/Redo/ClearAll act on the one
-// global UndoCoordinator/DisplayCanvasStore shared by every overlay (Spec 3.3/D5) - there is no
-// per-display toolbar state.
+// global UndoCoordinator/DisplayCanvasStore shared by every overlay (Spec 3.3/D5); with the
+// Scenario 32 setting on they act on one target display (the toolbar's own for button clicks).
 public sealed partial class ToolbarViewModel : ObservableObject
 {
     // Spec appendix C design tokens: motion.timersMs.collapseIdle.
     private const int CollapseIdleMilliseconds = 4000;
+
+    // Design 9, M13 (info toast, motion.timersMs.toastInfo).
+    public const string HistoryResetMessageText = "Undo history was reset because you changed this setting.";
+    private const int HistoryResetMessageMilliseconds = 6000;
 
     private readonly ToolController _tool;
     private readonly UndoCoordinator _undo;
     private readonly DisplayCanvasStore _store;
     private readonly ModeController _mode;
     private readonly IIdleTimer _idleTimer;
+    private readonly IIdleTimer _messageTimer;
     private readonly ToolStyleStore _styleStore;
     private bool _interactionLocked;
+    private bool _loadingPerDisplayUndo;
+    private Func<string>? _toolbarDisplayId;
     private ExportService? _exportService;
     private Func<DisplayInfo>? _exportDisplay;
 
-    public ToolbarViewModel(ToolController tool, UndoCoordinator undo, DisplayCanvasStore store, ModeController mode, IIdleTimer? idleTimer = null, ToolStyleStore? styleStore = null)
+    public ToolbarViewModel(ToolController tool, UndoCoordinator undo, DisplayCanvasStore store, ModeController mode, IIdleTimer? idleTimer = null, ToolStyleStore? styleStore = null, IIdleTimer? messageTimer = null)
     {
         _tool = tool;
         _undo = undo;
@@ -41,6 +48,8 @@ public sealed partial class ToolbarViewModel : ObservableObject
         {
             if (!_interactionLocked) { IsCollapsed = true; }
         };
+        _messageTimer = messageTimer ?? new DispatcherIdleTimer(TimeSpan.FromMilliseconds(HistoryResetMessageMilliseconds));
+        _messageTimer.Elapsed += (_, _) => HistoryResetMessage = string.Empty;
         _styleStore = styleStore ?? new ToolStyleStore();
 
         CurrentTool = tool.CurrentTool;
@@ -118,6 +127,42 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     partial void OnEraserModeChanged(EraserMode value) => _tool.EraserMode = value;
 
+    // Scenario 32 (CORE-4): Settings > Drawing > Undo each display separately.
+    [ObservableProperty]
+    public partial bool PerDisplayUndo { get; set; }
+
+    [ObservableProperty]
+    public partial string HistoryResetMessage { get; set; } = string.Empty;
+
+    partial void OnPerDisplayUndoChanged(bool value)
+    {
+        _undo.SetPerDisplay(value);
+        RefreshEnableStates();
+        if (_loadingPerDisplayUndo) { return; }
+        HistoryResetMessage = HistoryResetMessageText;
+        _messageTimer.Restart();
+    }
+
+    // Applies the persisted value at startup: no history exists yet, so no M13 message.
+    public void LoadPerDisplayUndo(bool value)
+    {
+        _loadingPerDisplayUndo = true;
+        try { PerDisplayUndo = value; }
+        finally { _loadingPerDisplayUndo = false; }
+    }
+
+    // The display that holds the toolbar (button clicks and the enable states use it).
+    public string ToolbarDisplayId => _toolbarDisplayId?.Invoke() ?? string.Empty;
+
+    public void ConfigureToolbarDisplay(Func<string> toolbarDisplayId)
+    {
+        ArgumentNullException.ThrowIfNull(toolbarDisplayId);
+        _toolbarDisplayId = toolbarDisplayId;
+        RefreshEnableStates();
+    }
+
+    public void NotifyToolbarDisplayChanged() => RefreshEnableStates();
+
     partial void OnShapeSelectionEnabledChanged(bool value)
     {
         if (!value && CurrentTool == Tool.Select)
@@ -132,11 +177,11 @@ public sealed partial class ToolbarViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsCollapsed { get; set; }
 
-    public bool CanUndo => _undo.CanUndo;
+    public bool CanUndo => _undo.CanUndoFor(ToolbarDisplayId);
 
-    public bool CanRedo => _undo.CanRedo;
+    public bool CanRedo => _undo.CanRedoFor(ToolbarDisplayId);
 
-    public bool HasShapes => _store.HasAnyShapes;
+    public bool HasShapes => PerDisplayUndo ? _store.ShapesFor(ToolbarDisplayId).Count > 0 : _store.HasAnyShapes;
 
     [RelayCommand]
     private void SelectTool(Tool tool)
@@ -161,13 +206,25 @@ public sealed partial class ToolbarViewModel : ObservableObject
     // Toolbar UI spec 4.3: Undo/Redo stay clickable even with nothing to do (icon dims instead of
     // disabling); Undo()/Redo() are already safe no-ops in that case (Scenario 4).
     [RelayCommand]
-    private void Undo() => _undo.Undo();
+    private void Undo() => UndoOn(ToolbarDisplayId);
 
     [RelayCommand]
-    private void Redo() => _undo.Redo();
+    private void Redo() => RedoOn(ToolbarDisplayId);
 
     [RelayCommand]
-    private void ClearAll() => _undo.Execute(new ClearAllCommand(_store));
+    private void ClearAll() => ClearOn(ToolbarDisplayId);
+
+    // Shortcut path: the caller resolves the target display (pointer first, toolbar as fallback).
+    // The display is ignored while per-display undo is off.
+    public void UndoOn(string displayId) => _undo.Undo(displayId);
+
+    public void RedoOn(string displayId) => _undo.Redo(displayId);
+
+    public void ClearOn(string displayId)
+    {
+        if (PerDisplayUndo) { _undo.Execute(new ClearDisplayCommand(_store, displayId)); }
+        else { _undo.Execute(new ClearAllCommand(_store)); }
+    }
 
     [RelayCommand]
     private void ToggleClickThrough() => _mode.Handle(ModeEvent.ToggleClickThrough);

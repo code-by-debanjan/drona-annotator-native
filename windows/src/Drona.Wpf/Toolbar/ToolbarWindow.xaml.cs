@@ -75,6 +75,7 @@ public partial class ToolbarWindow : Window
         _placementDisplayId = primaryDisplay.Id;
         _shortcuts = shortcuts ?? new ShortcutMap(DefaultShortcuts.Windows);
         DataContext = viewModel;
+        _viewModel.ConfigureToolbarDisplay(() => _placementDisplayId);
 
         var position = savedToolbar ?? new ToolbarSettings { X = 24, Y = 24 };
         MaxWidth = primaryDisplay.Bounds.Width / primaryDisplay.Scale;
@@ -175,7 +176,7 @@ public partial class ToolbarWindow : Window
             || rect.Y + rect.Height > display.Bounds.Y + display.Bounds.Height;
         if (relocate) { display = displays.FirstOrDefault(candidate => candidate.IsPrimary) ?? displays[0]; }
         var selected = display!;
-        _placementDisplayId = selected.Id;
+        SetPlacementDisplay(selected.Id);
         MaxWidth = selected.Bounds.Width / selected.Scale;
         MaxHeight = selected.Bounds.Height / selected.Scale;
         UpdateLayout();
@@ -196,6 +197,14 @@ public partial class ToolbarWindow : Window
         {
             _controller.BringToFront(_popup.Hwnd, OverlayLayer.Dialog);
         }
+    }
+
+    // Scenario 32: Undo, Redo and Clear all follow the display that holds the toolbar.
+    private void SetPlacementDisplay(string displayId)
+    {
+        if (_placementDisplayId == displayId) { return; }
+        _placementDisplayId = displayId;
+        _viewModel.NotifyToolbarDisplayChanged();
     }
 
     private void BuildContent()
@@ -281,7 +290,8 @@ public partial class ToolbarWindow : Window
 
         AddActionButton(ToolbarIcons.Undo(), "Undo", Shortcut(AppAction.Undo), _viewModel.UndoCommand, () => _viewModel.CanUndo, AppAction.Undo);
         AddActionButton(ToolbarIcons.Redo(), "Redo", Shortcut(AppAction.Redo), _viewModel.RedoCommand, () => _viewModel.CanRedo, AppAction.Redo);
-        AddActionButton(ToolbarIcons.Trash(), "Clear all", Shortcut(AppAction.ClearAll), _viewModel.ClearAllCommand, () => _viewModel.HasShapes, AppAction.ClearAll);
+        AddActionButton(ToolbarIcons.Trash(), "Clear all", Shortcut(AppAction.ClearAll), _viewModel.ClearAllCommand, () => _viewModel.HasShapes, AppAction.ClearAll,
+            () => _viewModel.PerDisplayUndo ? "Clear this display" : "Clear all");
 
         AddDivider();
 
@@ -502,19 +512,30 @@ public partial class ToolbarWindow : Window
     // ApplyLockVisuals skips them.
     private void AddDivider() => RootPanel.Children.Add(new Border { Style = (WpfStyle)FindResource("DividerStyle"), Tag = "NoDim" });
 
-    private void AddActionButton(FrameworkElement icon, string name, string? shortcut, ICommand command, Func<bool>? isAvailable = null, AppAction? action = null)
+    private void AddActionButton(FrameworkElement icon, string name, string? shortcut, ICommand command, Func<bool>? isAvailable = null, AppAction? action = null, Func<string>? dynamicName = null)
     {
+        string CurrentName() => dynamicName?.Invoke() ?? name;
         var button = new Button
         {
             Style = (WpfStyle)FindResource("ActionButtonStyle"),
             Content = icon,
             Command = command,
-            ToolTip = MakeTooltip(name, shortcut),
+            ToolTip = MakeTooltip(CurrentName(), shortcut),
         };
-        AutomationProperties.SetName(button, name);
+        AutomationProperties.SetName(button, CurrentName());
         if (action is { } shortcutAction)
         {
-            _shortcuts.Changed += (_, _) => button.ToolTip = MakeTooltip(name, Shortcut(shortcutAction));
+            _shortcuts.Changed += (_, _) => button.ToolTip = MakeTooltip(CurrentName(), Shortcut(shortcutAction));
+        }
+
+        if (dynamicName is not null)
+        {
+            _viewModel.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(ToolbarViewModel.PerDisplayUndo)) { return; }
+                button.ToolTip = MakeTooltip(CurrentName(), action is { } current ? Shortcut(current) : shortcut);
+                AutomationProperties.SetName(button, CurrentName());
+            };
         }
 
         if (isAvailable is not null)
@@ -580,7 +601,7 @@ public partial class ToolbarWindow : Window
                 IsDragging = false;
                 var displays = _displayService.GetDisplays();
                 var display = displays.FirstOrDefault(candidate => Contains(candidate.Bounds, GetScreenRect(this)));
-                if (display is not null) { _placementDisplayId = display.Id; }
+                if (display is not null) { SetPlacementDisplay(display.Id); }
                 EnsureVisible();
                 DragCompleted?.Invoke();
             }

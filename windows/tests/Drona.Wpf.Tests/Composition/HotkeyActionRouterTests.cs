@@ -2,6 +2,7 @@ using Drona.Core.Application;
 using Drona.Core.Application.ToolOptions;
 using Drona.Core.Domain.History;
 using Drona.Core.Domain.Input;
+using Drona.Core.Domain.Shapes;
 using Drona.Core.Domain.Style;
 using Drona.Wpf.Composition;
 using Drona.Wpf.Toolbar;
@@ -58,6 +59,94 @@ public class HotkeyActionRouterTests
         router.Handle(AppAction.SelectColor2);
 
         Assert.Equal(Swatches.All[1], tool.CurrentStyle.Color);
+    }
+
+    private sealed class FakePointer(string? displayId) : Drona.Core.Abstractions.IPointerLocator
+    {
+        public string? DisplayId { get; set; } = displayId;
+
+        public string? GetDisplayIdUnderPointer() => DisplayId;
+    }
+
+    private static (HotkeyActionRouter Router, UndoCoordinator Undo, DisplayCanvasStore Store, FakePointer Pointer, ToolbarViewModel Toolbar) MakePerDisplayRouter(string? pointerDisplay)
+    {
+        var tool = new ToolController(CoreStyle.Create(Swatches.All[0], 1.0, 4, 24));
+        var undo = new UndoCoordinator();
+        var store = new DisplayCanvasStore();
+        var mode = new ModeController(new ModeEffects());
+        var toolbar = new ToolbarViewModel(tool, undo, store, mode, messageTimer: new NoTimer());
+        toolbar.ConfigureToolbarDisplay(() => "toolbar");
+        toolbar.PerDisplayUndo = true;
+        var pointer = new FakePointer(pointerDisplay);
+        return (new HotkeyActionRouter(toolbar, mode, pointer: pointer), undo, store, pointer, toolbar);
+    }
+
+    private sealed class NoTimer : IIdleTimer
+    {
+        public event EventHandler? Elapsed { add { } remove { } }
+
+        public void Restart() { }
+
+        public void Stop() { }
+    }
+
+    private static RectShape NewShape() => new() { Style = CoreStyle.Create(Swatches.All[0], 1.0, 4, 24), Bounds = default };
+
+    // contract: C-HIST-6
+    [Fact]
+    public void Per_display_shortcuts_act_on_the_display_under_the_pointer()
+    {
+        var (router, undo, store, pointer, _) = MakePerDisplayRouter("B");
+        undo.Execute(new CommitShapeCommand(store, "toolbar", NewShape()));
+        undo.Execute(new CommitShapeCommand(store, "B", NewShape()));
+        undo.Execute(new CommitShapeCommand(store, "B", NewShape()));
+
+        router.Handle(AppAction.Undo);
+        Assert.Single(store.ShapesFor("B"));
+        Assert.Single(store.ShapesFor("toolbar"));
+
+        router.Handle(AppAction.Redo);
+        Assert.Equal(2, store.ShapesFor("B").Count);
+
+        router.Handle(AppAction.ClearAll);
+        Assert.Empty(store.ShapesFor("B"));
+        Assert.Single(store.ShapesFor("toolbar"));
+
+        pointer.DisplayId = "toolbar";
+        router.Handle(AppAction.Undo);
+        Assert.Empty(store.ShapesFor("toolbar"));
+    }
+
+    // contract: C-HIST-6
+    [Fact]
+    public void An_unknown_pointer_makes_shortcuts_act_on_the_toolbars_display()
+    {
+        var (router, undo, store, _, _) = MakePerDisplayRouter(null);
+        undo.Execute(new CommitShapeCommand(store, "toolbar", NewShape()));
+        undo.Execute(new CommitShapeCommand(store, "B", NewShape()));
+
+        router.Handle(AppAction.Undo);
+
+        Assert.Empty(store.ShapesFor("toolbar"));
+        Assert.Single(store.ShapesFor("B"));
+    }
+
+    // contract: C-HIST-1
+    [Fact]
+    public void With_the_setting_off_shortcuts_keep_the_global_history_whatever_the_pointer_says()
+    {
+        var (router, undo, store, _, toolbar) = MakePerDisplayRouter("toolbar");
+        toolbar.PerDisplayUndo = false;
+        undo.Execute(new CommitShapeCommand(store, "toolbar", NewShape()));
+        undo.Execute(new CommitShapeCommand(store, "B", NewShape()));
+
+        router.Handle(AppAction.Undo);
+
+        Assert.Single(store.ShapesFor("toolbar"));
+        Assert.Empty(store.ShapesFor("B"));
+
+        router.Handle(AppAction.ClearAll);
+        Assert.False(store.HasAnyShapes);
     }
 
     [Fact]

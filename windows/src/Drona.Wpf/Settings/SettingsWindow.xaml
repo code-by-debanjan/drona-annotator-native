@@ -140,6 +140,9 @@
                 <TextBlock Text="Drawing" FontSize="16" Margin="0,0,0,20" />
                 <CheckBox Content="Freeze background while drawing" Foreground="{DynamicResource ink.primary}" IsChecked="{Binding Toolbar.FrozenBackground, Mode=TwoWay}" />
                 <CheckBox Content="Enable Eraser tool" Foreground="{DynamicResource ink.primary}" Margin="0,12,0,0" IsChecked="{Binding Toolbar.ShapeSelectionEnabled, Mode=TwoWay}" />
+                <CheckBox x:Name="PerDisplayUndoCheck" Content="Undo each display separately" Foreground="{DynamicResource ink.primary}" Margin="0,12,0,0" IsChecked="{Binding Toolbar.PerDisplayUndo, Mode=TwoWay}" />
+                <TextBlock Text="Undo, Redo and Clear all then affect only the display your pointer is on. Changing this resets the undo history." TextWrapping="Wrap" Margin="20,2,0,0" Foreground="{DynamicResource ink.secondary}" />
+                <TextBlock x:Name="HistoryResetNote" Text="{Binding Toolbar.HistoryResetMessage}" TextWrapping="Wrap" Margin="20,8,0,0" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource ink.primary}" />
             </StackPanel>
         </TabItem>
         <TabItem x:Name="AboutTab" Header="About">

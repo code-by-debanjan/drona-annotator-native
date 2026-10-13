@@ -1,3 +1,4 @@
+using Drona.Core.Abstractions;
 using Drona.Core.Application;
 using Drona.Core.Application.ToolOptions;
 using Drona.Core.Domain.Input;
@@ -14,14 +15,21 @@ public sealed class HotkeyActionRouter
     private readonly ModeController _mode;
     private readonly ToolbarGate _gate;
     private readonly ToolOptionsController _toolOptions;
+    private readonly IPointerLocator? _pointer;
 
-    public HotkeyActionRouter(ToolbarViewModel toolbar, ModeController mode, ToolbarGate? gate = null, ToolOptionsController? toolOptions = null)
+    public HotkeyActionRouter(ToolbarViewModel toolbar, ModeController mode, ToolbarGate? gate = null, ToolOptionsController? toolOptions = null, IPointerLocator? pointer = null)
     {
         _toolbar = toolbar;
         _mode = mode;
         _gate = gate ?? new ToolbarGate();
         _toolOptions = toolOptions ?? new ToolOptionsController(_gate);
+        _pointer = pointer;
     }
+
+    // Scenario 32: a shortcut acts on the display under the pointer, else on the toolbar's display.
+    private string UndoTarget() => _toolbar.PerDisplayUndo
+        ? UndoTargetResolver.Resolve(_pointer?.GetDisplayIdUnderPointer(), _toolbar.ToolbarDisplayId)
+        : _toolbar.ToolbarDisplayId;
 
     public void Handle(AppAction action)
     {
@@ -55,9 +63,9 @@ public sealed class HotkeyActionRouter
             case AppAction.SelectColor6: toolbar.SelectColorCommand.Execute(Swatches.All[5]); break;
             case AppAction.SelectColor7: toolbar.SelectColorCommand.Execute(Swatches.All[6]); break;
             case AppAction.SelectColor8: toolbar.SelectColorCommand.Execute(Swatches.All[7]); break;
-            case AppAction.Undo: toolbar.UndoCommand.Execute(null); break;
-            case AppAction.Redo: toolbar.RedoCommand.Execute(null); break;
-            case AppAction.ClearAll: toolbar.ClearAllCommand.Execute(null); break;
+            case AppAction.Undo: toolbar.UndoOn(UndoTarget()); break;
+            case AppAction.Redo: toolbar.RedoOn(UndoTarget()); break;
+            case AppAction.ClearAll: toolbar.ClearOn(UndoTarget()); break;
             case AppAction.ToggleClickThrough: toolbar.ToggleClickThroughCommand.Execute(null); break;
             case AppAction.ToggleLayout: toolbar.ToggleLayoutCommand.Execute(null); break;
             case AppAction.ToggleFrozenBackground: toolbar.ToggleFrozenBackgroundCommand.Execute(null); break;
