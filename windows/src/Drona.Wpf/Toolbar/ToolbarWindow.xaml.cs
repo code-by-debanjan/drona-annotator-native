@@ -258,6 +258,46 @@ public partial class ToolbarWindow : Window
         RootPanel.Children.Add(button);
     }
 
+    // Scenario 36: Add image and the Move and resize images toggle, shown only while a whiteboard is visible.
+    private void AddBoardImageButtons()
+    {
+        var add = new Button
+        {
+            Style = (WpfStyle)FindResource("ActionButtonStyle"),
+            Content = ToolbarIcons.Image(),
+            Command = _viewModel.AddImageCommand,
+            ToolTip = MakeTooltip("Add image", null),
+            Visibility = Visibility.Collapsed,
+        };
+        AutomationProperties.SetName(add, "Add image");
+        var edit = new ToggleButton
+        {
+            Style = (WpfStyle)FindResource("ToggleActionButtonStyle"),
+            Content = ToolbarIcons.MoveResize(),
+            ToolTip = MakeTooltip("Move and resize images", null),
+            IsChecked = _viewModel.ImageEditing,
+            Visibility = Visibility.Collapsed,
+        };
+        AutomationProperties.SetName(edit, "Move and resize images");
+        edit.Click += (_, _) => _viewModel.ImageEditing = edit.IsChecked == true;
+        void Refresh()
+        {
+            edit.IsChecked = _viewModel.ImageEditing;
+            var visibility = _viewModel.IsBoardVisible ? Visibility.Visible : Visibility.Collapsed;
+            if (add.Visibility == visibility) { return; }
+            add.Visibility = visibility;
+            edit.Visibility = visibility;
+            ClampAfterLayoutChange();
+        }
+
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ToolbarViewModel.IsBoardVisible) or nameof(ToolbarViewModel.ImageEditing)) { Refresh(); }
+        };
+        RootPanel.Children.Add(add);
+        RootPanel.Children.Add(edit);
+    }
+
     private void BuildContent()
     {
         _dragHandle = MakeDragHandle();
@@ -349,6 +389,7 @@ public partial class ToolbarWindow : Window
         AddActionButton(ToolbarIcons.Save(), "Save screenshot", null, _viewModel.SaveScreenshotCommand);
         AddActionButton(ToolbarIcons.Copy(), "Copy screenshot", null, _viewModel.CopyScreenshotCommand);
         AddBoardColorButton();
+        AddBoardImageButtons();
 
         var eyeIconHost = new ContentControl();
         _hideAnnotationsIconHost = eyeIconHost;

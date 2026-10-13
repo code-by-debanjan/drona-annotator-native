@@ -27,6 +27,10 @@ public static class ShapeTranslator
         {
             Position = text.Position + delta,
         },
+        ImageShape image => image with
+        {
+            Bounds = new Rect2(image.Bounds.X + delta.X, image.Bounds.Y + delta.Y, image.Bounds.Width, image.Bounds.Height),
+        },
         _ => shape,
     };
 }

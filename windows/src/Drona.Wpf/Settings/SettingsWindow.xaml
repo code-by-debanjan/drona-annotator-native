@@ -160,6 +160,9 @@
                                 Visibility="{Binding Whiteboard.IsBoardOpen, Converter={StaticResource VisibleWhenTrue}}" />
                     </StackPanel>
                     <TextBlock Text="{Binding Whiteboard.Status}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Text="Pictures" Margin="0,24,0,4" />
+                    <TextBlock Text="Add PNG, JPEG, BMP, GIF, TIFF, ICO or SVG files to the board, then move and resize them with the toolbar's Move and resize images button." TextWrapping="Wrap" Foreground="{DynamicResource ink.secondary}" />
+                    <Button x:Name="AddBoardImageButton" Content="Add image..." Command="{Binding Whiteboard.AddImageCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
                     <TextBlock Text="Board color" Margin="0,24,0,8" />
                     <StackPanel Orientation="Horizontal">
                         <Border x:Name="BoardColorPreview" Width="32" Height="32" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource border.strong}"

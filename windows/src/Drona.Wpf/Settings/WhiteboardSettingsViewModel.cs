@@ -25,14 +25,16 @@ public sealed partial class WhiteboardSettingsViewModel : ObservableObject
     private readonly IDisplayService _displays;
     private readonly Func<string> _toolbarDisplayId;
     private readonly Func<string, string?> _pickColor;
+    private readonly Func<Task<bool>>? _addImages;
 
     public WhiteboardSettingsViewModel(WhiteboardController? board, IDisplayService displays,
-        Func<string>? toolbarDisplayId = null, Func<string, string?>? pickColor = null)
+        Func<string>? toolbarDisplayId = null, Func<string, string?>? pickColor = null, Func<Task<bool>>? addImages = null)
     {
         _board = board;
         _displays = displays;
         _toolbarDisplayId = toolbarDisplayId ?? (() => string.Empty);
         _pickColor = pickColor ?? NativeColorPicker.Pick;
+        _addImages = addImages;
         if (_board is not null) { _board.Changed += (_, _) => OnBoardChanged(); }
         Refresh();
     }
@@ -99,6 +101,17 @@ public sealed partial class WhiteboardSettingsViewModel : ObservableObject
     [RelayCommand]
     private void CloseBoard() => _board?.Close();
 
+    // Raised after at least one picture was added, so the app can close Settings and let the user place it.
+    public event Action? ImagesAdded;
+
+    private bool CanAddImage() => _addImages is not null && _board is { IsVisible: true };
+
+    [RelayCommand(CanExecute = nameof(CanAddImage))]
+    private async Task AddImage()
+    {
+        if (_addImages is not null && await _addImages()) { ImagesAdded?.Invoke(); }
+    }
+
     [RelayCommand]
     private void ChooseColor()
     {
@@ -116,5 +129,6 @@ public sealed partial class WhiteboardSettingsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsBoardOpen));
         OnPropertyChanged(nameof(BoardColor));
+        AddImageCommand.NotifyCanExecuteChanged();
     }
 }

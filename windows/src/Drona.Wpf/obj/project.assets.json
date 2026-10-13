@@ -51,6 +51,58 @@
           "buildMultiTargeting/_._": {}
         }
       },
+      "SharpVectors.Wpf/1.8.6": {
+        "type": "package",
+        "compile": {
+          "lib/net10.0-windows7.0/SharpVectors.Converters.Wpf.dll": {
+            "related": ".xml"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Core.dll": {
+            "related": ".xml"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Css.dll": {
+            "related": ".xml"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Dom.dll": {
+            "related": ".xml"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Model.dll": {
+            "related": ".xml"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Rendering.Wpf.dll": {
+            "related": ".xml"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Runtime.Wpf.dll": {
+            "related": ".xml"
+          }
+        },
+        "runtime": {
+          "lib/net10.0-windows7.0/SharpVectors.Converters.Wpf.dll": {
+            "related": ".xml"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Core.dll": {
+            "related": ".xml"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Css.dll": {
+            "related": ".xml"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Dom.dll": {
+            "related": ".xml"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Model.dll": {
+            "related": ".xml"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Rendering.Wpf.dll": {
+            "related": ".xml"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Runtime.Wpf.dll": {
+            "related": ".xml"
+          }
+        },
+        "frameworkReferences": [
+          "Microsoft.WindowsDesktop.App.WPF"
+        ]
+      },
       "Vortice.Direct3D11/3.8.3": {
         "type": "package",
         "dependencies": {
@@ -239,6 +291,146 @@
         "sharpgen.runtime.com.nuspec"
       ]
     },
+    "SharpVectors.Wpf/1.8.6": {
+      "sha512": "FjD8w5D+nBHBLlVOxr4tZpmqN6XOHhMllKKI9PZDeqjet4wS4PUDdpV/7p71SPQoeowvMivYFoKXsszFUmPpfg==",
+      "type": "package",
+      "path": "sharpvectors.wpf/1.8.6",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "docs/SharpVectors.Wpf.md",
+        "images/SharpVectors64.png",
+        "lib/License.txt",
+        "lib/net10.0-windows7.0/SharpVectors.Converters.Wpf.dll",
+        "lib/net10.0-windows7.0/SharpVectors.Converters.Wpf.xml",
+        "lib/net10.0-windows7.0/SharpVectors.Core.dll",
+        "lib/net10.0-windows7.0/SharpVectors.Core.xml",
+        "lib/net10.0-windows7.0/SharpVectors.Css.dll",
+        "lib/net10.0-windows7.0/SharpVectors.Css.xml",
+        "lib/net10.0-windows7.0/SharpVectors.Dom.dll",
+        "lib/net10.0-windows7.0/SharpVectors.Dom.xml",
+        "lib/net10.0-windows7.0/SharpVectors.Model.dll",
+        "lib/net10.0-windows7.0/SharpVectors.Model.xml",
+        "lib/net10.0-windows7.0/SharpVectors.Rendering.Wpf.dll",
+        "lib/net10.0-windows7.0/SharpVectors.Rendering.Wpf.xml",
+        "lib/net10.0-windows7.0/SharpVectors.Runtime.Wpf.dll",
+        "lib/net10.0-windows7.0/SharpVectors.Runtime.Wpf.xml",
+        "lib/net40/SharpVectors.Converters.Wpf.dll",
+        "lib/net40/SharpVectors.Converters.Wpf.xml",
+        "lib/net40/SharpVectors.Core.dll",
+        "lib/net40/SharpVectors.Core.xml",
+        "lib/net40/SharpVectors.Css.dll",
+        "lib/net40/SharpVectors.Css.xml",
+        "lib/net40/SharpVectors.Dom.dll",
+        "lib/net40/SharpVectors.Dom.xml",
+        "lib/net40/SharpVectors.Model.dll",
+        "lib/net40/SharpVectors.Model.xml",
+        "lib/net40/SharpVectors.Rendering.Wpf.dll",
+        "lib/net40/SharpVectors.Rendering.Wpf.xml",
+        "lib/net40/SharpVectors.Runtime.Wpf.dll",
+        "lib/net40/SharpVectors.Runtime.Wpf.xml",
+        "lib/net45/SharpVectors.Converters.Wpf.dll",
+        "lib/net45/SharpVectors.Converters.Wpf.xml",
+        "lib/net45/SharpVectors.Core.dll",
+        "lib/net45/SharpVectors.Core.xml",
+        "lib/net45/SharpVectors.Css.dll",
+        "lib/net45/SharpVectors.Css.xml",
+        "lib/net45/SharpVectors.Dom.dll",
+        "lib/net45/SharpVectors.Dom.xml",
+        "lib/net45/SharpVectors.Model.dll",
+        "lib/net45/SharpVectors.Model.xml",
+        "lib/net45/SharpVectors.Rendering.Wpf.dll",
+        "lib/net45/SharpVectors.Rendering.Wpf.xml",
+        "lib/net45/SharpVectors.Runtime.Wpf.dll",
+        "lib/net45/SharpVectors.Runtime.Wpf.xml",
+        "lib/net46/SharpVectors.Converters.Wpf.dll",
+        "lib/net46/SharpVectors.Converters.Wpf.xml",
+        "lib/net46/SharpVectors.Core.dll",
+        "lib/net46/SharpVectors.Core.xml",
+        "lib/net46/SharpVectors.Css.dll",
+        "lib/net46/SharpVectors.Css.xml",
+        "lib/net46/SharpVectors.Dom.dll",
+        "lib/net46/SharpVectors.Dom.xml",
+        "lib/net46/SharpVectors.Model.dll",
+        "lib/net46/SharpVectors.Model.xml",
+        "lib/net46/SharpVectors.Rendering.Wpf.dll",
+        "lib/net46/SharpVectors.Rendering.Wpf.xml",
+        "lib/net46/SharpVectors.Runtime.Wpf.dll",
+        "lib/net46/SharpVectors.Runtime.Wpf.xml",
+        "lib/net47/SharpVectors.Converters.Wpf.dll",
+        "lib/net47/SharpVectors.Converters.Wpf.xml",
+        "lib/net47/SharpVectors.Core.dll",
+        "lib/net47/SharpVectors.Core.xml",
+        "lib/net47/SharpVectors.Css.dll",
+        "lib/net47/SharpVectors.Css.xml",
+        "lib/net47/SharpVectors.Dom.dll",
+        "lib/net47/SharpVectors.Dom.xml",
+        "lib/net47/SharpVectors.Model.dll",
+        "lib/net47/SharpVectors.Model.xml",
+        "lib/net47/SharpVectors.Rendering.Wpf.dll",
+        "lib/net47/SharpVectors.Rendering.Wpf.xml",
+        "lib/net47/SharpVectors.Runtime.Wpf.dll",
+        "lib/net47/SharpVectors.Runtime.Wpf.xml",
+        "lib/net48/SharpVectors.Converters.Wpf.dll",
+        "lib/net48/SharpVectors.Converters.Wpf.xml",
+        "lib/net48/SharpVectors.Core.dll",
+        "lib/net48/SharpVectors.Core.xml",
+        "lib/net48/SharpVectors.Css.dll",
+        "lib/net48/SharpVectors.Css.xml",
+        "lib/net48/SharpVectors.Dom.dll",
+        "lib/net48/SharpVectors.Dom.xml",
+        "lib/net48/SharpVectors.Model.dll",
+        "lib/net48/SharpVectors.Model.xml",
+        "lib/net48/SharpVectors.Rendering.Wpf.dll",
+        "lib/net48/SharpVectors.Rendering.Wpf.xml",
+        "lib/net48/SharpVectors.Runtime.Wpf.dll",
+        "lib/net48/SharpVectors.Runtime.Wpf.xml",
+        "lib/net6.0-windows7.0/SharpVectors.Converters.Wpf.dll",
+        "lib/net6.0-windows7.0/SharpVectors.Converters.Wpf.xml",
+        "lib/net6.0-windows7.0/SharpVectors.Core.dll",
+        "lib/net6.0-windows7.0/SharpVectors.Core.xml",
+        "lib/net6.0-windows7.0/SharpVectors.Css.dll",
+        "lib/net6.0-windows7.0/SharpVectors.Css.xml",
+        "lib/net6.0-windows7.0/SharpVectors.Dom.dll",
+        "lib/net6.0-windows7.0/SharpVectors.Dom.xml",
+        "lib/net6.0-windows7.0/SharpVectors.Model.dll",
+        "lib/net6.0-windows7.0/SharpVectors.Model.xml",
+        "lib/net6.0-windows7.0/SharpVectors.Rendering.Wpf.dll",
+        "lib/net6.0-windows7.0/SharpVectors.Rendering.Wpf.xml",
+        "lib/net6.0-windows7.0/SharpVectors.Runtime.Wpf.dll",
+        "lib/net6.0-windows7.0/SharpVectors.Runtime.Wpf.xml",
+        "lib/net8.0-windows7.0/SharpVectors.Converters.Wpf.dll",
+        "lib/net8.0-windows7.0/SharpVectors.Converters.Wpf.xml",
+        "lib/net8.0-windows7.0/SharpVectors.Core.dll",
+        "lib/net8.0-windows7.0/SharpVectors.Core.xml",
+        "lib/net8.0-windows7.0/SharpVectors.Css.dll",
+        "lib/net8.0-windows7.0/SharpVectors.Css.xml",
+        "lib/net8.0-windows7.0/SharpVectors.Dom.dll",
+        "lib/net8.0-windows7.0/SharpVectors.Dom.xml",
+        "lib/net8.0-windows7.0/SharpVectors.Model.dll",
+        "lib/net8.0-windows7.0/SharpVectors.Model.xml",
+        "lib/net8.0-windows7.0/SharpVectors.Rendering.Wpf.dll",
+        "lib/net8.0-windows7.0/SharpVectors.Rendering.Wpf.xml",
+        "lib/net8.0-windows7.0/SharpVectors.Runtime.Wpf.dll",
+        "lib/net8.0-windows7.0/SharpVectors.Runtime.Wpf.xml",
+        "lib/net9.0-windows7.0/SharpVectors.Converters.Wpf.dll",
+        "lib/net9.0-windows7.0/SharpVectors.Converters.Wpf.xml",
+        "lib/net9.0-windows7.0/SharpVectors.Core.dll",
+        "lib/net9.0-windows7.0/SharpVectors.Core.xml",
+        "lib/net9.0-windows7.0/SharpVectors.Css.dll",
+        "lib/net9.0-windows7.0/SharpVectors.Css.xml",
+        "lib/net9.0-windows7.0/SharpVectors.Dom.dll",
+        "lib/net9.0-windows7.0/SharpVectors.Dom.xml",
+        "lib/net9.0-windows7.0/SharpVectors.Model.dll",
+        "lib/net9.0-windows7.0/SharpVectors.Model.xml",
+        "lib/net9.0-windows7.0/SharpVectors.Rendering.Wpf.dll",
+        "lib/net9.0-windows7.0/SharpVectors.Rendering.Wpf.xml",
+        "lib/net9.0-windows7.0/SharpVectors.Runtime.Wpf.dll",
+        "lib/net9.0-windows7.0/SharpVectors.Runtime.Wpf.xml",
+        "sharpvectors.wpf.1.8.6.nupkg.sha512",
+        "sharpvectors.wpf.nuspec"
+      ]
+    },
     "Vortice.Direct3D11/3.8.3": {
       "sha512": "JgFUswu2mgrSwcd0KRF2AnfeE5VbMEgcicmxPD1g2yXyomPIHbnX3wldBNHPOzzD0URC1WJ/pO1ymfi3imZwvg==",
       "type": "package",
@@ -356,7 +548,8 @@
     "net10.0-windows10.0.19041.0": [
       "CommunityToolkit.Mvvm >= 8.4.2",
       "Drona.Core >= 1.0.0",
-      "Drona.Windows.Interop >= 1.0.0"
+      "Drona.Windows.Interop >= 1.0.0",
+      "SharpVectors.Wpf >= 1.8.6"
     ]
   },
   "packageFolders": {
@@ -416,6 +609,11 @@
             "target": "Package",
             "version": "[8.4.2, )",
             "versionCentrallyManaged": true
+          },
+          "SharpVectors.Wpf": {
+            "target": "Package",
+            "version": "[1.8.6, )",
+            "versionCentrallyManaged": true
           }
         },
         "centralPackageVersions": {
@@ -423,6 +621,7 @@
           "coverlet.collector": "6.0.4",
           "Microsoft.NET.Test.Sdk": "17.14.1",
           "NetArchTest.Rules": "1.3.2",
+          "SharpVectors.Wpf": "1.8.6",
           "Vortice.Direct3D11": "3.8.3",
           "xunit": "2.9.3",
           "xunit.runner.visualstudio": "3.1.4",

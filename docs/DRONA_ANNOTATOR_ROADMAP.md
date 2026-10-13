@@ -14,8 +14,8 @@ Companion to `DRONA_ANNOTATOR_TECH_SPEC.md` (called **Spec** below). References 
 3. **Every scenario has the same shape:** a shared **Goal** and shared **Acceptance** criteria (both apps must pass them), then a **Windows (WPF)** block and a **macOS (Swift)** block, each with its own folders, implementation plan and checks.
 4. **Three phases:**
    - **Phase 0: macOS feasibility (first macOS work, scheduled for next year).** Do the small macOS part of Scenario 1 and the **macOS (Swift)** block of **Scenario 2**, including the **App Review submission**, before any other macOS scenario. It is delayed to next year because it needs a Mac and an Apple Developer Program membership, neither of which exist yet. Windows work proceeds now and is not blocked by it; once Mac access exists, Phase 0 runs before Scenario 3 onward for macOS, and the Mac plan is decided from its result.
-   - **Phase 1: Windows.** Do only the **Windows (WPF)** block of Scenarios 1 to 35. Skip the macOS blocks. Scenarios 1 to 28 end in the first release (Scenario 28); Scenarios 29 to 35 are the **final feature set** and end in the feature-complete release (see the final release gate after Scenario 35).
-   - **Phase 2: macOS (next year).** Do the **macOS (Swift)** block of Scenario 1 (the remaining steps) and of Scenarios 3 to 35, in the same order (Scenario 2 was done in Phase 0). Use the finished Windows app, `docs/PARITY.md` and `docs/PARITY-PENDING.md` as the reference for behavior.
+   - **Phase 1: Windows.** Do only the **Windows (WPF)** block of Scenarios 1 to 36. Skip the macOS blocks. Scenarios 1 to 28 end in the first release (Scenario 28); Scenarios 29 to 36 are the **final feature set** and end in the feature-complete release (see the final release gate after Scenario 36).
+   - **Phase 2: macOS (next year).** Do the **macOS (Swift)** block of Scenario 1 (the remaining steps) and of Scenarios 3 to 36, in the same order (Scenario 2 was done in Phase 0). Use the finished Windows app, `docs/PARITY.md` and `docs/PARITY-PENDING.md` as the reference for behavior.
 5. **Gates.** Scenario 2 is a spike for each OS. If it fails, stop, record the decision in `docs/DECISIONS.md`, and revisit the approach before building on top.
 6. **Acceptance criteria** use Given / When / Then, so they can become manual checks or automated tests.
 7. **Parity.** Any behavior that differs between the apps is written into `docs/PARITY.md` when the scenario is finished. If a scenario changes behavior, update Spec section 3 and the shared vectors **first**.
@@ -100,14 +100,15 @@ S: 1 to 3 days. M: 4 to 7 days. L: 1 to 2 weeks. XL: 2+ weeks. Planning guesses,
 | 33  | CAP-4  | Copy screenshot to the clipboard                        | 23, 24                                          | S      | S      |             |
 | 34  | WBD-1  | Whiteboard mode (Settings section, board color)         | 4, 8, 9, 10, 12, 17, 19, 23, 26, 30, 31, 32, 33 | L      | M      |             |
 | 35  | CAP-5  | Live background drawing without a full freeze (setting) | 19, 24, 25, 26, 34                              | L      | L      | Yes (spike) |
+| 36  | WBD-2  | Images on the whiteboard                                | 3, 4, 23, 31, 32, 33, 34                        | M      | M      |             |
 
 Scenario 2's macOS block is done first, in Phase 0, once a Mac and an Apple Developer Program membership exist (currently planned for next year); every other macOS block follows it in Phase 2.
 
 **Phase 0 exit (macOS feasibility):** the sandboxed spike has run from TestFlight, the App Review result is recorded in `docs/DECISIONS.md`, and the Mac distribution plan (store or notarized download) is decided.
-**Phase 1 exit (Windows):** Windows v1.0 published (Scenario 28); then Scenarios 29 to 35 built and the feature-complete Windows release published through the same workflow (final release gate after Scenario 35); the Windows checklist archived; `docs/PARITY.md` has the Windows baseline.
-**Phase 2 exit (macOS):** the macOS app (Scenarios 1 to 35) live on the Mac App Store and the parity table has no unexplained difference. Because the macOS port starts from the finished Windows app, its first public release already contains the full feature set.
+**Phase 1 exit (Windows):** Windows v1.0 published (Scenario 28); then Scenarios 29 to 36 built and the feature-complete Windows release published through the same workflow (final release gate after Scenario 36); the Windows checklist archived; `docs/PARITY.md` has the Windows baseline.
+**Phase 2 exit (macOS):** the macOS app (Scenarios 1 to 36) live on the Mac App Store and the parity table has no unexplained difference. Because the macOS port starts from the finished Windows app, its first public release already contains the full feature set.
 
-**Scope freeze:** Scenarios 29 to 35 are the last features (Spec 1.5, section 8 below). After them there is no further feature development in either app.
+**Scope freeze:** Scenarios 29 to 36 are the last features (Spec 1.5, section 8 below). After them there is no further feature development in either app.
 
 ---
 
@@ -2585,12 +2586,95 @@ The file also has `open` of an unknown display (nothing happens), `commit`/`undo
 
 ---
 
-### Final release gate for the feature-complete version (after Scenario 35)
+### Scenario 36 · Images on the whiteboard
 
-Scenario 28 produces v1.0 from Scenarios 1 to 27. Scenarios 29 to 35 are the **last** feature scenarios (Spec 1.5). When Scenario 35 is done, in each app:
+**ID:** `WBD-2` · **Module:** WBD · **Size:** W: M / M: M · **Builds on:** Scenarios 3, 4, 23, 31, 32, 33, 34
+
+**Status (2026-10-13):** product-owner addition after the earlier scope freeze; the freeze now closes after this scenario (section 8). Windows is built from this text; macOS is deferred. This section was written **before** the implementation.
+
+**Goal:** While a whiteboard is shown (Scenario 34), the user can add pictures to it (PNG, JPEG, BMP, GIF, TIFF, ICO and SVG files), then **select, move and resize** them, so the board can hold a picture to explain or annotate (Spec 3.17, rules `C-IMG-1` to `C-IMG-6`). Pictures are board objects only; they are never added to the screen layer.
+
+**User flow:** a board is open → toolbar **Add image** (or Settings > Whiteboard > **Add image...**) → pick one or more files → each picture appears centered on the board, selected, and the toolbar's **Move and resize images** mode switches on → drag the picture to move it, drag a corner handle to resize it (the aspect ratio is kept) → switch the mode off, or choose any drawing tool, to draw over it.
+
+**Acceptance (both apps):**
+
+- **Given** a whiteboard is shown, **then** the toolbar has an **Add image** button and a **Move and resize images** toggle, and Settings > Whiteboard has an **Add image...** button (enabled only while a board is open). **Given** no visible board, **then** no picture can be added (`C-IMG-1`).
+- **Given** **Add image**, **then** the OS file dialog lists PNG, JPEG, BMP, GIF, TIFF, ICO and SVG files and allows selecting several. A GIF shows its first frame.
+- **Given** a valid file, **then** a picture appears **centered on the board's display**, at its natural size but no larger than **60%** of the board's width and height (never enlarged), aspect ratio kept, above the existing board marks (`C-IMG-2`). It is **selected** (outline and four corner handles), the **Move and resize images** mode switches on, and one Undo removes it. Several files are added with a 24 DIP cascade offset, one Undo step per picture.
+- **Given** a file that is not an image, is damaged, is larger than **25 MB**, is an SVG with external references, or would be the 21st picture on that board display, **then** nothing is added and the toolbar status shows "Couldn't add the image: {reason}." The app stays responsive (the file is read and decoded off the UI thread).
+- **Given** the mode is On, **when** the pointer goes down on a picture, **then** the topmost picture under the pointer is selected; dragging its body **moves** it (at least 24 DIP stay on the board); dragging a **corner handle** **resizes** it with the aspect ratio kept and the opposite corner fixed, with a smallest side of 24 DIP (`C-IMG-3`, `C-IMG-4`). Pointer-down on an empty board clears the selection. Drawing is paused while the mode is On (no marks are made).
+- **Given** a move or resize gesture, **then** the picture follows the pointer live and the gesture is **one** Undo step; if the gesture is interrupted (mouse capture lost, mode turned off, board hidden, input suspended) the original rectangle is restored and nothing is recorded.
+- **Given** the mode is Off, **then** marks can be drawn over pictures. Choosing any drawing tool, color or the Eraser turns the mode Off; hiding or closing the board turns it Off and clears the selection.
+- **Given** the Eraser in **shape** mode, **then** it deletes a whole picture (topmost hit, one Undo step); in **pixel** mode it leaves pictures untouched. **Given** Clear all while the board is shown, **then** pictures are removed with the marks as one Undo step.
+- **Given** click-through, Esc, Hide toolbar, Background or an unplugged display, **then** the pictures follow the board: hidden with it, kept in memory while the app runs and shown again when the board returns (`C-IMG-5`). A restart keeps none; nothing is written to disk.
+- **Given** Save or Copy screenshot of a board display, **then** the pictures are included at the display's physical resolution (SVG drawn as vectors at that scale); the selection outline and handles are not.
+- **Given** the app, **then** it **never reads the clipboard** and has no paste or drag-and-drop entry; it opens only files the user chooses in the dialog. An SVG with a `DOCTYPE`, a script, a `foreignObject`, or any link that is not an internal `#id` or an embedded `data:` image is **rejected**, and no network request is ever made (`C-IMG-6`, `C-PRIV-1`).
+- **Given** memory, **then** each picture keeps its original bytes once (at most 25 MB) plus one decoded copy of at most 4096 pixels on the long side, created on the first draw and shared by every use of that picture.
+- **Given** `board-images.json`, **then** both apps compute the same placement, move clamp, corner resize and handle hit for every case.
+
+**Vector** (`board-images.json`, excerpt; rectangles are `[x, y, width, height]` in DIP, points `[x, y]`):
+
+```json
+{
+  "place": [
+    { "name": "large picture is fitted to 60% and centered", "board": [1920, 1080], "natural": [4000, 2000], "expected": [384, 252, 1152, 576] },
+    { "name": "small picture keeps its natural size", "board": [1920, 1080], "natural": [200, 100], "expected": [860, 490, 200, 100] }
+  ],
+  "move": [
+    { "name": "stays at least 24 DIP on the board (right)", "board": [1920, 1080], "rect": [100, 100, 400, 200], "delta": [5000, 0], "expected": [1896, 100, 400, 200] },
+    { "name": "stays at least 24 DIP on the board (top left)", "board": [1920, 1080], "rect": [100, 100, 400, 200], "delta": [-5000, -5000], "expected": [-376, -176, 400, 200] }
+  ],
+  "resize": [
+    { "name": "bottom right grows, aspect kept", "rect": [100, 100, 400, 200], "handle": "BottomRight", "pointer": [700, 500], "expected": [100, 100, 800, 400] },
+    { "name": "top left shrinks, opposite corner fixed", "rect": [100, 100, 400, 200], "handle": "TopLeft", "pointer": [300, 200], "expected": [300, 200, 200, 100] },
+    { "name": "smallest side is 24 DIP", "rect": [100, 100, 400, 200], "handle": "BottomRight", "pointer": [50, 50], "expected": [100, 100, 48, 24] }
+  ]
+}
+```
+
+#### Windows (WPF)
+
+**Touches:** `Drona.Core/Domain/Shapes/ImageShape.cs` (`ImageAsset`, `ImageShape`), `Domain/Geometry` (`ImageGeometry`, `ShapeHitTester`, `ShapeTranslator`, `MoveClamp`), `Domain/History/ReplaceShapeCommand.cs`, `Application/ImageEditController.cs`, `ToolController`, `Drona.Wpf/Rendering` (`ImageAssetCache`, `ShapeRenderer`, `AnnotationCanvas`, a selection layer), `Drona.Wpf/Composition` (`ImageAssetLoader`, `BoardImageService`), `Drona.Wpf/Toolbar` (`ToolbarViewModel`, `ToolbarWindow`, `ToolbarIcons`), `Drona.Wpf/Settings` (`WhiteboardSettingsViewModel`, `SettingsWindow.xaml`), `App.xaml.cs`, `Directory.Packages.props` and `Drona.Wpf.csproj` (one package).
+
+**Implementation plan:**
+
+1. **Package:** `SharpVectors.Wpf` 1.8.6 (BSD-3-Clause, no dependencies, `net10.0-windows`) is the only new package, used **only** to turn an SVG into a WPF `DrawingGroup`. WPF decodes the raster formats natively. The notices generator lists the new license; the banned-package check is unaffected; no network code is added.
+2. **Core model:** `ImageAsset(Id, FileName, Kind, Data, Width, Height)` (original bytes and natural size; `Kind` is Raster or Svg) and `ImageShape : Shape` with the asset and `Bounds`. `ShapeHitTester` hits the whole filled rectangle; `ShapeTranslator` and the move code handle it; `ImageShape` uses a style with opacity 1. `ReplaceShapeCommand(store, displayId, before, after)` replaces a shape in place (index kept) and is the one command for a move or resize gesture.
+3. **Core geometry (shared vector):** `ImageGeometry.Place` (fit 60%, never enlarge, center), `ClampMove` (keep 24 DIP on the board), `Resize` (corner handle: the opposite corner is fixed; scale = the larger of the two ratios, so the picture follows the pointer's farther axis; smallest side 24 DIP; a pointer that crosses the anchor gives the smallest size) and `HitHandle`. `ImageEditController` owns the selected shape id and the gesture (begin on a body or handle, update, end returns the before and after shapes, cancel returns the original).
+4. **Loading, off the UI thread:** `ImageAssetLoader.LoadAsync(path)` checks the size (25 MB), reads the bytes, detects the kind by extension **and** content, reads raster dimensions cheaply (`BitmapFrame` with delayed creation) or validates and parses the SVG. **SVG safety:** an `XmlReader` with `DtdProcessing.Prohibit` and no resolver scans the document first and rejects `DOCTYPE`, `script`, `foreignObject`, and any `href`/`xlink:href` that is not `#id` or a `data:` image; only then is the file given to SharpVectors (`IncludeRuntime = false`, text as geometry).
+5. **Rendering:** `ImageAssetCache` (thread-safe, by asset id) creates one frozen `BitmapSource` (decoded with a 4096 px limit on the long side) or one frozen `DrawingGroup` per asset on first use. `ShapeRenderer` gets an `ImageShape` case that draws it into `Bounds`; because the same call is used by the export compositor, screenshots include pictures with no extra code (frozen objects are safe on its STA worker). The pixel eraser skips pictures (`RemainingInk` is empty for them).
+6. **Editing UI:** `ToolController.ImageEditing` (a flag with an event, never stored in `settings.json`). The board's `AnnotationCanvas` sends pointer events to `ImageEditController` while it is On, previews by replacing the shape in the store (the same pattern as the pixel eraser) and records **one** `ReplaceShapeCommand` on release; a non-hit-testable selection layer draws the outline and four 10 DIP corner handles (14 DIP hit area). The flag turns Off when a tool or color is chosen, when the board is hidden or closed, and when input is suspended.
+7. **Adding:** `BoardImageService.AddAsync(paths)` loads each file, builds the shape with `ImageGeometry.Place` (plus the cascade offset), executes a `CommitShapeCommand` on the board's history, selects the new picture, turns the edit mode On and reports errors as the status message. The toolbar button (shown only while a board is visible) and the Settings button (enabled only while a board is open, closes Settings afterwards) both call it after a `Microsoft.Win32.OpenFileDialog` (multi-select, filter for the supported types).
+8. **Toolbar:** **Add image** and a **Move and resize images** toggle appear next to the **Board color** button only while a board is visible; both have tooltips and accessibility names.
+9. **Tests:** `board-images.json` runner (`C-IMG-2` to `C-IMG-4`); `ImageEditController` (select topmost, move, resize, cancel); `ReplaceShapeCommand` Undo and Redo; `ShapeHitTester`; `ImageAssetLoader` (valid PNG, JPEG, BMP, GIF, TIFF, ICO, SVG; non-image, damaged, oversize; SVG with `DOCTYPE`, script, `foreignObject`, external `href`); `BoardImageService` (placement, selection, edit mode, undo, image limit, errors); toolbar and Settings buttons (visibility and enable rules); a **pixel rendering test** (picture drawn at its bounds, selection layer hidden in export) and an export test (picture in the board screenshot); eraser behavior; tags `C-IMG-1` to `C-IMG-6`.
+10. **Hands-on (open until done):** add each file type on a board on the second display at 150%; drag and corner-resize with the mouse; draw over a picture; Eraser; Undo and Redo; click-through, Esc and reopen; unplug the board's display; save and copy a board screenshot with a picture and paste it elsewhere; a very large JPEG and a heavy SVG for responsiveness and memory.
+
+#### macOS (Swift)
+
+**Status:** deferred, no Mac code exists.
+
+**Touches:** same Core files; `DronaAnnotator/Overlay` (picture layers and a selection layer), `DronaAnnotator/Settings` (Whiteboard section), `DronaAnnotator/Toolbar`, `ExportService`.
+
+**Implementation plan:**
+
+1. Same model, geometry, vector (`board-images.json`) and tests.
+2. Raster files through ImageIO (`CGImageSourceCreateThumbnailAtIndex` with `kCGImageSourceThumbnailMaxPixelSize` = 4096); SVG through `NSImage` (verify SVG support on macOS 14, the minimum OS; if it is not enough, record SVG as a platform difference in `docs/PARITY.md`). Apply the same SVG safety scan before decoding.
+3. Each picture is a `CALayer` under the board's mark layers in list order; selection outline and four handles are a non-hit-testable layer; `NSOpenPanel` with allowed content types and multiple selection.
+4. Same limits, messages, edit mode and Undo behavior; no clipboard reads, no drag and drop.
+5. Hands-on: Retina and non-Retina displays, large files, Spaces.
+
+**Do not proceed until:** `board-images.json` passes, a picture can be added, selected, moved, resized, erased and undone, and pictures appear in a board screenshot at full resolution.
+
+**Done when:** every acceptance item above passes and the Definition of Done in section 1.3 is ticked.
+
+---
+
+### Final release gate for the feature-complete version (after Scenario 36)
+
+Scenario 28 produces v1.0 from Scenarios 1 to 27. Scenarios 29 to 36 are the **last** feature scenarios (Spec 1.5). When Scenario 36 is done, in each app:
 
 1. Re-run the Scenario 27 checklist (hardening, accessibility, 30-minute soak) with every new setting both **Off** and **On**.
-2. Confirm the memory and CPU budgets of Spec 5.8 or 6.8, including the new rows for the live background and the whiteboard.
+2. Confirm the memory and CPU budgets of Spec 5.8 or 6.8, including the new rows for the live background, the whiteboard and whiteboard images.
 3. Update `docs/PARITY.md` (and, in Phase 1, let `parity-guard.py` list the shared changes in `docs/PARITY-PENDING.md`).
 4. Cut the release again with the Scenario 28 workflow. After this release there is **no further feature work**; only bug fixes, store requirements and OS-compatibility updates.
 
@@ -2640,6 +2724,7 @@ Scenario 28 produces v1.0 from Scenarios 1 to 27. Scenarios 29 to 35 are the **l
 | 33 CAP-4  | Paste into at least three apps; clipboard locked by another app                                                                                                                            | Any                                                |
 | 34 WBD-1  | Open from Settings on each display; the toolbar follows; Done and resume; Esc and reopen; change the board color (Settings and toolbar); unplug the board's display; screenshot of a board | 2+ monitors, mixed scaling                         |
 | 35 CAP-5  | Video visible and not frozen; marks visible to a screen-share viewer (Windows); ink latency; energy use                                                                                    | GPUs, call setup, video apps                       |
+| 36 WBD-2  | Add each picture type on a board; drag and corner-resize with the mouse; draw over a picture; Eraser; Undo; hide and reopen; unplug the board's display; board screenshot with a picture; a very large JPEG and a heavy SVG | 2+ monitors, mixed scaling                         |
 
 ---
 
@@ -2649,11 +2734,11 @@ Scenario 28 produces v1.0 from Scenarios 1 to 27. Scenarios 29 to 35 are the **l
 
 | App           | Scenario sizes        | Dev-days      | With about 25% hands-on verification |
 | ------------- | --------------------- | ------------- | ------------------------------------ |
-| Windows (WPF) | 5 S, 19 M, 11 L       | about 197     | about 246                            |
-| macOS (Swift) | 13 S, 12 M, 9 L, 1 XL | about 175     | about 218                            |
-| **Both**      |                       | **about 372** | **about 465**                        |
+| Windows (WPF) | 5 S, 20 M, 11 L       | about 203     | about 253                            |
+| macOS (Swift) | 13 S, 13 M, 9 L, 1 XL | about 180     | about 225                            |
+| **Both**      |                       | **about 383** | **about 478**                        |
 
-At a part-time pace this is long (for example, 465 days is about 3,700 hours). The numbers are rough (plus or minus 50%) and are meant for deciding scope, not for a schedule.
+At a part-time pace this is long (for example, 478 days is about 3,800 hours). The numbers are rough (plus or minus 50%) and are meant for deciding scope, not for a schedule.
 
 **Rules to keep the cost down**
 
@@ -2661,7 +2746,7 @@ At a part-time pace this is long (for example, 465 days is about 3,700 hours). T
 - **Go or no-go after Windows v1.0.** Re-estimate the macOS work from the **real** Windows velocity before committing to Phase 2.
 - **Every contract change costs twice.** Add behavior only when the product needs it.
 
-**Scope options for the product owner** (each reduces work in **both** apps; none is decided). Scenarios 29 to 35 are the final feature set and are **not** offered as options.
+**Scope options for the product owner** (each reduces work in **both** apps; none is decided). Scenarios 29 to 36 are the final feature set and are **not** offered as options.
 
 | Option                                                                | Scenarios  | Saves (dev-days, W + M) | Cost to the product                            |
 | --------------------------------------------------------------------- | ---------- | ----------------------- | ---------------------------------------------- |
@@ -2700,7 +2785,7 @@ The scenarios above are in build order. This table groups them by module.
 | RND    | Rendering and drawing tools                 | 5 (RND-1), 6 (RND-2)                                       |
 | TBR    | Toolbar and panels                          | 10 (TBR-1), 11 (TBR-2), 15 (TBR-3), 16 (TBR-4), 30 (TBR-5) |
 | SEL    | Eraser: whole shapes and pixel cutouts      | 31 (SEL-1, compatibility ID)                               |
-| WBD    | Whiteboard                                  | 34 (WBD-1)                                                 |
+| WBD    | Whiteboard                                  | 34 (WBD-1), 36 (WBD-2)                                     |
 | OVL    | Overlay windows                             | 2 (OVL-0), 8 (OVL-1), 12 (OVL-2)                           |
 | DSP    | Display management                          | 7 (DSP-1), 26 (DSP-2)                                      |
 | KEY    | Hotkeys and shortcuts                       | 13 (KEY-1), 14 (KEY-2)                                     |
@@ -2714,7 +2799,7 @@ The scenarios above are in build order. This table groups them by module.
 
 ## 8. Scope Freeze
 
-The former backlog is closed. Seven items were accepted and are now Scenarios 29 to 35; every other backlog item was removed and is not planned.
+The former backlog is closed. Seven items were accepted and became Scenarios 29 to 35; on 2026-10-13 the product owner added an eighth, **Scenario 36 (Images on the whiteboard)**, so the freeze now closes after Scenario 36. Every other backlog item was removed and is not planned.
 
 | Scenario  | Feature                                       | Form in the app                                    |
 | --------- | --------------------------------------------- | -------------------------------------------------- |
@@ -2725,14 +2810,19 @@ The former backlog is closed. Seven items were accepted and are now Scenarios 29
 | 33 CAP-4  | Copy screenshot to the clipboard              | Toolbar button                                     |
 | 34 WBD-1  | Whiteboard mode                               | Settings > Whiteboard (display, Open board, color) |
 | 35 CAP-5  | Live background drawing without a full freeze | Setting in Settings > Drawing (default Off)        |
+| 36 WBD-2  | Images on the whiteboard                      | Toolbar and Settings > Whiteboard (Add image)      |
 
-**Once Scenario 35 is done, there is no further feature development.** After the final release gate, work is limited to bug fixes, store and OS-compatibility requirements, and security updates. A new feature request needs a new product decision and a new roadmap version.
+**Once Scenario 36 is done, there is no further feature development.** After the final release gate, work is limited to bug fixes, store and OS-compatibility requirements, and security updates. A new feature request needs a new product decision and a new roadmap version.
 
 ---
 
 ## 9. Revision History
 
-**2026-10-13 Scenario 34 override:** the whiteboard is opened from a **Settings > Whiteboard** section (display dropdown, **Open board**, **Close board**) instead of a toolbar button with a chooser panel, the toolbar follows the board to its display, and the **board color is configurable** (native color dialog, presets, and a toolbar **Board color** button while a board is shown; stored as `boardColor`). Rules `C-WB-1` to `C-WB-6` are unchanged. The Scenario 34 Windows section now describes what was built and how it differs from the original plan; Spec 3.5, 3.10, 3.11 and 3.15 were updated to match. macOS stays a deferred port plan. Automated checks only; the hands-on checks on several monitors are still open.\n\n**2026-10-13 scenario revisions:** Scenario 30 is **Four-color palette and custom color dialog**: four fixed swatches and a native dialog on double-click, replacing the ninth-cell/custom-panel plan. Scenario 31 is **Eraser: shape and pixel modes (setting)**: `E`, an exclusive checked right-click menu, whole-shape deletion and transparent 20-DIP pixel erasing with Undo, replacing Select/move/delete UI. Windows sections describe implemented behavior and remaining verification gaps; Mac sections are revised deferred port plans. Related index, verification, module, scope and dependent-scenario references updated. Existing IDs retained; this documentation change does not certify incomplete acceptance or implement Mac code.
+**2026-10-13 Scenario 36 added:** **Images on the whiteboard** (`WBD-2`): on a shown whiteboard the user can add PNG, JPEG, BMP, GIF, TIFF, ICO and SVG pictures (toolbar **Add image** and Settings > Whiteboard > **Add image...**), then select, move and resize them (corner handles, aspect kept, one Undo step per gesture), erase them with the Eraser, and include them in board screenshots. Pictures live only in memory, nothing is read from the clipboard, and unsafe SVG is rejected. This is a product-owner addition after the earlier freeze: the feature set is now Scenarios 29 to 36 and the freeze (Spec 1.5, section 8), the final release gate, the effort table and the module table were updated. One new package (`SharpVectors.Wpf`, BSD-3-Clause) is needed for SVG on Windows. Rules `C-IMG-1` to `C-IMG-6` and the vector `board-images.json` are new. The section was written before the implementation; macOS stays deferred.
+
+**2026-10-13 Scenario 34 override:** the whiteboard is opened from a **Settings > Whiteboard** section (display dropdown, **Open board**, **Close board**) instead of a toolbar button with a chooser panel, the toolbar follows the board to its display, and the **board color is configurable** (native color dialog, presets, and a toolbar **Board color** button while a board is shown; stored as `boardColor`). Rules `C-WB-1` to `C-WB-6` are unchanged. The Scenario 34 Windows section now describes what was built and how it differs from the original plan; Spec 3.5, 3.10, 3.11 and 3.15 were updated to match. macOS stays a deferred port plan. Automated checks only; the hands-on checks on several monitors are still open.
+
+**2026-10-13 scenario revisions:** Scenario 30 is **Four-color palette and custom color dialog**: four fixed swatches and a native dialog on double-click, replacing the ninth-cell/custom-panel plan. Scenario 31 is **Eraser: shape and pixel modes (setting)**: `E`, an exclusive checked right-click menu, whole-shape deletion and transparent 20-DIP pixel erasing with Undo, replacing Select/move/delete UI. Windows sections describe implemented behavior and remaining verification gaps; Mac sections are revised deferred port plans. Related index, verification, module, scope and dependent-scenario references updated. Existing IDs retained; this documentation change does not certify incomplete acceptance or implement Mac code.
 
 **2026-10-13 macOS plan update (Scenarios 30 and 31):** the macOS (Swift) plans were refined and mirrored into `DRONA_ANNOTATOR_TECH_SPEC.md` v0.3 (sections 3.2, 3.2a, 3.14, 6.4.13, 6.4.14). Scenario 30: added the `Hsv` port so the `hsvRoundTrip` vector passes, `clickCount == 2` and `acceptsFirstMouse` details for the swatch control, idempotent `present`, accessory-app panel setup (`hidesOnDeactivate = false`, `canJoinAllSpaces`, dialog level, activation), counted hotkey-suspension tokens, and lifecycle sketches. Scenario 31: `E` is `kVK_ANSI_E`, the pixel-gesture command is recorded as already applied, and the mask approach is now a two-candidate spike (vector `CAShapeLayer` mask preferred; bitmap mask as fallback) because screen-sized bitmap masks conflict with decision D14 and the macOS memory budget. Contract rules `C-COL-4` to `C-COL-6` are new and `C-ERA-1` to `C-ERA-8` replace `C-SEL-1` to `C-SEL-5`. No Mac code exists or was run.
 

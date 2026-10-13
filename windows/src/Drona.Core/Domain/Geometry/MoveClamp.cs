@@ -11,6 +11,7 @@ public static class MoveClamp
             ArrowShape arrow => BoundsOf(arrow.Start, arrow.End),
             RectShape rect => rect.Bounds,
             EllipseShape ellipse => ellipse.Bounds,
+            ImageShape image => image.Bounds,
             PenShape pen => BoundsOf(pen.Points),
             TextShape text => new Rect2(text.Position.X, text.Position.Y, Math.Max(40, text.Text.Length * 9.5 + 12), 24),
             _ => new Rect2(0, 0, 0, 0),

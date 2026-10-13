@@ -27,6 +27,9 @@ public sealed class WhiteboardController
 
     public UndoCoordinator Undo { get; } = new();
 
+    // Selection of a picture on the board (Scenario 36); cleared whenever the board is not visible.
+    public ImageEditController ImageEdit { get; } = new();
+
     // The display the board is open on (also set while the mode is still catching up to Drawing).
     public string? DisplayId { get; private set; }
 
@@ -55,6 +58,7 @@ public sealed class WhiteboardController
     {
         if (!_connectedDisplayIds().Contains(displayId)) { return false; }
         DisplayId = displayId;
+        ImageEdit.Clear();
         Changed?.Invoke(this, EventArgs.Empty);
         switch (_mode.Current)
         {
@@ -73,6 +77,7 @@ public sealed class WhiteboardController
     {
         if (DisplayId is null) { return; }
         DisplayId = null;
+        ImageEdit.Clear();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -87,6 +92,10 @@ public sealed class WhiteboardController
     private void OnModeChanged()
     {
         if (_mode.Current is AppMode.Background or AppMode.QuickDrawing) { Close(); }
-        else { Changed?.Invoke(this, EventArgs.Empty); }
+        else
+        {
+            if (!IsVisible) { ImageEdit.Clear(); }
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
     }
 }

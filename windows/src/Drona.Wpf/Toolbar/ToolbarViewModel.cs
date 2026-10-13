@@ -8,6 +8,7 @@ using Drona.Core.Application.ToolOptions;
 using Drona.Core.Application.Settings;
 using Drona.Core.Domain.History;
 using Drona.Core.Domain.Shapes;
+using Drona.Wpf.Composition;
 using SwatchColor = Drona.Core.Domain.Style.SwatchColor;
 using ThemeMode = Drona.Core.Application.Settings.ThemeMode;
 
@@ -33,6 +34,8 @@ public sealed partial class ToolbarViewModel : ObservableObject
     private readonly IIdleTimer _messageTimer;
     private readonly ToolStyleStore _styleStore;
     private readonly WhiteboardController? _board;
+    private BoardImageService? _images;
+    private Func<IReadOnlyList<string>>? _pickImageFiles;
     private bool _interactionLocked;
     private bool _loadingPerDisplayUndo;
     private Func<string>? _toolbarDisplayId;
@@ -64,12 +67,15 @@ public sealed partial class ToolbarViewModel : ObservableObject
         _undo.Changed += (_, _) => RefreshEnableStates();
         _store.Changed += (_, _) => RefreshEnableStates();
         _mode.ModeChanged += (_, _) => OnModeChanged();
+        _tool.ImageEditingChanged += (_, _) => OnPropertyChanged(nameof(ImageEditing));
         if (_board is not null)
         {
             _board.Changed += (_, _) =>
             {
+                if (!_board.IsVisible) { _tool.ImageEditing = false; }
                 OnPropertyChanged(nameof(IsBoardVisible));
                 OnPropertyChanged(nameof(BoardColor));
+                AddImageCommand.NotifyCanExecuteChanged();
                 RefreshEnableStates();
             };
             _board.Undo.Changed += (_, _) => RefreshEnableStates();
@@ -179,6 +185,38 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     public void NotifyToolbarDisplayChanged() => RefreshEnableStates();
 
+    // Scenario 36: pictures on the whiteboard. The edit mode (select, move, resize) is not stored.
+    public bool ImageEditing
+    {
+        get => _tool.ImageEditing;
+        set => _tool.ImageEditing = value;
+    }
+
+    public void ConfigureImages(BoardImageService service, Func<IReadOnlyList<string>> pickFiles)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(pickFiles);
+        _images = service;
+        _pickImageFiles = pickFiles;
+        AddImageCommand.NotifyCanExecuteChanged();
+    }
+
+    // Returns true when at least one picture was added. The status shows the result either way.
+    public async Task<bool> AddImagesAsync()
+    {
+        if (_images is null || _pickImageFiles is null) { return false; }
+        var files = _pickImageFiles();
+        if (files.Count == 0) { return false; }
+        var result = await _images.AddAsync(files);
+        ExportStatus = result.Message;
+        return result.Added > 0;
+    }
+
+    private bool CanAddImage() => _images is not null && IsBoardVisible && !_interactionLocked;
+
+    [RelayCommand(CanExecute = nameof(CanAddImage))]
+    private Task AddImage() => AddImagesAsync();
+
     partial void OnShapeSelectionEnabledChanged(bool value)
     {
         if (!value && CurrentTool == Tool.Select)
@@ -215,6 +253,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     [RelayCommand]
     private void SelectTool(Tool tool)
     {
+        _tool.ImageEditing = false;
         _tool.CurrentTool = tool;
         CurrentTool = tool;
         ApplyStyle();
@@ -223,6 +262,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     [RelayCommand]
     private void SelectColor(SwatchColor color)
     {
+        _tool.ImageEditing = false;
         CurrentColor = color;
         ApplyStyle();
     }
@@ -296,6 +336,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
         _interactionLocked = locked;
         SaveScreenshotCommand.NotifyCanExecuteChanged();
         CopyScreenshotCommand.NotifyCanExecuteChanged();
+        AddImageCommand.NotifyCanExecuteChanged();
         if (locked) { _idleTimer.Stop(); }
         else if (_mode.Current == AppMode.ClickThroughWithToolbar) { _idleTimer.Restart(); }
     }

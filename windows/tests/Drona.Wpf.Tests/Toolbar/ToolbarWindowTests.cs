@@ -225,6 +225,60 @@ public class ToolbarWindowTests
         finally { window.Close(); }
     }
 
+    // Roadmap Scenario 36: Add image and Move and resize images exist only while a whiteboard is visible.
+    [WpfFact]
+    public async Task The_image_buttons_follow_the_whiteboard_add_pictures_and_toggle_edit_mode()
+    {
+        var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var mode = new ModeController(new NoopModeEffects());
+        var board = new WhiteboardController(mode, () => ["primary"]);
+        var tool = new ToolController(CoreStyle.Create(Swatches.All[0], 1.0, 4, 24));
+        var model = new ToolbarViewModel(tool, new UndoCoordinator(), new DisplayCanvasStore(), mode, whiteboard: board);
+        model.ConfigureImages(
+            new Drona.Wpf.Composition.BoardImageService(board, tool, new FakeDisplayService(display),
+                path => Task.FromResult(new Drona.Core.Domain.Shapes.ImageAsset(Guid.NewGuid(), "logo.png", Drona.Core.Domain.Shapes.ImageKind.Raster, [1], 100, 50))),
+            () => ["logo.png"]);
+        var gate = new ToolbarGate();
+        var window = new ToolbarWindow(model, new RecordingWindowController(), display, gate,
+            new ToolOptionsController(gate), model.StyleStore, new FakeDisplayService(display));
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var add = FindButtons(window).OfType<Button>().Single(button => AutomationProperties.GetName(button) == "Add image");
+            var edit = FindButtons(window).OfType<ToggleButton>().Single(button => AutomationProperties.GetName(button) == "Move and resize images");
+            Assert.Equal(Visibility.Collapsed, add.Visibility);
+            Assert.Equal(Visibility.Collapsed, edit.Visibility);
+            Assert.False(model.AddImageCommand.CanExecute(null));
+
+            board.Open("primary");
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Assert.Equal(Visibility.Visible, add.Visibility);
+            Assert.Equal(Visibility.Visible, edit.Visibility);
+            Assert.True(add.Command.CanExecute(null));
+            Assert.False(edit.IsChecked);
+
+            await model.AddImageCommand.ExecuteAsync(null);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Assert.Equal("Added logo.png.", model.ExportStatus);
+            Assert.True(tool.ImageEditing);
+            Assert.True(edit.IsChecked);
+
+            model.SelectToolCommand.Execute(Tool.Pen);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.False(tool.ImageEditing);
+            Assert.False(edit.IsChecked);
+
+            mode.Handle(ModeEvent.Escape);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(Visibility.Collapsed, add.Visibility);
+            Assert.Equal(Visibility.Collapsed, edit.Visibility);
+        }
+        finally { window.Close(); }
+    }
+
     // Roadmap Scenario 34: the toolbar follows the whiteboard to its display.
     [WpfFact]
     public async Task The_toolbar_can_be_moved_to_the_whiteboards_display()

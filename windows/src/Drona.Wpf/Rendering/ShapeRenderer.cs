@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Drona.Core.Domain.Geometry;
 using Drona.Core.Domain.Shapes;
 using CoreStyle = Drona.Core.Domain.Style.Style;
@@ -92,6 +93,36 @@ public static class ShapeRenderer
                 break;
             case TextShape text:
                 DrawText(context, text, pixelsPerDip);
+                break;
+            case ImageShape image:
+                DrawImageShape(context, image);
+                break;
+        }
+    }
+
+    // Spec 3.17: a picture fills its bounds; an SVG is drawn as vectors, so it stays sharp at any size and export scale.
+    private static void DrawImageShape(DrawingContext context, ImageShape image)
+    {
+        var bounds = new Rect(image.Bounds.X, image.Bounds.Y, image.Bounds.Width, image.Bounds.Height);
+        if (bounds.Width <= 0 || bounds.Height <= 0) { return; }
+        Freezable item;
+        try { item = ImageAssetCache.Get(image.Asset); }
+        catch (Exception exception) when (exception is not OutOfMemoryException) { return; }
+
+        switch (item)
+        {
+            case BitmapSource bitmap:
+                context.DrawImage(bitmap, bounds);
+                break;
+            case DrawingGroup drawing when !drawing.Bounds.IsEmpty && drawing.Bounds.Width > 0 && drawing.Bounds.Height > 0:
+                var natural = drawing.Bounds;
+                var scaleX = bounds.Width / natural.Width;
+                var scaleY = bounds.Height / natural.Height;
+                context.PushClip(new RectangleGeometry(bounds));
+                context.PushTransform(new MatrixTransform(scaleX, 0, 0, scaleY, bounds.X - (natural.X * scaleX), bounds.Y - (natural.Y * scaleY)));
+                context.DrawDrawing(drawing);
+                context.Pop();
+                context.Pop();
                 break;
         }
     }

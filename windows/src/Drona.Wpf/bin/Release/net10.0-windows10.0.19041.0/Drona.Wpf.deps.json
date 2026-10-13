@@ -11,6 +11,7 @@
           "CommunityToolkit.Mvvm": "8.4.2",
           "Drona.Core": "1.0.0",
           "Drona.Windows.Interop": "1.0.0",
+          "SharpVectors.Wpf": "1.8.6",
           "runtimepack.Microsoft.Windows.SDK.NET.Ref": "10.0.19041.57"
         },
         "runtime": {
@@ -53,6 +54,38 @@
           "lib/net9.0/SharpGen.Runtime.COM.dll": {
             "assemblyVersion": "2.4.2.0",
             "fileVersion": "2.4.2.0"
+          }
+        }
+      },
+      "SharpVectors.Wpf/1.8.6": {
+        "runtime": {
+          "lib/net10.0-windows7.0/SharpVectors.Converters.Wpf.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Core.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Css.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Dom.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Model.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Rendering.Wpf.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Runtime.Wpf.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
           }
         }
       },
@@ -154,6 +187,13 @@
       "sha512": "sha512-9lxDFMiepqo3lJQzMSjECCIONeCc2f3Drokgj6HtrTLZcJSftNgcLbD6/iXYj2iphkwgrZb1oLsDOZxoFZkawQ==",
       "path": "sharpgen.runtime.com/2.4.2-beta",
       "hashPath": "sharpgen.runtime.com.2.4.2-beta.nupkg.sha512"
+    },
+    "SharpVectors.Wpf/1.8.6": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-FjD8w5D+nBHBLlVOxr4tZpmqN6XOHhMllKKI9PZDeqjet4wS4PUDdpV/7p71SPQoeowvMivYFoKXsszFUmPpfg==",
+      "path": "sharpvectors.wpf/1.8.6",
+      "hashPath": "sharpvectors.wpf.1.8.6.nupkg.sha512"
     },
     "Vortice.Direct3D11/3.8.3": {
       "type": "package",

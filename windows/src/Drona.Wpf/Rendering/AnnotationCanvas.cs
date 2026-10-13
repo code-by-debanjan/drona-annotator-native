@@ -23,6 +23,8 @@ public sealed class AnnotationCanvas : Grid
     private readonly ShapeVisualHost _committedHost = new();
     private readonly LiveLayer _liveLayer = new();
     private readonly SelectionController _selection;
+    private readonly ImageEditController? _imageEdit;
+    private readonly ImageSelectionLayer? _selectionLayer;
     private readonly Dictionary<Guid, Shape> _pixelBefore = [];
     private readonly System.Windows.Shapes.Ellipse _eraserRing = new()
     {
@@ -54,7 +56,8 @@ public sealed class AnnotationCanvas : Grid
         UndoCoordinator undo,
         ToolController tool,
         string displayId,
-        ITextInputHost? textInputHost = null)
+        ITextInputHost? textInputHost = null,
+        ImageEditController? imageEdit = null)
     {
         _store = store;
         _undo = undo;
@@ -62,6 +65,7 @@ public sealed class AnnotationCanvas : Grid
         _displayId = displayId;
         _textInputHost = textInputHost;
         _selection = new SelectionController(store, displayId, undo);
+        _imageEdit = imageEdit;
 
         // A fully transparent (alpha=0) brush is click-through at the OS/DWM level on an
         // AllowsTransparency window, regardless of WS_EX_TRANSPARENT - alpha=1 is visually
@@ -71,6 +75,11 @@ public sealed class AnnotationCanvas : Grid
         Children.Add(_committedHost);
         Children.Add(_liveLayer);
         Children.Add(_eraserRing);
+        if (_imageEdit is not null)
+        {
+            _selectionLayer = new ImageSelectionLayer();
+            Children.Add(_selectionLayer);
+        }
 
         _committedHost.Sync(_store.ShapesFor(_displayId));
         _store.Changed += OnStoreChanged;
@@ -86,6 +95,12 @@ public sealed class AnnotationCanvas : Grid
 
         MouseDown += (_, e) =>
         {
+            if (_imageEdit is not null && _tool.ImageEditing)
+            {
+                if (e.ChangedButton == MouseButton.Left && !IsInputBlocked) { BeginImageEdit(e.GetPosition(this)); }
+                e.Handled = true;
+                return;
+            }
             if (_tool.CurrentTool == Tool.Select && e.ChangedButton != MouseButton.Left) { return; }
             if (IsInputBlocked) { e.Handled = true; return; }
             _tool.NotifyCanvasPointerDown();
@@ -101,6 +116,11 @@ public sealed class AnnotationCanvas : Grid
         };
         MouseMove += (_, e) =>
         {
+            if (_imageEdit?.IsDragging == true)
+            {
+                UpdateImageEdit(e.GetPosition(this));
+                return;
+            }
             ShowEraserRing(e.GetPosition(this));
             if (e.LeftButton == MouseButtonState.Pressed)
             {
@@ -109,12 +129,21 @@ public sealed class AnnotationCanvas : Grid
         };
         MouseUp += (_, e) =>
         {
+            if (_imageEdit?.IsDragging == true)
+            {
+                EndImageEdit(e.GetPosition(this));
+                return;
+            }
             var position = e.GetPosition(this);
             if (_erasing && _gestureMode == EraserMode.Pixel && ToVec2(position) != _lastEraserPoint) { UpdateDrag(position); }
             CommitDrag();
         };
         MouseLeave += (_, _) => _eraserRing.Visibility = Visibility.Collapsed;
         LostMouseCapture += (_, _) => CancelDrag();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) { CancelImageEdit(); }
+        };
     }
 
     public bool IsDragging => _inProgress is not null;
@@ -183,6 +212,7 @@ public sealed class AnnotationCanvas : Grid
 
     public void CancelDrag()
     {
+        CancelImageEdit();
         if (_erasing)
         {
             _erasing = false;
@@ -232,10 +262,74 @@ public sealed class AnnotationCanvas : Grid
         _store.Changed -= OnStoreChanged;
         _tool.InputSuspensionChanged -= OnInputSuspensionChanged;
         _tool.ToolChanged -= OnToolChanged;
+        if (_imageEdit is not null)
+        {
+            _tool.ImageEditingChanged -= OnImageEditingChanged;
+            _imageEdit.Changed -= OnImageSelectionChanged;
+        }
         _inputSubscribed = false;
     }
 
-    private void OnStoreChanged(object? sender, EventArgs e) => _committedHost.Sync(_store.ShapesFor(_displayId));
+    private void OnStoreChanged(object? sender, EventArgs e)
+    {
+        _committedHost.Sync(_store.ShapesFor(_displayId));
+        RefreshSelection();
+    }
+
+    // Spec 3.17: picture edit mode. The picture follows the pointer live (an immutable replacement in the store);
+    // release records one ReplaceShapeCommand; any interruption restores the original.
+    public void BeginImageEdit(Point position)
+    {
+        if (_imageEdit!.PointerDown(_store.ShapesFor(_displayId), ToVec2(position))) { CaptureMouse(); }
+        RefreshSelection();
+    }
+
+    public void UpdateImageEdit(Point position)
+    {
+        if (_imageEdit!.PointerMove(ToVec2(position), ActualWidth, ActualHeight) is { } updated) { ReplaceLive(updated); }
+    }
+
+    public void EndImageEdit(Point position)
+    {
+        var result = _imageEdit!.PointerUp(ToVec2(position), ActualWidth, ActualHeight);
+        ReleaseMouseCapture();
+        if (result is not { } change) { return; }
+        if (change.After.Bounds == change.Before.Bounds)
+        {
+            ReplaceLive(change.Before);
+            return;
+        }
+
+        ReplaceLive(change.After);
+        _undo.Execute(new ReplaceShapeCommand(_store, _displayId, change.Before, change.After));
+    }
+
+    private void CancelImageEdit()
+    {
+        if (_imageEdit?.Cancel() is { } original) { ReplaceLive(original); }
+    }
+
+    private void ReplaceLive(Shape shape)
+    {
+        var index = _store.IndexOf(_displayId, shape.Id);
+        if (index >= 0) { _store.ReplaceAt(_displayId, index, shape); }
+    }
+
+    private void RefreshSelection()
+    {
+        if (_selectionLayer is null) { return; }
+        _selectionLayer.Show(_tool.ImageEditing && _imageEdit!.HasSelection
+            ? _store.ShapesFor(_displayId).OfType<ImageShape>().FirstOrDefault(shape => shape.Id == _imageEdit.SelectedId)
+            : null);
+    }
+
+    private void OnImageEditingChanged(object? sender, EventArgs e)
+    {
+        if (!_tool.ImageEditing) { CancelImageEdit(); }
+        RefreshSelection();
+    }
+
+    private void OnImageSelectionChanged(object? sender, EventArgs e) => RefreshSelection();
 
     private void SubscribeToInputState()
     {
@@ -243,6 +337,11 @@ public sealed class AnnotationCanvas : Grid
         {
             _tool.InputSuspensionChanged += OnInputSuspensionChanged;
             _tool.ToolChanged += OnToolChanged;
+            if (_imageEdit is not null)
+            {
+                _tool.ImageEditingChanged += OnImageEditingChanged;
+                _imageEdit.Changed += OnImageSelectionChanged;
+            }
             _inputSubscribed = true;
         }
         OnInputSuspensionChanged(this, EventArgs.Empty);
@@ -266,6 +365,7 @@ public sealed class AnnotationCanvas : Grid
             var bounds = geometry.Bounds;
             foreach (var shape in _store.ShapesFor(_displayId).ToArray())
             {
+                if (shape is ImageShape) { continue; } // pictures are removed whole, never cut
                 var ink = ShapeRenderer.RemainingInk(shape, VisualTreeHelper.GetDpi(this).PixelsPerDip);
                 if (ink.Bounds.IsEmpty || !ink.Bounds.IntersectsWith(bounds)
                     || ink.FillContainsWithDetail(geometry) == IntersectionDetail.Empty) { continue; }

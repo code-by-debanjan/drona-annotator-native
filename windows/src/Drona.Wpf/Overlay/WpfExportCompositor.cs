@@ -38,6 +38,7 @@ public sealed class WpfExportCompositor : IExportCompositor
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var visual = new DrawingVisual { Opacity = shape.Style.Opacity };
+                    RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
                     using (var context = visual.RenderOpen()) { ShapeRenderer.Draw(context, shape, capture.Scale); }
                     root.Children.Add(visual);
                 }

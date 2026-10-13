@@ -18,6 +18,6 @@ public sealed class OverlayWindowFactory(
             textInputHost => new Rendering.AnnotationCanvas(store, undo, tool, display.Id, textInputHost),
             tool,
             shortcuts ?? new ShortcutMap(Drona.Core.Domain.Input.DefaultShortcuts.Windows),
-            board is null ? null : textInputHost => new Rendering.AnnotationCanvas(board.Store, board.Undo, tool, display.Id, textInputHost));
+            board is null ? null : textInputHost => new Rendering.AnnotationCanvas(board.Store, board.Undo, tool, display.Id, textInputHost, board.ImageEdit));
 
 }

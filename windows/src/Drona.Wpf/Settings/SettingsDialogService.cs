@@ -46,6 +46,9 @@ public sealed class SettingsDialogService : IDisposable
 
     public bool IsOpen => _window?.IsVisible == true;
 
+    // The open Settings window, so a file dialog can be owned by it and stay above the overlays.
+    public Window? CurrentWindow => _window;
+
     public void Attach(Window window)
     {
         if (!_wired.Add(window)) { return; }

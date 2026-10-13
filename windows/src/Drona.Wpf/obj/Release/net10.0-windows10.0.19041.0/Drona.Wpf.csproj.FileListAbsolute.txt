@@ -53,3 +53,10 @@ C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0
 C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows10.0.19041.0\Drona.Wpf.pdb
 C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows10.0.19041.0\Drona.Wpf.genruntimeconfig.cache
 C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\obj\Release\net10.0-windows10.0.19041.0\ref\Drona.Wpf.dll
+C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\bin\Release\net10.0-windows10.0.19041.0\SharpVectors.Converters.Wpf.dll
+C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\bin\Release\net10.0-windows10.0.19041.0\SharpVectors.Core.dll
+C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\bin\Release\net10.0-windows10.0.19041.0\SharpVectors.Css.dll
+C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\bin\Release\net10.0-windows10.0.19041.0\SharpVectors.Dom.dll
+C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\bin\Release\net10.0-windows10.0.19041.0\SharpVectors.Model.dll
+C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\bin\Release\net10.0-windows10.0.19041.0\SharpVectors.Rendering.Wpf.dll
+C:\git_debanjan\drona-annotator-native\windows\src\Drona.Wpf\bin\Release\net10.0-windows10.0.19041.0\SharpVectors.Runtime.Wpf.dll

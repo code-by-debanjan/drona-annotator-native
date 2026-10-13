@@ -64,6 +64,14 @@ public static class ToolbarIcons
     public static FrameworkElement Save() =>
         Path("M3,3 L12,3 L15,6 L15,15 L3,15 Z M6,3 L6,7 L12,7 L12,3 M5,10 L13,10 L13,15 L5,15");
 
+    // Scenario 36: a picture frame with a hill and a sun.
+    public static FrameworkElement Image() =>
+        Path("M3,3 L15,3 L15,15 L3,15 Z M3,12 L7,8 L10,11 L12,9 L15,12 M11,6 L11.01,6");
+
+    // Scenario 36: four arrows, for "move and resize".
+    public static FrameworkElement MoveResize() =>
+        Path("M9,2 L9,16 M2,9 L16,9 M9,2 L7,4 M9,2 L11,4 M9,16 L7,14 M9,16 L11,14 M2,9 L4,7 M2,9 L4,11 M16,9 L14,7 M16,9 L14,11");
+
     // content_copy: two overlapping sheets.
     public static FrameworkElement Copy() =>
         Path("M6,6 L14,6 L14,15 L6,15 Z M4,12 L3,12 L3,3 L10,3 L10,6");

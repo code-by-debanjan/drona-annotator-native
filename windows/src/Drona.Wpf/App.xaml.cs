@@ -228,7 +228,8 @@ public partial class App : Application
         var shortcutEditor = new ShortcutEditorViewModel(shortcuts, hotkeyService, shortcutBindings);
         var about = new AboutViewModel(() => DiagnosticsReportFactory.Create(paths, displayService,
             () => settingsStore.Current.SchemaVersion >= 1));
-        var whiteboardSettings = new WhiteboardSettingsViewModel(whiteboard, displayService, () => toolbarViewModel.ToolbarDisplayId);
+        var whiteboardSettings = new WhiteboardSettingsViewModel(whiteboard, displayService, () => toolbarViewModel.ToolbarDisplayId,
+            addImages: () => toolbarViewModel.AddImagesAsync());
         var settingsDialog = new SettingsDialogService(toolbarViewModel, toolbarWindow, shortcutEditor, shortcuts, controller, displayService, gate, settingsStore.Flush, about, startupService, whiteboardSettings);
         whiteboardSettings.BoardOpened += displayId =>
         {
@@ -236,6 +237,14 @@ public partial class App : Application
             {
                 toolbarWindow.MoveToDisplay(boardDisplay);
             }
+            settingsDialog.Close();
+            toolbarWindow.BringToFront();
+        };
+        // Scenario 36: pictures. The file dialog is owned by Settings or the toolbar so it stays above the overlays.
+        toolbarViewModel.ConfigureImages(new BoardImageService(whiteboard, tool, displayService),
+            () => ImageFilePicker.Pick(settingsDialog.CurrentWindow ?? toolbarWindow));
+        whiteboardSettings.ImagesAdded += () =>
+        {
             settingsDialog.Close();
             toolbarWindow.BringToFront();
         };

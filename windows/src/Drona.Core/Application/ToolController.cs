@@ -26,9 +26,23 @@ public sealed class ToolController(Style initialStyle)
 
     private Tool _currentTool = Tool.Arrow;
     private bool _isInputSuspended;
+    private bool _imageEditing;
 
     public event EventHandler? ToolChanged;
     public event EventHandler? InputSuspensionChanged;
+    public event EventHandler? ImageEditingChanged;
+
+    // Scenario 36: the whiteboard's picture edit mode (select, move, resize). Not stored; drawing is paused while it is on.
+    public bool ImageEditing
+    {
+        get => _imageEditing;
+        set
+        {
+            if (_imageEditing == value) { return; }
+            _imageEditing = value;
+            ImageEditingChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     public bool IsInputSuspended
     {

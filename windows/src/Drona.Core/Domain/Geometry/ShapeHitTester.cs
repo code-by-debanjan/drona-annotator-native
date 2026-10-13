@@ -25,6 +25,7 @@ public static class ShapeHitTester
         EllipseShape ellipse => DistanceToEllipse(point, ellipse.Bounds, tolerance) <= tolerance,
         PenShape pen => DistanceToPolyline(point, pen.Points, tolerance) <= tolerance,
         TextShape text => DistanceToTextBounds(point, text.Position, text.Text, tolerance) <= tolerance,
+        ImageShape image => ImageGeometry.Contains(image.Bounds, point),
         _ => false,
     };
 

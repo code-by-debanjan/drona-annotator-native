@@ -404,6 +404,75 @@ public class SettingsWindowTests
         finally { dialog.Close(); owner.Close(); }
     }
 
+    // Roadmap Scenario 36 / C-IMG-1: Add image... in Settings works only while a board is open and asks to close Settings.
+    [WpfFact]
+    public async Task The_add_image_button_needs_an_open_board_and_reports_that_pictures_were_added()
+    {
+        var mode = new ModeController(new ModeEffects());
+        var primary = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var displays = new TwoDisplays(primary);
+        var board = new WhiteboardController(mode, () => ["primary"]);
+        var asked = 0;
+        var whiteboard = new WhiteboardSettingsViewModel(board, displays, () => "primary", addImages: () => { asked++; return Task.FromResult(true); });
+        var added = 0;
+        whiteboard.ImagesAdded += () => added++;
+        var model = new ToolbarViewModel(new ToolController(Drona.Core.Domain.Style.Style.Create(Swatches.All[0], 1, 4, 24)),
+            new UndoCoordinator(), new DisplayCanvasStore(), mode, whiteboard: board);
+        var map = new ShortcutMap(DefaultShortcuts.Windows);
+        var hotkeys = new Hotkeys();
+        using var bindings = new ShortcutBindingCoordinator(map, hotkeys);
+        using var editor = new ShortcutEditorViewModel(map, hotkeys, bindings);
+        var owner = new Window { Left = 100, Top = 100, Width = 100, Height = 100 };
+        owner.Show();
+        var dialog = new SettingsWindow(model, editor, owner, new Controller(), displays, whiteboard: whiteboard);
+        try
+        {
+            dialog.Show();
+            ((TabControl)dialog.FindName("Sections")).SelectedItem = dialog.FindName("WhiteboardTab");
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var button = (Button)dialog.FindName("AddBoardImageButton");
+            Assert.False(button.Command.CanExecute(null));
+
+            board.Open("primary");
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(button.Command.CanExecute(null));
+            await whiteboard.AddImageCommand.ExecuteAsync(null);
+
+            Assert.Equal((1, 1), (asked, added));
+        }
+        finally { dialog.Close(); owner.Close(); }
+    }
+
+    // Roadmap Scenario 36: a cancelled or failed pick does not ask Settings to close.
+    [Fact]
+    public async Task A_pick_that_adds_nothing_keeps_settings_open()
+    {
+        var mode = new ModeController(new ModeEffects());
+        var primary = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var board = new WhiteboardController(mode, () => ["primary"]);
+        var whiteboard = new WhiteboardSettingsViewModel(board, new TwoDisplays(primary), () => "primary", addImages: () => Task.FromResult(false));
+        var added = 0;
+        whiteboard.ImagesAdded += () => added++;
+        board.Open("primary");
+
+        await whiteboard.AddImageCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, added);
+    }
+
+    [Fact]
+    public void The_add_image_command_is_disabled_without_a_configured_picker()
+    {
+        var mode = new ModeController(new ModeEffects());
+        var primary = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var board = new WhiteboardController(mode, () => ["primary"]);
+        var whiteboard = new WhiteboardSettingsViewModel(board, new TwoDisplays(primary), () => "primary");
+
+        board.Open("primary");
+
+        Assert.False(whiteboard.AddImageCommand.CanExecute(null));
+    }
+
     private sealed class TwoDisplays(params DisplayInfo[] displays) : IDisplayService
     {
         public event EventHandler? DisplaysChanged { add { } remove { } }

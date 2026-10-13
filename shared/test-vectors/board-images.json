@@ -1,0 +1,28 @@
+{
+  "place": [
+    { "name": "large picture is fitted to 60% and centered", "board": [1920, 1080], "natural": [4000, 2000], "expected": [384, 252, 1152, 576] },
+    { "name": "small picture keeps its natural size", "board": [1920, 1080], "natural": [200, 100], "expected": [860, 490, 200, 100] },
+    { "name": "tall picture is limited by the height", "board": [1920, 1080], "natural": [100, 3000], "expected": [949.2, 216, 21.6, 648] }
+  ],
+  "move": [
+    { "name": "small move", "board": [1920, 1080], "rect": [100, 100, 400, 200], "delta": [10, -20], "expected": [110, 80, 400, 200] },
+    { "name": "stays at least 24 DIP on the board (right)", "board": [1920, 1080], "rect": [100, 100, 400, 200], "delta": [5000, 0], "expected": [1896, 100, 400, 200] },
+    { "name": "stays at least 24 DIP on the board (top left)", "board": [1920, 1080], "rect": [100, 100, 400, 200], "delta": [-5000, -5000], "expected": [-376, -176, 400, 200] }
+  ],
+  "resize": [
+    { "name": "bottom right grows, aspect kept", "rect": [100, 100, 400, 200], "handle": "BottomRight", "pointer": [700, 500], "expected": [100, 100, 800, 400] },
+    { "name": "top left shrinks, opposite corner fixed", "rect": [100, 100, 400, 200], "handle": "TopLeft", "pointer": [300, 200], "expected": [300, 200, 200, 100] },
+    { "name": "top right follows the farther axis", "rect": [100, 100, 400, 200], "handle": "TopRight", "pointer": [700, 100], "expected": [100, 0, 600, 300] },
+    { "name": "bottom left grows to the left", "rect": [100, 100, 400, 200], "handle": "BottomLeft", "pointer": [100, 500], "expected": [-300, 100, 800, 400] },
+    { "name": "smallest side is 24 DIP", "rect": [100, 100, 400, 200], "handle": "BottomRight", "pointer": [50, 50], "expected": [100, 100, 48, 24] }
+  ],
+  "hit": [
+    { "name": "top left corner", "rect": [100, 100, 400, 200], "point": [100, 100], "expected": "TopLeft" },
+    { "name": "top right corner", "rect": [100, 100, 400, 200], "point": [500, 100], "expected": "TopRight" },
+    { "name": "bottom left corner", "rect": [100, 100, 400, 200], "point": [100, 300], "expected": "BottomLeft" },
+    { "name": "bottom right corner", "rect": [100, 100, 400, 200], "point": [500, 300], "expected": "BottomRight" },
+    { "name": "7 DIP from a corner still hits", "rect": [100, 100, 400, 200], "point": [107, 100], "expected": "TopLeft" },
+    { "name": "8 DIP from a corner misses", "rect": [100, 100, 400, 200], "point": [108, 100], "expected": "None" },
+    { "name": "the middle of the picture is not a handle", "rect": [100, 100, 400, 200], "point": [300, 200], "expected": "None" }
+  ]
+}
