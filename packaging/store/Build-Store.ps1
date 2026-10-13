@@ -20,6 +20,7 @@ foreach ($pair in @(@('identity.name', $c.identity.name), @('identity.publisher'
 }
 
 if (-not $SkipPublish) {
+    & "$root/branding/Sync-Branding.ps1"
     if (Test-Path $layout) { Remove-Item -Recurse -Force $layout }
     dotnet publish "$root/windows/src/Drona.Wpf/Drona.Wpf.csproj" -c Release -r win-x64 --self-contained true `
         -p:PublishReadyToRun=true "-p:Version=$Version" -o $layout
@@ -34,9 +35,10 @@ Replace('@PUBLISHER_DISPLAY_NAME@', $c.identity.publisherDisplayName).
 Replace('@VERSION@', "$Version.0")
 Set-Content "$layout/AppxManifest.xml" $manifest -Encoding utf8
 
+# Store logos are cut from the master logo in branding/logo.png.
 Add-Type -AssemblyName System.Drawing
 New-Item -ItemType Directory -Force "$layout/Assets" | Out-Null
-$source = [System.Drawing.Image]::FromFile("$root/windows/src/Drona.Wpf/Assets/Icons/Drona.png")
+$source = [System.Drawing.Image]::FromFile("$root/branding/logo.png")
 foreach ($logo in @(@('StoreLogo', 50), @('Square44x44Logo', 44), @('Square150x150Logo', 150))) {
     $bitmap = New-Object System.Drawing.Bitmap $logo[1], $logo[1]
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)

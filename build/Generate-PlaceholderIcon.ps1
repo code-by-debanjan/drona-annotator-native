@@ -1,28 +1,25 @@
-param([string]$OutputDirectory = "$PSScriptRoot\..\windows\src\Drona.Wpf\Assets\Icons")
+# Writes a placeholder logo (a red arrow on a transparent square) to branding/logo.png.
+# Replace branding/logo.png with the real artwork, then run branding/Sync-Branding.ps1.
+param(
+    [string]$OutputPath = "$PSScriptRoot\..\branding\logo.png",
+    [switch]$Force
+)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-[System.IO.Directory]::CreateDirectory([System.IO.Path]::GetFullPath($OutputDirectory)) | Out-Null
-$bitmap = [System.Drawing.Bitmap]::new(64, 64)
+$OutputPath = [System.IO.Path]::GetFullPath($OutputPath)
+if ((Test-Path $OutputPath) -and -not $Force) { throw "$OutputPath already exists. Use -Force to overwrite it." }
+[System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($OutputPath)) | Out-Null
+$bitmap = [System.Drawing.Bitmap]::new(1024, 1024)
 $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-$pen = [System.Drawing.Pen]::new([System.Drawing.ColorTranslator]::FromHtml('#D40007'), 6)
+$pen = [System.Drawing.Pen]::new([System.Drawing.ColorTranslator]::FromHtml('#D40007'), 96)
 $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
 $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
 try {
     $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-    $graphics.Clear([System.Drawing.ColorTranslator]::FromHtml('#FCFAF6'))
-    $graphics.DrawLine($pen, 17, 47, 47, 17)
-    $graphics.DrawLine($pen, 28, 17, 47, 17)
-    $graphics.DrawLine($pen, 47, 17, 47, 36)
-    $pngPath = Join-Path $OutputDirectory 'Drona.png'
-    $bitmap.Save($pngPath, [System.Drawing.Imaging.ImageFormat]::Png)
-    $bytes = [System.IO.File]::ReadAllBytes($pngPath)
-    $stream = [System.IO.File]::Create((Join-Path $OutputDirectory 'Drona.ico'))
-    $writer = [System.IO.BinaryWriter]::new($stream)
-    try {
-        $writer.Write([uint16]0); $writer.Write([uint16]1); $writer.Write([uint16]1)
-        $writer.Write([byte]64); $writer.Write([byte]64); $writer.Write([byte]0); $writer.Write([byte]0)
-        $writer.Write([uint16]1); $writer.Write([uint16]32)
-        $writer.Write([uint32]$bytes.Length); $writer.Write([uint32]22); $writer.Write($bytes)
-    } finally { $writer.Dispose(); $stream.Dispose() }
+    $graphics.Clear([System.Drawing.Color]::Transparent)
+    $graphics.DrawLine($pen, 272, 752, 752, 272)
+    $graphics.DrawLine($pen, 448, 272, 752, 272)
+    $graphics.DrawLine($pen, 752, 272, 752, 576)
+    $bitmap.Save($OutputPath, [System.Drawing.Imaging.ImageFormat]::Png)
 } finally { $pen.Dispose(); $graphics.Dispose(); $bitmap.Dispose() }
-Write-Output 'Generated placeholder PNG and ICO.'
+Write-Output "Wrote placeholder logo to $OutputPath."

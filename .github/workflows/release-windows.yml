@@ -27,7 +27,7 @@ jobs:
   publish:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Check the version
         shell: pwsh
@@ -36,9 +36,13 @@ jobs:
             throw "Version '$($env:VERSION)' is not valid. Use three numbers, for example 1.4.0."
           }
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           global-json-file: windows/global.json
+
+      - name: Sync the logo from branding/logo.png
+        shell: pwsh
+        run: ./branding/Sync-Branding.ps1
 
       # The version flows into the assembly, so Settings > About shows it.
       - name: Publish the app (self-contained, win-x64)
@@ -49,7 +53,7 @@ jobs:
           -p:Version=${{ env.VERSION }}
           -o publish
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: publish
           path: publish
@@ -60,21 +64,22 @@ jobs:
     needs: publish
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           name: publish
           path: publish
       - name: Build the EXE installer (Inno Setup)
         shell: pwsh
         run: |
+          ./branding/Sync-Branding.ps1
           choco install innosetup -y --no-progress
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /O"out" `
             "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\publish" `
             "/DIconPath=$PWD\windows\src\Drona.Wpf\Assets\Icons\Drona.ico" `
             packaging/inno/Drona.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: exe
           path: out/*.exe
@@ -83,14 +88,14 @@ jobs:
   release:
     if: ${{ inputs.create_release && !cancelled() && !failure() }}
     needs: [exe]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           path: packages
           pattern: exe
           merge-multiple: true
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ inputs.version }}
           name: Drona Annotator ${{ inputs.version }}

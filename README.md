@@ -36,7 +36,9 @@ Open **Settings > Whiteboard** to draw on a blank board instead of the screen: p
 
 While a board is open, **Settings > Whiteboard > Add image...** (or the toolbar's **Add image** button) adds PNG, JPEG, BMP, GIF, TIFF, ICO or SVG pictures to it. A new picture is centered, shrunk to fit at most 60% of the board, selected and ready to edit: drag it to move it, or drag a corner handle to resize it (the aspect ratio is kept). The toolbar's **Move and resize images** button turns this edit mode on or off; it also ends when you pick a tool or color. Each picture is one Undo step, the Eraser (shape mode) deletes a whole picture, and Clear whiteboard removes pictures with the marks. A board holds up to 20 pictures of at most 25 MB each; unsafe or damaged files are refused with a message in the toolbar. Pictures are screenshotted with the board and, like board marks, are never saved. SVG files are checked first: scripts, external links and DOCTYPEs are not allowed, and nothing is ever loaded from the network.
 
-About shows **Drona Annotator**, a placeholder icon, version/build information, and **Copyright &copy; 2026 Debanjan Bhattacharya. All rights reserved.** Export Diagnostics and Open-Source Notices are not displayed in About. Required third-party licence notices remain bundled with the application.
+About shows **Drona Annotator**, the Drona logo, version/build information, and **Copyright &copy; 2026 Debanjan Bhattacharya. All rights reserved.** Export Diagnostics and Open-Source Notices are not displayed in About. Required third-party licence notices remain bundled with the application.
+
+**Logo:** the one source is `branding/logo.png` (square, 512 px or more, transparent background). Replace it and run `branding/Sync-Branding.ps1`: that rewrites the About and window icon (`Drona.png`) and the exe/installer icon (`Drona.ico`), which the tray icon also uses. The release pipeline runs the sync itself, and `packaging/store/Build-Store.ps1` cuts the Store logos from the same file. `build/Generate-PlaceholderIcon.ps1` writes a placeholder logo if none exists.
 
 ## Frozen Background
 
