@@ -46,6 +46,10 @@ Use the toolbar snowflake or Settings > Drawing to turn freezing off; the prefer
 
 Displays capture in parallel, with input blocked on each display until its frame or transparent fallback is ready. Esc and tray exit remain available during capture. Failed capture leaves drawing available without a frozen image. Video playback, dual-4K memory recovery, capture timing, and screen-sharing acceptance remain pending in [Scenario 25 QA](docs/qa/scenario25-frozen-background.md).
 
+### Live background (optional)
+
+**Settings > Drawing > Live background (no freeze)** (off by default, stored as `liveBackground`) keeps the screen behind your marks moving while you draw, so videos do not go black. It replaces the freeze while it is on: the snowflake and Refresh are disabled (tooltip "Live background is on") and the Freeze setting keeps its value. Each display shows a live copy of the desktop (DXGI desktop duplication, at most 30 frames per second, only changed areas copied); input waits only for the first picture. The feed stops and its memory is released when Drawing ends, when a whiteboard opens on that display, and on any error; if the live view cannot start or stops, Drona falls back to the frozen screen (if Freeze is on) or a transparent overlay, shows "Live background isn't available on this display. Drawing still works." once, and keeps working (turn the setting off and on to retry). **Trade-off:** all Drona windows are hidden from capture while the feed runs, so people watching a Teams, Zoom or Meet share will not see your marks or the toolbar, and a protected (DRM) video may show black. This has not been checked against a real screen share yet; see [DECISIONS](docs/DECISIONS.md) and [parity status](docs/PARITY.md).
+
 ## Monitor Changes
 
 Connected displays receive overlays in the current mode. Disconnecting a display closes its overlay but retains its annotations for reconnection. A missing or off-screen toolbar moves inside the primary display without making a hidden toolbar visible. Display updates wait until a toolbar drag finishes.

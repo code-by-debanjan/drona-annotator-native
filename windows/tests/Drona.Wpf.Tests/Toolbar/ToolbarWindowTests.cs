@@ -225,6 +225,64 @@ public class ToolbarWindowTests
         finally { window.Close(); }
     }
 
+    // Roadmap Scenario 35 / C-LIVE-4: the snowflake and Refresh are disabled while Live background is on; the Freeze value is kept.
+    // contract: C-LIVE-4
+    [Fact]
+    public void Live_background_disables_the_freeze_toggle_and_refresh_but_keeps_the_freeze_value()
+    {
+        var model = MakeViewModel();
+        var refreshes = 0;
+        model.RefreshBackgroundRequested += () => refreshes++;
+        Assert.True(model.ToggleFrozenBackgroundCommand.CanExecute(null));
+        Assert.True(model.RefreshBackgroundCommand.CanExecute(null));
+
+        model.LiveBackground = true;
+        model.ToggleFrozenBackgroundCommand.Execute(null);
+        model.RefreshBackgroundCommand.Execute(null);
+
+        Assert.False(model.ToggleFrozenBackgroundCommand.CanExecute(null));
+        Assert.False(model.RefreshBackgroundCommand.CanExecute(null));
+        Assert.True(model.FrozenBackground);
+        Assert.Equal(0, refreshes);
+
+        model.LiveBackground = false;
+        model.ToggleFrozenBackgroundCommand.Execute(null);
+        model.RefreshBackgroundCommand.Execute(null);
+
+        Assert.False(model.FrozenBackground);
+        Assert.Equal(1, refreshes);
+    }
+
+    // contract: C-LIVE-4
+    [WpfFact]
+    public async Task The_snowflake_is_disabled_with_the_live_background_tooltip_while_live_background_is_on()
+    {
+        var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var model = MakeViewModel();
+        var gate = new ToolbarGate();
+        var window = new ToolbarWindow(model, new RecordingWindowController(), display, gate, new ToolOptionsController(gate), model.StyleStore, new FakeDisplayService(display));
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var snowflake = FindButtons(window).OfType<ToggleButton>().Single(button => AutomationProperties.GetName(button) == "Freeze background");
+            Assert.True(snowflake.IsEnabled);
+
+            model.LiveBackground = true;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Assert.False(snowflake.IsEnabled);
+            var texts = ((StackPanel)snowflake.ToolTip).Children.OfType<StackPanel>().SelectMany(row => row.Children.OfType<TextBlock>()).Select(text => text.Text);
+            Assert.Contains("Live background is on", texts);
+            Assert.True(ToolTipService.GetShowOnDisabled(snowflake));
+
+            model.LiveBackground = false;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(snowflake.IsEnabled);
+        }
+        finally { window.Close(); }
+    }
+
     // Roadmap Scenario 36: Add image and Move and resize images exist only while a whiteboard is visible.
     [WpfFact]
     public async Task The_image_buttons_follow_the_whiteboard_add_pictures_and_toggle_edit_mode()

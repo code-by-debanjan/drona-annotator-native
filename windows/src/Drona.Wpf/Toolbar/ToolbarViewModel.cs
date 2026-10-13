@@ -141,6 +141,20 @@ public sealed partial class ToolbarViewModel : ObservableObject
     [ObservableProperty]
     public partial bool FrozenBackground { get; set; } = true;
 
+    // Scenario 35: while on, Live wins over Freeze; the snowflake and Refresh are disabled and the Freeze value is kept.
+    public const string LiveBackgroundOnText = "Live background is on";
+
+    [ObservableProperty]
+    public partial bool LiveBackground { get; set; }
+
+    partial void OnLiveBackgroundChanged(bool value)
+    {
+        ToggleFrozenBackgroundCommand.NotifyCanExecuteChanged();
+        RefreshBackgroundCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanChangeBackground() => !LiveBackground;
+
     [ObservableProperty]
     public partial bool ShapeSelectionEnabled { get; set; }
 
@@ -375,11 +389,18 @@ public sealed partial class ToolbarViewModel : ObservableObject
     public event Action? SettingsRequested;
     public event Action? RefreshBackgroundRequested;
 
-    [RelayCommand]
-    private void ToggleFrozenBackground() => FrozenBackground = !FrozenBackground;
+    [RelayCommand(CanExecute = nameof(CanChangeBackground))]
+    private void ToggleFrozenBackground()
+    {
+        if (LiveBackground) { return; }
+        FrozenBackground = !FrozenBackground;
+    }
 
-    [RelayCommand]
-    private void RefreshBackground() => RefreshBackgroundRequested?.Invoke();
+    [RelayCommand(CanExecute = nameof(CanChangeBackground))]
+    private void RefreshBackground()
+    {
+        if (!LiveBackground) { RefreshBackgroundRequested?.Invoke(); }
+    }
 
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke();

@@ -37,7 +37,7 @@ public static partial class SvgSafety
         if (!string.Equals(document.Root?.Name.LocalName, "svg", StringComparison.OrdinalIgnoreCase)) { return "the file is not an SVG image"; }
         if (document.Nodes().OfType<XProcessingInstruction>().Any()) { return "the SVG refers to an external style sheet"; }
 
-        foreach (var element in document.Root.DescendantsAndSelf())
+        foreach (var element in document.Root!.DescendantsAndSelf())
         {
             var name = element.Name.LocalName;
             if (name.Equals("script", StringComparison.OrdinalIgnoreCase) || name.Equals("foreignObject", StringComparison.OrdinalIgnoreCase))

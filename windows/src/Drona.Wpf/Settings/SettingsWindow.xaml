@@ -140,6 +140,10 @@
             <StackPanel>
                 <TextBlock Text="Drawing" FontSize="16" Margin="0,0,0,20" />
                 <CheckBox Content="Freeze background while drawing" Foreground="{DynamicResource ink.primary}" IsChecked="{Binding Toolbar.FrozenBackground, Mode=TwoWay}" />
+                <TextBlock x:Name="FreezeLiveNote" Text="Live background is on, so the screen will not be frozen." TextWrapping="Wrap" Margin="20,2,0,0" Foreground="{DynamicResource ink.secondary}"
+                           Visibility="{Binding Toolbar.LiveBackground, Converter={StaticResource VisibleWhenTrue}}" />
+                <CheckBox x:Name="LiveBackgroundCheck" Content="Live background (no freeze)" Foreground="{DynamicResource ink.primary}" Margin="0,12,0,0" IsChecked="{Binding Toolbar.LiveBackground, Mode=TwoWay}" />
+                <TextBlock Text="Keep the screen behind your marks moving while you draw, without videos going black. Uses more processor and graphics power. While it is on, people watching a screen share will not see your marks or the toolbar." TextWrapping="Wrap" Margin="20,2,0,0" Foreground="{DynamicResource ink.secondary}" />
                 <CheckBox Content="Enable Eraser tool" Foreground="{DynamicResource ink.primary}" Margin="0,12,0,0" IsChecked="{Binding Toolbar.ShapeSelectionEnabled, Mode=TwoWay}" />
                 <CheckBox x:Name="PerDisplayUndoCheck" Content="Undo each display separately" Foreground="{DynamicResource ink.primary}" Margin="0,12,0,0" IsChecked="{Binding Toolbar.PerDisplayUndo, Mode=TwoWay}" />
                 <TextBlock Text="Undo, Redo and Clear all then affect only the display your pointer is on. Changing this resets the undo history." TextWrapping="Wrap" Margin="20,2,0,0" Foreground="{DynamicResource ink.secondary}" />

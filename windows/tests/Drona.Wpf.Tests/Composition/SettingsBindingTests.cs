@@ -97,6 +97,31 @@ public class SettingsBindingTests
         new ToolController(Style.Create(Swatches.All[0], 1, 4, 24)), new UndoCoordinator(),
         new DisplayCanvasStore(), new ModeController(new ModeEffects()));
 
+    // contract: C-LIVE-4
+    [WpfFact]
+    public void Live_background_is_persisted_and_restored_without_touching_the_freeze_value()
+    {
+        using var paths = new TestPaths();
+        using (var settings = new JsonSettingsStore(paths, new TestLog()))
+        {
+            var toolbar = MakeToolbar();
+            using var binding = new SettingsBinding(settings, toolbar, new ShortcutMap(DefaultShortcuts.Windows));
+            Assert.False(toolbar.LiveBackground);
+
+            toolbar.LiveBackground = true;
+            settings.Flush();
+        }
+
+        using var reloaded = new JsonSettingsStore(paths, new TestLog());
+        var restored = MakeToolbar();
+        using var restoredBinding = new SettingsBinding(reloaded, restored, new ShortcutMap(DefaultShortcuts.Windows));
+
+        Assert.True(reloaded.Current.LiveBackground);
+        Assert.True(reloaded.Current.FrozenBackground);
+        Assert.True(restored.LiveBackground);
+        Assert.True(restored.FrozenBackground);
+    }
+
     [Fact]
     public void Changed_preferences_restore_after_a_simulated_restart_without_saving_transient_state()
     {

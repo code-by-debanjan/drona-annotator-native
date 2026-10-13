@@ -33,6 +33,7 @@ public sealed record AppSettings
     public ToolbarSettings Toolbar { get; init; } = new();
     public ThemeMode Theme { get; init; } = ThemeMode.Light;
     public bool FrozenBackground { get; init; } = true;
+    public bool LiveBackground { get; init; } = false;
     public bool ShapeSelectionEnabled { get; init; } = false;
     public bool PerDisplayUndo { get; init; } = false;
     public string BoardColor { get; init; } = WhiteboardController.DefaultColor;

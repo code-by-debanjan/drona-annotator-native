@@ -423,11 +423,17 @@ public partial class ToolbarWindow : Window
             ToolTip = MakeTooltip("Freeze background", Shortcut(AppAction.ToggleFrozenBackground)),
         };
         AutomationProperties.SetName(freezeBackground, "Freeze background");
+        ToolTipService.SetShowOnDisabled(freezeBackground, true);
+        void RefreshFreezeTooltip() => freezeBackground.ToolTip = _viewModel.LiveBackground
+            ? MakeTooltip(ToolbarViewModel.LiveBackgroundOnText, null)
+            : MakeTooltip("Freeze background", Shortcut(AppAction.ToggleFrozenBackground));
         _viewModel.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(ToolbarViewModel.FrozenBackground)) { freezeBackground.IsChecked = _viewModel.FrozenBackground; }
+            else if (args.PropertyName == nameof(ToolbarViewModel.LiveBackground)) { RefreshFreezeTooltip(); }
         };
-        _shortcuts.Changed += (_, _) => freezeBackground.ToolTip = MakeTooltip("Freeze background", Shortcut(AppAction.ToggleFrozenBackground));
+        _shortcuts.Changed += (_, _) => RefreshFreezeTooltip();
+        RefreshFreezeTooltip();
         var refreshBackground = new MenuItem { Header = "Refresh background", Command = _viewModel.RefreshBackgroundCommand };
         freezeBackground.ContextMenu = new ContextMenu();
         freezeBackground.ContextMenu.Items.Add(refreshBackground);

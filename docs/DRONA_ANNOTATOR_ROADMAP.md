@@ -2475,6 +2475,8 @@ The file also has `open` of an unknown display (nothing happens), `commit`/`undo
 
 **ID:** `CAP-5` · **Module:** CAP · **Size:** W: L / M: L · **Builds on:** Scenarios 19, 24, 25, 26, 34 · **Gate:** research spike first
 
+**Status (2026-10-13, Windows):** built with spike candidate A (DXGI live mirror, all Drona windows excluded for the whole feed); the policy, setting, fallback and tests are done, and a real-hardware check passed on one machine. The **screen-share viewer check is not done** (marks are expected to be invisible to viewers), so the gate is open and the setting stays Off by default; B and C were not tried. Details in `docs/DECISIONS.md` and `docs/PARITY.md`. macOS is deferred.
+
 **Goal:** An optional **Live background** setting (Settings > Drawing, default **Off**) so that while drawing, the content behind the marks keeps moving and video does **not** go black, instead of being frozen (Spec 3.8a, rules `C-LIVE-1` to `C-LIVE-4`). This is the last feature scenario; it starts with a short research spike because Windows has a real conflict between live capture and screen sharing (Spec RW5, RW9).
 
 **Acceptance (both apps):**
@@ -2617,17 +2619,57 @@ The file also has `open` of an unknown display (nothing happens), `commit`/`undo
 ```json
 {
   "place": [
-    { "name": "large picture is fitted to 60% and centered", "board": [1920, 1080], "natural": [4000, 2000], "expected": [384, 252, 1152, 576] },
-    { "name": "small picture keeps its natural size", "board": [1920, 1080], "natural": [200, 100], "expected": [860, 490, 200, 100] }
+    {
+      "name": "large picture is fitted to 60% and centered",
+      "board": [1920, 1080],
+      "natural": [4000, 2000],
+      "expected": [384, 252, 1152, 576]
+    },
+    {
+      "name": "small picture keeps its natural size",
+      "board": [1920, 1080],
+      "natural": [200, 100],
+      "expected": [860, 490, 200, 100]
+    }
   ],
   "move": [
-    { "name": "stays at least 24 DIP on the board (right)", "board": [1920, 1080], "rect": [100, 100, 400, 200], "delta": [5000, 0], "expected": [1896, 100, 400, 200] },
-    { "name": "stays at least 24 DIP on the board (top left)", "board": [1920, 1080], "rect": [100, 100, 400, 200], "delta": [-5000, -5000], "expected": [-376, -176, 400, 200] }
+    {
+      "name": "stays at least 24 DIP on the board (right)",
+      "board": [1920, 1080],
+      "rect": [100, 100, 400, 200],
+      "delta": [5000, 0],
+      "expected": [1896, 100, 400, 200]
+    },
+    {
+      "name": "stays at least 24 DIP on the board (top left)",
+      "board": [1920, 1080],
+      "rect": [100, 100, 400, 200],
+      "delta": [-5000, -5000],
+      "expected": [-376, -176, 400, 200]
+    }
   ],
   "resize": [
-    { "name": "bottom right grows, aspect kept", "rect": [100, 100, 400, 200], "handle": "BottomRight", "pointer": [700, 500], "expected": [100, 100, 800, 400] },
-    { "name": "top left shrinks, opposite corner fixed", "rect": [100, 100, 400, 200], "handle": "TopLeft", "pointer": [300, 200], "expected": [300, 200, 200, 100] },
-    { "name": "smallest side is 24 DIP", "rect": [100, 100, 400, 200], "handle": "BottomRight", "pointer": [50, 50], "expected": [100, 100, 48, 24] }
+    {
+      "name": "bottom right grows, aspect kept",
+      "rect": [100, 100, 400, 200],
+      "handle": "BottomRight",
+      "pointer": [700, 500],
+      "expected": [100, 100, 800, 400]
+    },
+    {
+      "name": "top left shrinks, opposite corner fixed",
+      "rect": [100, 100, 400, 200],
+      "handle": "TopLeft",
+      "pointer": [300, 200],
+      "expected": [300, 200, 200, 100]
+    },
+    {
+      "name": "smallest side is 24 DIP",
+      "rect": [100, 100, 400, 200],
+      "handle": "BottomRight",
+      "pointer": [50, 50],
+      "expected": [100, 100, 48, 24]
+    }
   ]
 }
 ```
@@ -2701,29 +2743,29 @@ Scenario 28 produces v1.0 from Scenarios 1 to 27. Scenarios 29 to 36 are the **l
 
 **Scenarios that need hands-on verification**
 
-| Scenario  | What a human must check                                                                                                                                                                    | Hardware                                           |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
-| 2 OVL-0   | Click-through on every monitor; coverage; toggling; hotkey from another app; Windows screen-share flicker; macOS Spaces, full-screen apps, first click, TestFlight                         | Full lab                                           |
-| 7 DSP-1   | Id stability after re-plugging                                                                                                                                                             | 2+ monitors                                        |
-| 8 OVL-1   | Exact bounds and pointer alignment                                                                                                                                                         | Mixed scaling                                      |
-| 10 TBR-1  | Toolbar clickable in click-through; drag across monitors                                                                                                                                   | 2 monitors                                         |
-| 12 OVL-2  | Layer order after taskbar, Start menu, Space changes; text-edit focus                                                                                                                      | 2+ monitors                                        |
-| 14 KEY-2  | Hotkeys in other apps; scoping; no leaked registrations                                                                                                                                    | Another app with text input                        |
-| 15 TBR-3  | Layout and collapse look                                                                                                                                                                   | Any                                                |
-| 19 SET-3  | Keyboard-only pass                                                                                                                                                                         | Any                                                |
-| 22 TRY-2  | Tray or status icon, Alt+Tab or Cmd+Tab, second launch                                                                                                                                     | Any                                                |
-| 24 CAP-2  | Capture content, timing, screen-share flicker                                                                                                                                              | GPUs, call setup                                   |
-| 25 CAP-3  | Video freeze, user impression of the freeze, memory release                                                                                                                                | Video apps                                         |
-| 26 DSP-2  | Plug and unplug cycles                                                                                                                                                                     | Real monitors                                      |
-| 27 QA-1   | The whole checklist                                                                                                                                                                        | Full lab                                           |
-| 28 PKG-1  | Clean-machine installs                                                                                                                                                                     | VMs, clean Macs                                    |
-| 29 SET-5  | Sign-out and sign-in start in Background; disable in the OS startup settings and reopen Settings; uninstall leaves no entry                                                                | Windows 10 and 11 (packaged and unpackaged); a Mac |
-| 30 TBR-5  | Four swatches; native dialog on double-click; confirm/cancel, focus, shortcuts and restart on mixed-scaling displays                                                                       | 2 monitors                                         |
-| 31 SEL-1  | Eraser right-click modes/checks; topmost shape deletion; continuous transparent pixel trails; Undo/Redo; Off-setting shortcut scopes and exports                                           | 2 monitors, another app with text input            |
-| 32 CORE-4 | Undo with the pointer on each display; toolbar buttons from each display; unplug and replug                                                                                                | 2 monitors                                         |
-| 33 CAP-4  | Paste into at least three apps; clipboard locked by another app                                                                                                                            | Any                                                |
-| 34 WBD-1  | Open from Settings on each display; the toolbar follows; Done and resume; Esc and reopen; change the board color (Settings and toolbar); unplug the board's display; screenshot of a board | 2+ monitors, mixed scaling                         |
-| 35 CAP-5  | Video visible and not frozen; marks visible to a screen-share viewer (Windows); ink latency; energy use                                                                                    | GPUs, call setup, video apps                       |
+| Scenario  | What a human must check                                                                                                                                                                                                     | Hardware                                           |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 2 OVL-0   | Click-through on every monitor; coverage; toggling; hotkey from another app; Windows screen-share flicker; macOS Spaces, full-screen apps, first click, TestFlight                                                          | Full lab                                           |
+| 7 DSP-1   | Id stability after re-plugging                                                                                                                                                                                              | 2+ monitors                                        |
+| 8 OVL-1   | Exact bounds and pointer alignment                                                                                                                                                                                          | Mixed scaling                                      |
+| 10 TBR-1  | Toolbar clickable in click-through; drag across monitors                                                                                                                                                                    | 2 monitors                                         |
+| 12 OVL-2  | Layer order after taskbar, Start menu, Space changes; text-edit focus                                                                                                                                                       | 2+ monitors                                        |
+| 14 KEY-2  | Hotkeys in other apps; scoping; no leaked registrations                                                                                                                                                                     | Another app with text input                        |
+| 15 TBR-3  | Layout and collapse look                                                                                                                                                                                                    | Any                                                |
+| 19 SET-3  | Keyboard-only pass                                                                                                                                                                                                          | Any                                                |
+| 22 TRY-2  | Tray or status icon, Alt+Tab or Cmd+Tab, second launch                                                                                                                                                                      | Any                                                |
+| 24 CAP-2  | Capture content, timing, screen-share flicker                                                                                                                                                                               | GPUs, call setup                                   |
+| 25 CAP-3  | Video freeze, user impression of the freeze, memory release                                                                                                                                                                 | Video apps                                         |
+| 26 DSP-2  | Plug and unplug cycles                                                                                                                                                                                                      | Real monitors                                      |
+| 27 QA-1   | The whole checklist                                                                                                                                                                                                         | Full lab                                           |
+| 28 PKG-1  | Clean-machine installs                                                                                                                                                                                                      | VMs, clean Macs                                    |
+| 29 SET-5  | Sign-out and sign-in start in Background; disable in the OS startup settings and reopen Settings; uninstall leaves no entry                                                                                                 | Windows 10 and 11 (packaged and unpackaged); a Mac |
+| 30 TBR-5  | Four swatches; native dialog on double-click; confirm/cancel, focus, shortcuts and restart on mixed-scaling displays                                                                                                        | 2 monitors                                         |
+| 31 SEL-1  | Eraser right-click modes/checks; topmost shape deletion; continuous transparent pixel trails; Undo/Redo; Off-setting shortcut scopes and exports                                                                            | 2 monitors, another app with text input            |
+| 32 CORE-4 | Undo with the pointer on each display; toolbar buttons from each display; unplug and replug                                                                                                                                 | 2 monitors                                         |
+| 33 CAP-4  | Paste into at least three apps; clipboard locked by another app                                                                                                                                                             | Any                                                |
+| 34 WBD-1  | Open from Settings on each display; the toolbar follows; Done and resume; Esc and reopen; change the board color (Settings and toolbar); unplug the board's display; screenshot of a board                                  | 2+ monitors, mixed scaling                         |
+| 35 CAP-5  | Video visible and not frozen; marks visible to a screen-share viewer (Windows); ink latency; energy use                                                                                                                     | GPUs, call setup, video apps                       |
 | 36 WBD-2  | Add each picture type on a board; drag and corner-resize with the mouse; draw over a picture; Eraser; Undo; hide and reopen; unplug the board's display; board screenshot with a picture; a very large JPEG and a heavy SVG | 2+ monitors, mixed scaling                         |
 
 ---

@@ -32,6 +32,7 @@ public sealed class SettingsBinding : IDisposable
         toolbar.Layout = saved.Toolbar.Layout;
         toolbar.Theme = saved.Theme;
         toolbar.FrozenBackground = saved.FrozenBackground;
+        toolbar.LiveBackground = saved.LiveBackground;
         toolbar.ShapeSelectionEnabled = saved.ShapeSelectionEnabled;
         toolbar.LoadPerDisplayUndo(saved.PerDisplayUndo);
         toolbar.BoardColor = saved.BoardColor;
@@ -59,7 +60,7 @@ public sealed class SettingsBinding : IDisposable
     {
         if (e.PropertyName is not (nameof(ToolbarViewModel.CurrentTool) or nameof(ToolbarViewModel.CurrentColor)
             or nameof(ToolbarViewModel.Layout) or nameof(ToolbarViewModel.Theme)
-            or nameof(ToolbarViewModel.FrozenBackground) or nameof(ToolbarViewModel.ShapeSelectionEnabled)
+            or nameof(ToolbarViewModel.FrozenBackground) or nameof(ToolbarViewModel.LiveBackground) or nameof(ToolbarViewModel.ShapeSelectionEnabled)
             or nameof(ToolbarViewModel.PerDisplayUndo) or nameof(ToolbarViewModel.BoardColor)
             or nameof(ToolbarViewModel.EraserMode)))
         {
@@ -84,6 +85,7 @@ public sealed class SettingsBinding : IDisposable
             Toolbar = settings.Toolbar with { Layout = _toolbar.Layout },
             Theme = _toolbar.Theme,
             FrozenBackground = _toolbar.FrozenBackground,
+            LiveBackground = _toolbar.LiveBackground,
             ShapeSelectionEnabled = _toolbar.ShapeSelectionEnabled,
             PerDisplayUndo = _toolbar.PerDisplayUndo,
             BoardColor = _toolbar.BoardColor,

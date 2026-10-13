@@ -2,6 +2,7 @@ namespace Drona.Wpf.Composition;
 
 using System.Windows;
 using Drona.Core.Abstractions;
+using Drona.Core.Application;
 using Drona.Wpf.Overlay;
 using Drona.Wpf.Toolbar;
 
@@ -26,18 +27,57 @@ public sealed class ModeEffects : IModeEffects
     public IHotkeyService? HotkeyService { get; set; }
 
     private bool _frozenBackgroundEnabled = true;
+    private bool _liveBackgroundEnabled;
+    private bool _drawing;
     private bool _toolbarVisible;
+    private LiveBackgroundService? _liveBackgroundService;
     public bool FrozenBackgroundEnabled
     {
         get => _frozenBackgroundEnabled;
         set
         {
             _frozenBackgroundEnabled = value;
-            if (FrozenBackgroundService is not null) { FrozenBackgroundService.Enabled = value; }
+            ApplyBackground();
             ApplyToolbarVisibility();
         }
     }
     public FrozenBackgroundService? FrozenBackgroundService { get; set; }
+
+    // Scenario 35: Live wins over Freeze; turning the setting on again retries a live view that failed earlier.
+    public bool LiveBackgroundEnabled
+    {
+        get => _liveBackgroundEnabled;
+        set
+        {
+            if (_liveBackgroundEnabled == value) { return; }
+            _liveBackgroundEnabled = value;
+            if (value) { _liveBackgroundService?.ResetAvailability(); }
+            ApplyBackground();
+            ApplyToolbarVisibility();
+        }
+    }
+
+    public LiveBackgroundService? LiveBackgroundService
+    {
+        get => _liveBackgroundService;
+        set
+        {
+            if (_liveBackgroundService is not null) { _liveBackgroundService.Unavailable -= OnLiveUnavailable; }
+            _liveBackgroundService = value;
+            if (value is not null) { value.Unavailable += OnLiveUnavailable; }
+        }
+    }
+
+    private void OnLiveUnavailable(string reason) => ApplyBackground();
+
+    // Spec 3.8a: the strategy comes from BackgroundPolicy; a display with a whiteboard is left out by the services' own target lists.
+    private void ApplyBackground()
+    {
+        var strategy = BackgroundPolicy.Resolve(_frozenBackgroundEnabled, _liveBackgroundEnabled, false, _liveBackgroundService?.IsAvailable ?? false);
+        if (strategy != BackgroundStrategy.Live) { _liveBackgroundService?.End(); }
+        if (FrozenBackgroundService is not null) { FrozenBackgroundService.Enabled = strategy == BackgroundStrategy.Frozen; }
+        if (strategy == BackgroundStrategy.Live && _drawing) { _liveBackgroundService?.Begin(); }
+    }
 
     // Spec 3.1 (as amended): click-through also hides the drawn marks - "Hide annotations" means
     // what it says, not just "let clicks through while marks stay visible".
@@ -81,13 +121,16 @@ public sealed class ModeEffects : IModeEffects
     public void BeginFrozenBackgroundCapture()
     {
         if (FrozenBackgroundService is null) { return; }
-        FrozenBackgroundService.Enabled = FrozenBackgroundEnabled;
+        _drawing = true;
+        ApplyBackground();
         FrozenBackgroundService.BeginDrawing();
         ApplyToolbarVisibility();
     }
 
     public void ReleaseFrozenBackground()
     {
+        _drawing = false;
+        _liveBackgroundService?.End();
         FrozenBackgroundService?.EndDrawing();
         ApplyToolbarVisibility();
     }

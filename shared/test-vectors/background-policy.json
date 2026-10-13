@@ -1,0 +1,20 @@
+{
+  "cases": [
+    { "frozen": false, "live": false, "board": false, "liveAvailable": false, "expect": "Transparent" },
+    { "frozen": false, "live": false, "board": false, "liveAvailable": true, "expect": "Transparent" },
+    { "frozen": false, "live": true, "board": false, "liveAvailable": false, "expect": "Transparent" },
+    { "frozen": false, "live": true, "board": false, "liveAvailable": true, "expect": "Live" },
+    { "frozen": true, "live": false, "board": false, "liveAvailable": false, "expect": "Frozen" },
+    { "frozen": true, "live": false, "board": false, "liveAvailable": true, "expect": "Frozen" },
+    { "frozen": true, "live": true, "board": false, "liveAvailable": false, "expect": "Frozen" },
+    { "frozen": true, "live": true, "board": false, "liveAvailable": true, "expect": "Live" },
+    { "frozen": false, "live": false, "board": true, "liveAvailable": false, "expect": "Board" },
+    { "frozen": false, "live": false, "board": true, "liveAvailable": true, "expect": "Board" },
+    { "frozen": false, "live": true, "board": true, "liveAvailable": false, "expect": "Board" },
+    { "frozen": false, "live": true, "board": true, "liveAvailable": true, "expect": "Board" },
+    { "frozen": true, "live": false, "board": true, "liveAvailable": false, "expect": "Board" },
+    { "frozen": true, "live": false, "board": true, "liveAvailable": true, "expect": "Board" },
+    { "frozen": true, "live": true, "board": true, "liveAvailable": false, "expect": "Board" },
+    { "frozen": true, "live": true, "board": true, "liveAvailable": true, "expect": "Board" }
+  ]
+}

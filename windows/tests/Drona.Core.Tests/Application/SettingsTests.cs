@@ -140,6 +140,27 @@ public class SettingsTests
         Assert.True(restored.Current.PerDisplayUndo);
     }
 
+    // contract: C-LIVE-4, C-SET-4
+    [Fact]
+    public void Live_background_is_off_by_default_keeps_the_freeze_value_and_survives_a_save_and_load()
+    {
+        Assert.False(new AppSettings().LiveBackground);
+        Assert.False(new AppSettings().Normalize().LiveBackground);
+
+        using var paths = new TestPaths();
+        var log = new TestLog();
+        using (var store = new JsonSettingsStore(paths, log))
+        {
+            store.Update(settings => settings with { LiveBackground = true, FrozenBackground = true });
+            store.Flush();
+        }
+
+        using var restored = new JsonSettingsStore(paths, log);
+        Assert.True(restored.Current.LiveBackground);
+        Assert.True(restored.Current.FrozenBackground);
+        Assert.Contains("\"liveBackground\"", File.ReadAllText(paths.SettingsFilePath));
+    }
+
     [Fact]
     public void Full_settings_round_trip_uses_shared_names_and_preserves_per_tool_values()
     {

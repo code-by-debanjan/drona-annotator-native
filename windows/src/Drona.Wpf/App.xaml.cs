@@ -52,6 +52,7 @@ public partial class App : Application
     private ITrayHost? _trayHost;
     private TrayController? _trayController;
     private FrozenBackgroundService? _frozenBackgroundService;
+    private LiveBackgroundService? _liveBackgroundService;
     private bool _quitting;
     private SingleInstance? _singleInstance;
 
@@ -115,6 +116,10 @@ public partial class App : Application
             {
                 modeEffects.FrozenBackgroundEnabled = toolbarViewModel.FrozenBackground;
             }
+            else if (args.PropertyName == nameof(ToolbarViewModel.LiveBackground))
+            {
+                modeEffects.LiveBackgroundEnabled = toolbarViewModel.LiveBackground;
+            }
             else if (args.PropertyName == nameof(ToolbarViewModel.Theme))
             {
                 themeService.SetMode(toolbarViewModel.Theme);
@@ -157,6 +162,18 @@ public partial class App : Application
         modeEffects.FrozenBackgroundService = frozenBackground;
         toolbarViewModel.RefreshBackgroundRequested += frozenBackground.Refresh;
 
+        // Scenario 35: the live mirror takes over from the freeze while the setting is on; a failure falls back (C-LIVE-3).
+        var liveBackground = new LiveBackgroundService(Dispatcher,
+            () => overlayManager.Windows.Values.OfType<IFrozenBackgroundTarget>().Where(target => target.Display.Id != whiteboard.DisplayId).ToArray(),
+            () => new DxgiLiveCapture(),
+            () => Windows.Cast<Window>().Select(window => new System.Windows.Interop.WindowInteropHelper(window).Handle).ToArray(), log);
+        _liveBackgroundService = liveBackground;
+        modeEffects.LiveBackgroundService = liveBackground;
+        modeEffects.LiveBackgroundEnabled = toolbarViewModel.LiveBackground;
+        liveBackground.Unavailable += _ => toolbarViewModel.ExportStatus = toolbarViewModel.FrozenBackground
+            ? "Live background isn't available on this display. Drawing still works. Using the frozen screen instead."
+            : "Live background isn't available on this display. Drawing still works.";
+
         // Scenario 34: a display that shows the whiteboard takes no screen capture and shows the board
         // surface and the board's own marks instead of the screen marks.
         void ApplyBoard()
@@ -172,6 +189,7 @@ public partial class App : Application
                 }
             }
             frozenBackground.TargetsChanged();
+            liveBackground.TargetsChanged();
         }
         whiteboard.Changed += (_, _) => ApplyBoard();
         whiteboard.ClosedForRemovedDisplay += (_, _) => toolbarViewModel.ExportStatus =
@@ -364,6 +382,7 @@ public partial class App : Application
         _quitting = true;
         _displayChanges?.Dispose();
         _frozenBackgroundService?.Dispose();
+        _liveBackgroundService?.Dispose();
         _singleInstance?.Dispose();
         _singleInstance = null;
         _topmostWatcher?.Dispose();
@@ -376,6 +395,7 @@ public partial class App : Application
         _quitting = true;
         _displayChanges?.Dispose();
         _frozenBackgroundService?.Dispose();
+        _liveBackgroundService?.Dispose();
         _singleInstance?.Dispose();
         _singleInstance = null;
         _topmostWatcher?.Dispose();
