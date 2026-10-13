@@ -18,7 +18,7 @@ Supported platform: Windows 10 version 2004 (build 19041) or later, and Windows 
 Please **do not open a public issue** for a security problem. Use either channel:
 
 1. **GitHub private vulnerability reporting** (preferred): open the repository's **Security** tab and choose **Report a vulnerability**, or go to <https://github.com/code-by-debanjan/drona-annotator-native/security/advisories/new>.
-2. **Email** (if GitHub is unavailable or you have no GitHub account): <debanjnbhattacharrya@gmail.com>, with the subject "Drona Annotator security".
+2. **Email** (if GitHub is unavailable or you have no GitHub account): <debanjanbhattacharyaa@gmail.com>, with the subject "Drona Annotator security".
 
 Include:
 
