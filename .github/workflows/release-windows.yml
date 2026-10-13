@@ -1,0 +1,98 @@
+name: Release (Windows packages)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, for example 1.4.0 (three numbers; shown in About and used by every package)"
+        required: true
+        type: string
+      build_exe:
+        description: "Build the EXE installer"
+        type: boolean
+        default: true
+      create_release:
+        description: "Attach the packages to a draft GitHub release (tag v<version>)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  VERSION: ${{ inputs.version }}
+  PROJECT: windows/src/Drona.Wpf/Drona.Wpf.csproj
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the version
+        shell: pwsh
+        run: |
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Version '$($env:VERSION)' is not valid. Use three numbers, for example 1.4.0."
+          }
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+
+      # The version flows into the assembly, so Settings > About shows it.
+      - name: Publish the app (self-contained, win-x64)
+        run: >
+          dotnet publish ${{ env.PROJECT }}
+          -c Release -r win-x64 --self-contained true
+          -p:PublishReadyToRun=true
+          -p:Version=${{ env.VERSION }}
+          -o publish
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: publish
+          path: publish
+          if-no-files-found: error
+
+  exe:
+    if: ${{ inputs.build_exe }}
+    needs: publish
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: publish
+          path: publish
+      - name: Build the EXE installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /O"out" `
+            "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\publish" `
+            "/DIconPath=$PWD\windows\src\Drona.Wpf\Assets\Icons\Drona.ico" `
+            packaging/inno/Drona.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exe
+          path: out/*.exe
+          if-no-files-found: error
+
+  release:
+    if: ${{ inputs.create_release && !cancelled() && !failure() }}
+    needs: [exe]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          pattern: exe
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ inputs.version }}
+          name: Drona Annotator ${{ inputs.version }}
+          draft: true
+          files: packages/*
