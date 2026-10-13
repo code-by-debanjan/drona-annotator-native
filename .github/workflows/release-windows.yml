@@ -10,6 +10,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 env:
   VERSION: ${{ inputs.version }}
@@ -86,6 +88,21 @@ jobs:
             if (-not (Test-Path "out/$file")) { throw "Missing out/$file" }
           }
           Get-ChildItem out | Format-Table Name, Length
+
+      # sha256sum format with LF line endings, so `sha256sum -c` also works.
+      - name: Write SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $lines = Get-ChildItem out -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object Name |
+            ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
+          [IO.File]::WriteAllText("$PWD/out/SHA256SUMS.txt", (($lines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding $false))
+          Get-Content out/SHA256SUMS.txt
+
+      # Lets users run: gh attestation verify <file> --repo code-by-debanjan/drona-annotator-native
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-checksums: out/SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v6
         with:
