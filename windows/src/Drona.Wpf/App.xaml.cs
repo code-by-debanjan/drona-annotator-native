@@ -177,7 +177,7 @@ public partial class App : Application
             if (!_quitting) { modeEffects.SetToolbarVisible(mode.Current is AppMode.Drawing or AppMode.ClickThroughWithToolbar); }
             FocusToolbarWhenReady();
         };
-        toolbarViewModel.ConfigureExport(new ExportService(capture, new WpfExportCompositor(), paths), () =>
+        toolbarViewModel.ConfigureExport(new ExportService(capture, new WpfExportCompositor(), paths, clipboard: new WpfClipboardService()), () =>
         {
             var center = toolbarWindow.PointToScreen(new Point(toolbarWindow.ActualWidth / 2, toolbarWindow.ActualHeight / 2));
             var displays = displayService.GetDisplays();

@@ -36,6 +36,7 @@
     { "id": "C-TRY-3", "rule": "Single instance", "section": "3.7" },
     { "id": "C-EXP-1", "rule": "Export file name, folder and off-UI-thread writing", "section": "3.9" },
     { "id": "C-EXP-2", "rule": "Export draws the shapes at the display's physical resolution", "section": "3.9" },
+    { "id": "C-EXP-3", "rule": "Copy screenshot puts the same image Save would write on the clipboard and writes no file", "section": "3.9" },
     { "id": "C-FRZ-1", "rule": "Frozen background is captured on entering Drawing and released on leaving when enabled", "section": "3.8" },
     { "id": "C-FRZ-2", "rule": "Input is ignored until the frozen layer is ready", "section": "3.8" },
     { "id": "C-FRZ-3", "rule": "If capture fails, drawing still works", "section": "3.8" },

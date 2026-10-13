@@ -13,9 +13,9 @@ public class ExportServiceTests
     {
         using var paths = new Paths();
         var service = new ExportService(new FakeScreenCaptureService(), new FakeCompositor(), paths, new Clock());
-        var first = await service.ExportAsync(Display(), []);
+        var first = await service.SaveAsync(Display(), []);
         await File.WriteAllTextAsync(first.Path!, "Existing export");
-        var second = await service.ExportAsync(Display(), []);
+        var second = await service.SaveAsync(Display(), []);
         Assert.False(second.Success);
         Assert.Equal("Existing export", await File.ReadAllTextAsync(first.Path!));
         Assert.Empty(Directory.GetFiles(paths.ExportsDirectory, "*.tmp"));
@@ -58,6 +58,91 @@ public class ExportServiceTests
     }
     private static DisplayInfo Display(string name = "Display 1") => new("display", name, new PixelRect(0, 0, 2, 2), 1, true);
 
+    private sealed class FakeClipboard : IClipboardService
+    {
+        public int Calls { get; private set; }
+        public int ThreadId { get; private set; }
+        public CapturedImage? Image { get; private set; }
+        public byte[]? Png { get; private set; }
+        public Exception? Failure { get; set; }
+        public void SetImage(CapturedImage image, byte[] png)
+        {
+            Calls++;
+            ThreadId = Environment.CurrentManagedThreadId;
+            if (Failure is not null) { throw Failure; }
+            Image = image;
+            Png = png;
+        }
+    }
+
+    // contract: C-EXP-3
+    [Fact]
+    public async Task Copy_puts_the_same_composed_image_on_the_clipboard_and_writes_no_file()
+    {
+        using var paths = new Paths();
+        var capture = new FakeScreenCaptureService();
+        var compositor = new FakeCompositor();
+        var clipboard = new FakeClipboard();
+        var service = new ExportService(capture, compositor, paths, new Clock(), clipboard);
+        var caller = Environment.CurrentManagedThreadId;
+
+        var result = await service.CopyAsync(Display(), []);
+
+        Assert.True(result.Success);
+        Assert.Null(result.Path);
+        Assert.Equal(new byte[] { 137, 80, 78, 71 }, clipboard.Png);
+        Assert.Equal(2, clipboard.Image!.Width);
+        Assert.Equal(1, compositor.Calls);
+        Assert.NotEqual(caller, clipboard.ThreadId);
+        Assert.False(Directory.Exists(paths.ExportsDirectory));
+
+        var saved = await service.SaveAsync(Display(), []);
+        Assert.Equal(clipboard.Png, await File.ReadAllBytesAsync(saved.Path!));
+    }
+
+    // contract: C-EXP-3
+    [Fact]
+    public async Task Copy_reports_a_clipboard_failure_and_still_writes_no_file()
+    {
+        using var paths = new Paths();
+        var clipboard = new FakeClipboard { Failure = new IOException("the clipboard is in use by another app.") };
+        var service = new ExportService(new FakeScreenCaptureService(), new FakeCompositor(), paths, new Clock(), clipboard);
+
+        var result = await service.CopyAsync(Display(), []);
+
+        Assert.False(result.Success);
+        Assert.False(result.Cancelled);
+        Assert.Equal("the clipboard is in use by another app.", result.Error);
+        Assert.False(Directory.Exists(paths.ExportsDirectory));
+    }
+
+    [Fact]
+    public async Task Copy_without_a_clipboard_service_fails_cleanly()
+    {
+        using var paths = new Paths();
+        var service = new ExportService(new FakeScreenCaptureService(), new FakeCompositor(), paths, new Clock());
+
+        var result = await service.CopyAsync(Display(), []);
+
+        Assert.False(result.Success);
+        Assert.False(string.IsNullOrWhiteSpace(result.Error));
+    }
+
+    [Fact]
+    public async Task Cancellation_during_capture_prevents_a_clipboard_write()
+    {
+        using var paths = new Paths();
+        using var cancellation = new CancellationTokenSource();
+        var capture = new FakeScreenCaptureService { OnCapture = cancellation.Cancel };
+        var clipboard = new FakeClipboard();
+        var service = new ExportService(capture, new FakeCompositor(), paths, new Clock(), clipboard);
+
+        var result = await service.CopyAsync(Display(), [], cancellation.Token);
+
+        Assert.True(result.Cancelled);
+        Assert.Equal(0, clipboard.Calls);
+    }
+
     // contract: C-EXP-1
     [Fact]
     public async Task Export_uses_the_required_filename_and_runs_capture_and_composition_off_the_caller_thread()
@@ -69,7 +154,7 @@ public class ExportServiceTests
         var completed = new TaskCompletionSource<ExportResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         service.Completed += (_, result) => completed.TrySetResult(result);
         var caller = Environment.CurrentManagedThreadId;
-        var result = await service.ExportAsync(Display(), []);
+        var result = await service.SaveAsync(Display(), []);
         Assert.True(result.Success);
         Assert.Equal("Drona_20261009_123456_Display_1.png", Path.GetFileName(result.Path));
         Assert.Equal(paths.ExportsDirectory, Path.GetDirectoryName(result.Path));
@@ -87,7 +172,7 @@ public class ExportServiceTests
         Directory.CreateDirectory(Path.GetDirectoryName(paths.ExportsDirectory)!);
         await File.WriteAllTextAsync(paths.ExportsDirectory, "Blocks directory creation");
         var service = new ExportService(new FakeScreenCaptureService(), new FakeCompositor(), paths, new Clock());
-        var result = await service.ExportAsync(Display(), []);
+        var result = await service.SaveAsync(Display(), []);
         Assert.False(result.Success);
         Assert.False(result.Cancelled);
         Assert.False(string.IsNullOrWhiteSpace(result.Error));
@@ -102,7 +187,7 @@ public class ExportServiceTests
         var capture = new FakeScreenCaptureService { OnCapture = cancellation.Cancel };
         var compositor = new FakeCompositor();
         var service = new ExportService(capture, compositor, paths, new Clock());
-        var result = await service.ExportAsync(Display(), [], cancellation.Token);
+        var result = await service.SaveAsync(Display(), [], cancellation.Token);
         Assert.True(result.Cancelled);
         Assert.False(result.Success);
         Assert.Equal(0, compositor.Calls);
@@ -114,7 +199,7 @@ public class ExportServiceTests
     {
         using var paths = new Paths();
         var service = new ExportService(new FakeScreenCaptureService(), new FakeCompositor(), paths, new Clock());
-        var result = await service.ExportAsync(Display(@"..\..\outside:name"), []);
+        var result = await service.SaveAsync(Display(@"..\..\outside:name"), []);
         Assert.True(result.Success);
         Assert.Equal(paths.ExportsDirectory, Path.GetDirectoryName(result.Path));
         Assert.Equal("Drona_20261009_123456_outside_name.png", Path.GetFileName(result.Path));

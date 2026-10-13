@@ -57,4 +57,53 @@ public class ToolbarExportTests
         }
         finally { if (Directory.Exists(paths.AppDataDirectory)) { Directory.Delete(paths.AppDataDirectory, true); } }
     }
+
+    private sealed class FakeClipboard : IClipboardService
+    {
+        public CapturedImage? Image { get; private set; }
+        public byte[]? Png { get; private set; }
+        public Exception? Failure { get; set; }
+        public void SetImage(CapturedImage image, byte[] png)
+        {
+            if (Failure is not null) { throw Failure; }
+            Image = image;
+            Png = png;
+        }
+    }
+
+    // contract: C-EXP-3
+    [WpfFact]
+    public async Task Copy_screenshot_shares_Saves_enable_rules_reports_M10_and_M11_and_writes_no_file()
+    {
+        var paths = new Paths();
+        var clipboard = new FakeClipboard();
+        var toolbar = new ToolbarViewModel(new ToolController(Style.Create(Swatches.All[0], 1, 4, 24)),
+            new UndoCoordinator(), new DisplayCanvasStore(), new ModeController(new ModeEffects()));
+        Assert.False(toolbar.CopyScreenshotCommand.CanExecute(null));
+        var display = new DisplayInfo("primary", "Display 1", new PixelRect(0, 0, 1, 1), 1, true);
+        toolbar.ConfigureExport(new ExportService(new FakeCapture(), new WpfExportCompositor(), paths, clipboard: clipboard), () => display);
+        try
+        {
+            Assert.True(toolbar.CopyScreenshotCommand.CanExecute(null));
+            toolbar.SetInteractionLocked(true);
+            Assert.False(toolbar.CopyScreenshotCommand.CanExecute(null));
+            toolbar.SetInteractionLocked(false);
+
+            await toolbar.CopyScreenshotCommand.ExecuteAsync(null);
+
+            Assert.Equal("Screenshot copied to the clipboard.", toolbar.ExportStatus);
+            Assert.NotNull(clipboard.Png);
+            Assert.False(toolbar.IsExporting);
+            Assert.False(Directory.Exists(paths.ExportsDirectory));
+
+            clipboard.Failure = new IOException("the clipboard is in use by another app.");
+            await toolbar.CopyScreenshotCommand.ExecuteAsync(null);
+
+            Assert.Equal("Couldn't copy the screenshot: the clipboard is in use by another app.", toolbar.ExportStatus);
+            Assert.True(toolbar.CopyScreenshotCommand.CanExecute(null));
+            Assert.True(toolbar.SaveScreenshotCommand.CanExecute(null));
+            Assert.False(Directory.Exists(paths.ExportsDirectory));
+        }
+        finally { if (Directory.Exists(paths.AppDataDirectory)) { Directory.Delete(paths.AppDataDirectory, true); } }
+    }
 }

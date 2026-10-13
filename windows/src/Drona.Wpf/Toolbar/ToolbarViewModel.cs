@@ -79,6 +79,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveScreenshotCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyScreenshotCommand))]
     public partial bool IsExporting { get; set; }
 
     [ObservableProperty]
@@ -92,6 +93,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
         _exportDisplay = selectDisplay;
         OnPropertyChanged(nameof(IsExportAvailable));
         SaveScreenshotCommand.NotifyCanExecuteChanged();
+        CopyScreenshotCommand.NotifyCanExecuteChanged();
     }
 
     public bool IsAnnotationInputSuspended
@@ -251,6 +253,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
         if (_interactionLocked == locked) { return; }
         _interactionLocked = locked;
         SaveScreenshotCommand.NotifyCanExecuteChanged();
+        CopyScreenshotCommand.NotifyCanExecuteChanged();
         if (locked) { _idleTimer.Stop(); }
         else if (_mode.Current == AppMode.ClickThroughWithToolbar) { _idleTimer.Restart(); }
     }
@@ -298,6 +301,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke();
 
+    // Copy screenshot (Scenario 33) shares Save's enable rules.
     private bool CanSaveScreenshot() => IsExportAvailable && !IsExporting && !_interactionLocked;
 
     [RelayCommand(CanExecute = nameof(CanSaveScreenshot))]
@@ -309,12 +313,33 @@ public sealed partial class ToolbarViewModel : ObservableObject
         try
         {
             var display = _exportDisplay();
-            var result = await _exportService.ExportAsync(display, _store.ShapesFor(display.Id));
+            var result = await _exportService.SaveAsync(display, _store.ShapesFor(display.Id));
             ExportStatus = result.Success ? $"Saved: {result.Path}" : result.Cancelled ? "Export cancelled." : $"Export failed: {result.Error}";
         }
         catch (Exception exception) { ExportStatus = $"Export failed: {exception.Message}"; }
         finally { IsExporting = false; }
     }
+
+    public const string ScreenshotCopiedMessage = "Screenshot copied to the clipboard.";
+
+    [RelayCommand(CanExecute = nameof(CanSaveScreenshot))]
+    private async Task CopyScreenshot()
+    {
+        if (_exportService is null || _exportDisplay is null) { return; }
+        IsExporting = true;
+        ExportStatus = "Copying screenshot...";
+        try
+        {
+            var display = _exportDisplay();
+            var result = await _exportService.CopyAsync(display, _store.ShapesFor(display.Id));
+            ExportStatus = result.Success ? ScreenshotCopiedMessage : result.Cancelled ? "Copy cancelled." : CopyFailedMessage(result.Error);
+        }
+        catch (Exception exception) { ExportStatus = CopyFailedMessage(exception.Message); }
+        finally { IsExporting = false; }
+    }
+
+    // M11.
+    private static string CopyFailedMessage(string? reason) => $"Couldn't copy the screenshot: {reason?.TrimEnd('.')}.";
 
     private void RefreshEnableStates()
     {

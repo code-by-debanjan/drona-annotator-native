@@ -296,6 +296,7 @@ public partial class ToolbarWindow : Window
         AddDivider();
 
         AddActionButton(ToolbarIcons.Save(), "Save screenshot", null, _viewModel.SaveScreenshotCommand);
+        AddActionButton(ToolbarIcons.Copy(), "Copy screenshot", null, _viewModel.CopyScreenshotCommand);
 
         var eyeIconHost = new ContentControl();
         _hideAnnotationsIconHost = eyeIconHost;
