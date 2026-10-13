@@ -4,27 +4,20 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to build, for example 1.4.0 (three numbers; shown in About and used by every package)"
+        description: "Version to build, for example 1.4.0 (three numbers; shown in About and used in every file name)"
         required: true
         type: string
-      build_exe:
-        description: "Build the EXE installer"
-        type: boolean
-        default: true
-      create_release:
-        description: "Attach the packages to a draft GitHub release (tag v<version>)"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
 
 env:
   VERSION: ${{ inputs.version }}
+  NAME: Drona_Annotator_${{ inputs.version }}
   PROJECT: windows/src/Drona.Wpf/Drona.Wpf.csproj
 
 jobs:
-  publish:
+  package:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -53,51 +46,58 @@ jobs:
           -p:Version=${{ env.VERSION }}
           -o publish
 
-      - uses: actions/upload-artifact@v6
-        with:
-          name: publish
-          path: publish
-          if-no-files-found: error
+      - name: Create the app archive and the source archives
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          tar -czf "out/$($env:NAME)_app.tar.gz" -C publish .
+          if ($LASTEXITCODE -ne 0) { throw 'tar failed.' }
+          git archive --format=zip --prefix="$($env:NAME)/" -o "out/$($env:NAME)_source.zip" HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git archive (zip) failed.' }
+          git archive --format=tar.gz --prefix="$($env:NAME)/" -o "out/$($env:NAME)_source.tar.gz" HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git archive (tar.gz) failed.' }
 
-  exe:
-    if: ${{ inputs.build_exe }}
-    needs: publish
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v7
-        with:
-          name: publish
-          path: publish
       - name: Build the EXE installer (Inno Setup)
         shell: pwsh
         run: |
-          ./branding/Sync-Branding.ps1
           choco install innosetup -y --no-progress
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /O"out" `
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /O"out" "/F$($env:NAME)" `
             "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\publish" `
             "/DIconPath=$PWD\windows\src\Drona.Wpf\Assets\Icons\Drona.ico" `
             packaging/inno/Drona.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+
+      - name: Build the MSI (WiX)
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix build packaging/wix/Package.wxs -arch x64 `
+            -d Version=$env:VERSION `
+            -d "SourceDir=$PWD\publish" `
+            -d "IconPath=$PWD\windows\src\Drona.Wpf\Assets\Icons\Drona.ico" `
+            -o "out/$($env:NAME).msi"
+          if ($LASTEXITCODE -ne 0) { throw "wix build failed with exit code $LASTEXITCODE" }
+
+      - name: Check the package files
+        shell: pwsh
+        run: |
+          $expected = "$($env:NAME).exe", "$($env:NAME).msi", "$($env:NAME)_app.tar.gz", "$($env:NAME)_source.zip", "$($env:NAME)_source.tar.gz"
+          foreach ($file in $expected) {
+            if (-not (Test-Path "out/$file")) { throw "Missing out/$file" }
+          }
+          Get-ChildItem out | Format-Table Name, Length
+
       - uses: actions/upload-artifact@v6
         with:
-          name: exe
-          path: out/*.exe
+          name: ${{ env.NAME }}
+          path: out/*
           if-no-files-found: error
 
-  release:
-    if: ${{ inputs.create_release && !cancelled() && !failure() }}
-    needs: [exe]
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          path: packages
-          pattern: exe
-          merge-multiple: true
+      # Runs only when every step above succeeded.
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ inputs.version }}
+          target_commitish: ${{ github.sha }}
           name: Drona Annotator ${{ inputs.version }}
-          draft: true
-          files: packages/*
+          generate_release_notes: true
+          files: out/*

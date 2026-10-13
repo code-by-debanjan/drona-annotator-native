@@ -1,0 +1,4 @@
+# Keep build output out of the source archives made by `git archive` (release workflow).
+bin/ export-ignore
+obj/ export-ignore
+/build/*-validation/ export-ignore
