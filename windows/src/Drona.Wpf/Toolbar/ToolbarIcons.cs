@@ -68,6 +68,14 @@ public static class ToolbarIcons
     public static FrameworkElement Copy() =>
         Path("M6,6 L14,6 L14,15 L6,15 Z M4,12 L3,12 L3,3 L10,3 L10,6");
 
+    // Scenario 34: the board color as a filled dot; the caller sets Fill.
+    public static System.Windows.Shapes.Ellipse BoardColorSwatch()
+    {
+        var swatch = new System.Windows.Shapes.Ellipse { Width = 14, Height = 14, StrokeThickness = StrokeThickness };
+        swatch.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, ForegroundBinding());
+        return swatch;
+    }
+
     public static FrameworkElement Eye(bool crossedOut)
     {
         var grid = new Grid();

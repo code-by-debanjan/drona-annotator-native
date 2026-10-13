@@ -26,6 +26,7 @@
     "theme": { "type": "string", "enum": ["System", "Light", "Dark"], "default": "Light" },
     "frozenBackground": { "type": "boolean" },
     "perDisplayUndo": { "type": "boolean", "default": false },
+    "boardColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "default": "#FFFFFF" },
     "eraserMode": { "type": "string", "enum": ["Shape", "Pixel"], "default": "Shape" },
     "trayHintShown": { "type": "boolean", "default": false },
     "frozenBackgroundHintShown": { "type": "boolean", "default": false },

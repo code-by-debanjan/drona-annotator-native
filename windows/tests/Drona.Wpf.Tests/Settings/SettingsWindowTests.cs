@@ -246,7 +246,7 @@ public class SettingsWindowTests
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.Contains(OverlayLayer.Dialog, controller.Layers);
             var sections = (TabControl)dialog.FindName("Sections");
-            Assert.Equal(new[] { "General", "Shortcuts", "Appearance", "Layout", "Drawing", "About" }, sections.Items.Cast<TabItem>().Select(tab => tab.Header));
+            Assert.Equal(new[] { "General", "Shortcuts", "Appearance", "Layout", "Drawing", "Whiteboard", "About" }, sections.Items.Cast<TabItem>().Select(tab => tab.Header));
             sections.SelectedIndex = 1;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             var recorder = Descendants(dialog).OfType<ShortcutRecorder>().First();
@@ -348,6 +348,66 @@ public class SettingsWindowTests
             Assert.Equal("Undo history was reset because you changed this setting.", note.Text);
         }
         finally { dialog.Close(); owner.Close(); }
+    }
+
+    // Roadmap Scenario 34: Settings > Whiteboard - dropdown of monitors, Open board, board color.
+    [WpfFact]
+    public async Task Whiteboard_section_lists_the_monitors_opens_the_board_and_changes_its_color()
+    {
+        var mode = new ModeController(new ModeEffects());
+        var primary = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var second = new DisplayInfo("second", "Second", new PixelRect(1920, 0, 1920, 1080), 1, false);
+        var displays = new TwoDisplays(primary, second);
+        var board = new WhiteboardController(mode, () => ["primary", "second"]);
+        var whiteboard = new WhiteboardSettingsViewModel(board, displays, () => "primary", _ => "#102030");
+        var model = new ToolbarViewModel(new ToolController(Drona.Core.Domain.Style.Style.Create(Swatches.All[0], 1, 4, 24)),
+            new UndoCoordinator(), new DisplayCanvasStore(), mode, whiteboard: board);
+        var map = new ShortcutMap(DefaultShortcuts.Windows);
+        var hotkeys = new Hotkeys();
+        using var bindings = new ShortcutBindingCoordinator(map, hotkeys);
+        using var editor = new ShortcutEditorViewModel(map, hotkeys, bindings);
+        var owner = new Window { Left = 100, Top = 100, Width = 100, Height = 100 };
+        owner.Show();
+        var dialog = new SettingsWindow(model, editor, owner, new Controller(), displays, whiteboard: whiteboard);
+        try
+        {
+            dialog.Show();
+            var sections = (TabControl)dialog.FindName("Sections");
+            sections.SelectedItem = dialog.FindName("WhiteboardTab");
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            var combo = (ComboBox)dialog.FindName("BoardDisplayCombo");
+            Assert.Equal(2, combo.Items.Count);
+            Assert.Equal("Second", ((BoardDisplayChoice)combo.Items[1]).Label);
+            var openButton = (Button)dialog.FindName("OpenBoardButton");
+            var closeButton = (Button)dialog.FindName("CloseBoardButton");
+            Assert.Equal(Visibility.Collapsed, closeButton.Visibility);
+
+            combo.SelectedIndex = 1;
+            Assert.True(openButton.Command.CanExecute(null));
+            openButton.Command.Execute(null);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Assert.Equal("second", board.DisplayId);
+            Assert.Equal(AppMode.Drawing, mode.Current);
+            Assert.Equal(Visibility.Visible, closeButton.Visibility);
+
+            ((Button)dialog.FindName("ChooseBoardColorButton")).Command.Execute(null);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal("#102030", board.Color);
+            var preview = (Border)dialog.FindName("BoardColorPreview");
+            Assert.Equal(System.Windows.Media.Color.FromRgb(0x10, 0x20, 0x30), ((System.Windows.Media.SolidColorBrush)preview.Background).Color);
+
+            closeButton.Command.Execute(null);
+            Assert.False(board.IsOpen);
+        }
+        finally { dialog.Close(); owner.Close(); }
+    }
+
+    private sealed class TwoDisplays(params DisplayInfo[] displays) : IDisplayService
+    {
+        public event EventHandler? DisplaysChanged { add { } remove { } }
+        public IReadOnlyList<DisplayInfo> GetDisplays() => displays;
     }
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)

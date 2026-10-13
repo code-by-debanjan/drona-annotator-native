@@ -14,6 +14,7 @@ using Drona.Core.Application.Shortcuts;
 using Drona.Core.Domain.Displays;
 using Drona.Core.Domain.Geometry;
 using Drona.Core.Domain.Input;
+using Drona.Wpf.Settings;
 using ToolEnum = Drona.Core.Application.Tool;
 using WpfStyle = System.Windows.Style;
 using SwatchColor = Drona.Core.Domain.Style.SwatchColor;
@@ -207,6 +208,56 @@ public partial class ToolbarWindow : Window
         _viewModel.NotifyToolbarDisplayChanged();
     }
 
+    // Scenario 34: the toolbar follows the whiteboard onto its display. Placed in physical pixels so
+    // a move between monitors of different DPI lands where intended.
+    public void MoveToDisplay(DisplayInfo display)
+    {
+        if (Hwnd == nint.Zero) { return; }
+        SetPlacementDisplay(display.Id);
+        if (Contains(display.Bounds, GetScreenRect(this))) { return; }
+        var margin = (int)Math.Round(24 * display.Scale);
+        const uint NoSize = 0x0001, NoZOrder = 0x0004, NoActivate = 0x0010;
+        SetWindowPos(Hwnd, nint.Zero, display.Bounds.X + margin, display.Bounds.Y + margin, 0, 0, NoSize | NoZOrder | NoActivate);
+        MaxWidth = display.Bounds.Width / display.Scale;
+        MaxHeight = display.Bounds.Height / display.Scale;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+
+    // Scenario 34: the board color button, shown only while a whiteboard is visible.
+    private void AddBoardColorButton()
+    {
+        var swatch = ToolbarIcons.BoardColorSwatch();
+        var button = new Button
+        {
+            Style = (WpfStyle)FindResource("ActionButtonStyle"),
+            Content = swatch,
+            ToolTip = MakeTooltip("Board color", null),
+        };
+        AutomationProperties.SetName(button, "Board color");
+        void Refresh()
+        {
+            swatch.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(_viewModel.BoardColor));
+            var visibility = _viewModel.IsBoardVisible ? Visibility.Visible : Visibility.Collapsed;
+            if (button.Visibility == visibility) { return; }
+            button.Visibility = visibility;
+            ClampAfterLayoutChange();
+        }
+
+        button.Click += (_, _) =>
+        {
+            if (NativeColorPicker.Pick(_viewModel.BoardColor) is { } picked) { _viewModel.BoardColor = picked; }
+        };
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ToolbarViewModel.IsBoardVisible) or nameof(ToolbarViewModel.BoardColor)) { Refresh(); }
+        };
+        button.Visibility = Visibility.Collapsed;
+        swatch.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(_viewModel.BoardColor));
+        RootPanel.Children.Add(button);
+    }
+
     private void BuildContent()
     {
         _dragHandle = MakeDragHandle();
@@ -291,12 +342,13 @@ public partial class ToolbarWindow : Window
         AddActionButton(ToolbarIcons.Undo(), "Undo", Shortcut(AppAction.Undo), _viewModel.UndoCommand, () => _viewModel.CanUndo, AppAction.Undo);
         AddActionButton(ToolbarIcons.Redo(), "Redo", Shortcut(AppAction.Redo), _viewModel.RedoCommand, () => _viewModel.CanRedo, AppAction.Redo);
         AddActionButton(ToolbarIcons.Trash(), "Clear all", Shortcut(AppAction.ClearAll), _viewModel.ClearAllCommand, () => _viewModel.HasShapes, AppAction.ClearAll,
-            () => _viewModel.PerDisplayUndo ? "Clear this display" : "Clear all");
+            () => _viewModel.IsBoardVisible ? "Clear whiteboard" : _viewModel.PerDisplayUndo ? "Clear this display" : "Clear all");
 
         AddDivider();
 
         AddActionButton(ToolbarIcons.Save(), "Save screenshot", null, _viewModel.SaveScreenshotCommand);
         AddActionButton(ToolbarIcons.Copy(), "Copy screenshot", null, _viewModel.CopyScreenshotCommand);
+        AddBoardColorButton();
 
         var eyeIconHost = new ContentControl();
         _hideAnnotationsIconHost = eyeIconHost;
@@ -533,7 +585,7 @@ public partial class ToolbarWindow : Window
         {
             _viewModel.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName != nameof(ToolbarViewModel.PerDisplayUndo)) { return; }
+                if (e.PropertyName is not (nameof(ToolbarViewModel.PerDisplayUndo) or nameof(ToolbarViewModel.IsBoardVisible))) { return; }
                 button.ToolTip = MakeTooltip(CurrentName(), action is { } current ? Shortcut(current) : shortcut);
                 AutomationProperties.SetName(button, CurrentName());
             };

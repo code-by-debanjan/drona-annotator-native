@@ -204,4 +204,56 @@ public class ExportServiceTests
         Assert.Equal(paths.ExportsDirectory, Path.GetDirectoryName(result.Path));
         Assert.Equal("Drona_20261009_123456_outside_name.png", Path.GetFileName(result.Path));
     }
+
+    private sealed class ThrowingCapture : IScreenCaptureService
+    {
+        public Task<CapturedImage> CaptureAsync(DisplayInfo display, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("A whiteboard display must not be captured.");
+    }
+
+    private sealed class RecordingCompositor : IExportCompositor
+    {
+        public CapturedImage? Capture { get; private set; }
+        public Task<byte[]> ComposeAsync(CapturedImage capture, IReadOnlyList<Shape> shapes, CancellationToken cancellationToken = default)
+        {
+            Capture = capture;
+            return Task.FromResult(new byte[] { 137, 80, 78, 71 });
+        }
+    }
+
+    // contract: C-WB-6
+    [Fact]
+    public async Task A_whiteboard_display_is_exported_as_the_board_color_without_any_screen_capture()
+    {
+        using var paths = new Paths();
+        var compositor = new RecordingCompositor();
+        var clipboard = new FakeClipboard();
+        var service = new ExportService(new ThrowingCapture(), compositor, paths, new Clock(), clipboard);
+
+        var copied = await service.CopyAsync(Display(), [], boardBackground: "#1f3d2b");
+        var saved = await service.SaveAsync(Display(), [], boardBackground: "#FFFFFF");
+
+        Assert.True(copied.Success, copied.Error);
+        Assert.True(saved.Success, saved.Error);
+        var image = compositor.Capture!;
+        Assert.Equal((2, 2, 8, 1d), (image.Width, image.Height, image.Stride, image.Scale));
+        Assert.All(Enumerable.Range(0, 4), pixel => Assert.Equal(new byte[] { 255, 255, 255, 255 }, image.Bgra[(pixel * 4)..(pixel * 4 + 4)]));
+        Assert.Equal(2, clipboard.Image!.Width);
+        Assert.Equal(new byte[] { 0x2B, 0x3D, 0x1F, 255 }, clipboard.Image.Bgra[..4]);
+    }
+
+    // contract: C-WB-6
+    [Fact]
+    public async Task Without_a_board_the_screen_is_still_captured()
+    {
+        using var paths = new Paths();
+        var capture = new FakeScreenCaptureService();
+        var calls = 0;
+        capture.OnCapture = () => calls++;
+        var service = new ExportService(capture, new FakeCompositor(), paths, new Clock());
+
+        await service.SaveAsync(Display(), []);
+
+        Assert.Equal(1, calls);
+    }
 }

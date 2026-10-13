@@ -244,6 +244,47 @@ public class FrozenBackgroundServiceTests
         Assert.Equal(1, log.Errors);
     }
 
+    // Roadmap Scenario 34: a display that shows the whiteboard is never captured.
+    [WpfFact]
+    public void A_whiteboard_display_leaving_or_joining_the_targets_recaptures_only_when_the_set_changes()
+    {
+        var first = new Target("first");
+        var second = new Target("second");
+        var included = new List<IFrozenBackgroundTarget> { first, second };
+        var capture = new Capture();
+        using var service = new FrozenBackgroundService(Dispatcher.CurrentDispatcher, () => included.ToArray(), capture.Run, new Log());
+        service.BeginDrawing();
+        Assert.Equal(["first", "second"], capture.Requests[0].Displays.Select(display => display.Id));
+
+        service.TargetsChanged(); // nothing changed
+        Assert.Single(capture.Requests);
+
+        included.Remove(second); // a board opened on "second"
+        service.TargetsChanged();
+        Assert.True(capture.Requests[0].Token.IsCancellationRequested);
+        Assert.Equal(["first"], capture.Requests[1].Displays.Select(display => display.Id));
+
+        included.Add(second); // the board closed again
+        service.TargetsChanged();
+        Assert.Equal(["first", "second"], capture.Requests[2].Displays.Select(display => display.Id));
+    }
+
+    [WpfFact]
+    public void When_every_display_shows_a_board_the_recapture_has_no_displays_to_capture()
+    {
+        var only = new Target("only");
+        var included = new List<IFrozenBackgroundTarget> { only };
+        var capture = new Capture();
+        using var service = new FrozenBackgroundService(Dispatcher.CurrentDispatcher, () => included.ToArray(), capture.Run, new Log());
+        service.BeginDrawing();
+
+        included.Clear();
+        service.TargetsChanged();
+
+        Assert.True(capture.Requests[0].Token.IsCancellationRequested);
+        Assert.Empty(capture.Requests[1].Displays);
+    }
+
     // contract: C-FRZ-2
     [WpfFact]
     public void Pending_background_blocks_strokes_and_text_without_overriding_dialog_suspension()

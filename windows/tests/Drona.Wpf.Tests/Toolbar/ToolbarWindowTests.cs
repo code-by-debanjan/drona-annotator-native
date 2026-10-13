@@ -184,6 +184,71 @@ public class ToolbarWindowTests
         finally { window.Close(); }
     }
 
+    // Roadmap Scenario 34: the board color button exists only while a whiteboard is visible.
+    [WpfFact]
+    public async Task The_board_color_button_and_the_clear_tooltip_follow_the_whiteboard()
+    {
+        var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var mode = new ModeController(new NoopModeEffects());
+        var board = new WhiteboardController(mode, () => ["primary"]);
+        var model = new ToolbarViewModel(new ToolController(CoreStyle.Create(Swatches.All[0], 1.0, 4, 24)), new UndoCoordinator(),
+            new DisplayCanvasStore(), mode, whiteboard: board);
+        var gate = new ToolbarGate();
+        var window = new ToolbarWindow(model, new RecordingWindowController(), display, gate,
+            new ToolOptionsController(gate), model.StyleStore, new FakeDisplayService(display));
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var colorButton = FindButtons(window).OfType<Button>().Single(button => AutomationProperties.GetName(button) == "Board color");
+            var clear = FindButtons(window).OfType<Button>().Single(button => button.Command == model.ClearAllCommand);
+            Assert.Equal(Visibility.Collapsed, colorButton.Visibility);
+            Assert.Equal("Clear all", TooltipTitle(clear));
+
+            board.Open("primary");
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Assert.Equal(Visibility.Visible, colorButton.Visibility);
+            Assert.Equal("Clear whiteboard", TooltipTitle(clear));
+            Assert.Equal("Clear whiteboard", AutomationProperties.GetName(clear));
+
+            board.Color = "#112233";
+            var fill = (System.Windows.Media.SolidColorBrush)((System.Windows.Shapes.Ellipse)colorButton.Content).Fill;
+            Assert.Equal(System.Windows.Media.Color.FromRgb(0x11, 0x22, 0x33), fill.Color);
+
+            mode.Handle(ModeEvent.Escape);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Assert.Equal(Visibility.Collapsed, colorButton.Visibility);
+            Assert.Equal("Clear all", TooltipTitle(clear));
+        }
+        finally { window.Close(); }
+    }
+
+    // Roadmap Scenario 34: the toolbar follows the whiteboard to its display.
+    [WpfFact]
+    public async Task The_toolbar_can_be_moved_to_the_whiteboards_display()
+    {
+        var primary = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1, true);
+        var second = new DisplayInfo("second", "Second", new PixelRect(1920, 0, 1920, 1080), 1, false);
+        var displays = new FakeDisplayService(primary) { Displays = [primary, second] };
+        var model = MakeViewModel();
+        var gate = new ToolbarGate();
+        var window = new ToolbarWindow(model, new RecordingWindowController(), primary, gate,
+            new ToolOptionsController(gate), model.StyleStore, displays);
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal("primary", model.ToolbarDisplayId);
+
+            window.MoveToDisplay(second);
+
+            Assert.Equal("second", model.ToolbarDisplayId);
+        }
+        finally { window.Close(); }
+    }
+
     [WpfFact]
     public async Task Explicit_keyboard_entry_focuses_controls_and_close_has_a_focus_indicator()
     {

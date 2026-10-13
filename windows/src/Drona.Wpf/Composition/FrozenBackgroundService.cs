@@ -54,6 +54,12 @@ public sealed class FrozenBackgroundService(
         if (_drawing && _enabled && !_disposed) { StartCapture(); }
     }
 
+    // The target set changed (a whiteboard opened or closed on a display): recapture only if it differs.
+    public void TargetsChanged()
+    {
+        if (_drawing && !_disposed) { ReconcileDisplays(); }
+    }
+
     private void ReconcileDisplays()
     {
         if (!_enabled) { return; }

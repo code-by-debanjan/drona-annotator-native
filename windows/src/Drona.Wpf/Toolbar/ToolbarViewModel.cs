@@ -7,6 +7,7 @@ using Drona.Core.Domain.Displays;
 using Drona.Core.Application.ToolOptions;
 using Drona.Core.Application.Settings;
 using Drona.Core.Domain.History;
+using Drona.Core.Domain.Shapes;
 using SwatchColor = Drona.Core.Domain.Style.SwatchColor;
 using ThemeMode = Drona.Core.Application.Settings.ThemeMode;
 
@@ -31,18 +32,20 @@ public sealed partial class ToolbarViewModel : ObservableObject
     private readonly IIdleTimer _idleTimer;
     private readonly IIdleTimer _messageTimer;
     private readonly ToolStyleStore _styleStore;
+    private readonly WhiteboardController? _board;
     private bool _interactionLocked;
     private bool _loadingPerDisplayUndo;
     private Func<string>? _toolbarDisplayId;
     private ExportService? _exportService;
     private Func<DisplayInfo>? _exportDisplay;
 
-    public ToolbarViewModel(ToolController tool, UndoCoordinator undo, DisplayCanvasStore store, ModeController mode, IIdleTimer? idleTimer = null, ToolStyleStore? styleStore = null, IIdleTimer? messageTimer = null)
+    public ToolbarViewModel(ToolController tool, UndoCoordinator undo, DisplayCanvasStore store, ModeController mode, IIdleTimer? idleTimer = null, ToolStyleStore? styleStore = null, IIdleTimer? messageTimer = null, WhiteboardController? whiteboard = null)
     {
         _tool = tool;
         _undo = undo;
         _store = store;
         _mode = mode;
+        _board = whiteboard;
         _idleTimer = idleTimer ?? new DispatcherIdleTimer(TimeSpan.FromMilliseconds(CollapseIdleMilliseconds));
         _idleTimer.Elapsed += (_, _) =>
         {
@@ -61,6 +64,17 @@ public sealed partial class ToolbarViewModel : ObservableObject
         _undo.Changed += (_, _) => RefreshEnableStates();
         _store.Changed += (_, _) => RefreshEnableStates();
         _mode.ModeChanged += (_, _) => OnModeChanged();
+        if (_board is not null)
+        {
+            _board.Changed += (_, _) =>
+            {
+                OnPropertyChanged(nameof(IsBoardVisible));
+                OnPropertyChanged(nameof(BoardColor));
+                RefreshEnableStates();
+            };
+            _board.Undo.Changed += (_, _) => RefreshEnableStates();
+            _board.Store.Changed += (_, _) => RefreshEnableStates();
+        }
 
         // Tool options popup: a slider edit in the popup for the CURRENTLY active tool must take
         // effect on the next shape immediately, without waiting for a tool switch.
@@ -179,11 +193,24 @@ public sealed partial class ToolbarViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsCollapsed { get; set; }
 
-    public bool CanUndo => _undo.CanUndoFor(ToolbarDisplayId);
+    // Scenario 34: while a whiteboard is visible, Undo, Redo and Clear all act on the board's own
+    // history and marks, whatever the per-display setting says.
+    private bool BoardActive => _board is { IsVisible: true };
 
-    public bool CanRedo => _undo.CanRedoFor(ToolbarDisplayId);
+    public bool IsBoardVisible => BoardActive;
 
-    public bool HasShapes => PerDisplayUndo ? _store.ShapesFor(ToolbarDisplayId).Count > 0 : _store.HasAnyShapes;
+    public string BoardColor
+    {
+        get => _board?.Color ?? WhiteboardController.DefaultColor;
+        set { if (_board is not null) { _board.Color = value; } }
+    }
+
+    public bool CanUndo => BoardActive ? _board!.Undo.CanUndoFor(_board.DisplayId!) : _undo.CanUndoFor(ToolbarDisplayId);
+
+    public bool CanRedo => BoardActive ? _board!.Undo.CanRedoFor(_board.DisplayId!) : _undo.CanRedoFor(ToolbarDisplayId);
+
+    public bool HasShapes => BoardActive ? _board!.Store.ShapesFor(_board.DisplayId!).Count > 0
+        : PerDisplayUndo ? _store.ShapesFor(ToolbarDisplayId).Count > 0 : _store.HasAnyShapes;
 
     [RelayCommand]
     private void SelectTool(Tool tool)
@@ -218,15 +245,30 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     // Shortcut path: the caller resolves the target display (pointer first, toolbar as fallback).
     // The display is ignored while per-display undo is off.
-    public void UndoOn(string displayId) => _undo.Undo(displayId);
+    public void UndoOn(string displayId)
+    {
+        if (BoardActive) { _board!.Undo.Undo(_board.DisplayId); }
+        else { _undo.Undo(displayId); }
+    }
 
-    public void RedoOn(string displayId) => _undo.Redo(displayId);
+    public void RedoOn(string displayId)
+    {
+        if (BoardActive) { _board!.Undo.Redo(_board.DisplayId); }
+        else { _undo.Redo(displayId); }
+    }
 
     public void ClearOn(string displayId)
     {
-        if (PerDisplayUndo) { _undo.Execute(new ClearDisplayCommand(_store, displayId)); }
+        if (BoardActive) { _board!.Undo.Execute(new ClearDisplayCommand(_board.Store, _board.DisplayId!)); }
+        else if (PerDisplayUndo) { _undo.Execute(new ClearDisplayCommand(_store, displayId)); }
         else { _undo.Execute(new ClearAllCommand(_store)); }
     }
+
+    // Spec 3.15: a display that shows the board is exported as the board color plus its marks, with no capture.
+    private (IReadOnlyList<Shape> Shapes, string? Board) ExportSurface(DisplayInfo display) =>
+        BoardActive && _board!.DisplayId == display.Id
+            ? (_board.Store.ShapesFor(display.Id), _board.Color)
+            : (_store.ShapesFor(display.Id), null);
 
     [RelayCommand]
     private void ToggleClickThrough() => _mode.Handle(ModeEvent.ToggleClickThrough);
@@ -313,7 +355,8 @@ public sealed partial class ToolbarViewModel : ObservableObject
         try
         {
             var display = _exportDisplay();
-            var result = await _exportService.SaveAsync(display, _store.ShapesFor(display.Id));
+            var (shapes, board) = ExportSurface(display);
+            var result = await _exportService.SaveAsync(display, shapes, boardBackground: board);
             ExportStatus = result.Success ? $"Saved: {result.Path}" : result.Cancelled ? "Export cancelled." : $"Export failed: {result.Error}";
         }
         catch (Exception exception) { ExportStatus = $"Export failed: {exception.Message}"; }
@@ -331,7 +374,8 @@ public sealed partial class ToolbarViewModel : ObservableObject
         try
         {
             var display = _exportDisplay();
-            var result = await _exportService.CopyAsync(display, _store.ShapesFor(display.Id));
+            var (shapes, board) = ExportSurface(display);
+            var result = await _exportService.CopyAsync(display, shapes, boardBackground: board);
             ExportStatus = result.Success ? ScreenshotCopiedMessage : result.Cancelled ? "Copy cancelled." : CopyFailedMessage(result.Error);
         }
         catch (Exception exception) { ExportStatus = CopyFailedMessage(exception.Message); }

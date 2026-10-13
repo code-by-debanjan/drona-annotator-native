@@ -63,43 +63,43 @@ S: 1 to 3 days. M: 4 to 7 days. L: 1 to 2 weeks. XL: 2+ weeks. Planning guesses,
 
 ## 2. Scenario Index
 
-| #   | ID     | Scenario                                                | Builds on (#)                       | Size W | Size M | Gate        |
-| --- | ------ | ------------------------------------------------------- | ----------------------------------- | ------ | ------ | ----------- |
-| 1   | SOL-1  | Repository, projects, CI, parity kit                    | none                                | M      | S      |             |
-| 2   | OVL-0  | Spike: transparent click-through overlay                | 1                                   | M      | L      | Yes         |
-| 3   | CORE-1 | Domain: shapes, style, geometry                         | 1                                   | M      | M      |             |
-| 4   | CORE-2 | History and global undo                                 | 3                                   | M      | M      |             |
-| 5   | RND-1  | Canvas with committed and live layers, Arrow tool       | 2, 3                                | L      | L      |             |
-| 6   | RND-2  | All five tools, group opacity, smoothing, text          | 5                                   | L      | L      |             |
-| 7   | DSP-1  | Display service                                         | 1                                   | M      | M      |             |
-| 8   | OVL-1  | Overlay per display, exact bounds                       | 5, 7                                | L      | M      |             |
-| 9   | CORE-3 | Mode controller and state machine                       | 4                                   | M      | S      |             |
-| 10  | TBR-1  | Toolbar window: tools, colors, actions                  | 6, 8, 9                             | L      | L      |             |
-| 11  | TBR-2  | Style controls                                          | 10                                  | M      | S      |             |
-| 12  | OVL-2  | Click-through integration and layer order               | 9, 10                               | M      | M      |             |
-| 13  | KEY-1  | Shortcut model, defaults, validation, scopes            | 3                                   | M      | S      |             |
-| 14  | KEY-2  | Global hotkey service with scoped registration          | 9, 13                               | M      | M      |             |
-| 15  | TBR-3  | Vertical layout and idle collapse                       | 10, 11                              | M      | M      |             |
-| 16  | TBR-4  | Active tool cursor indicator                            | 6, 13                               | S      | S      |             |
-| 17  | SET-1  | Persistence                                             | 10, 13                              | M      | S      |             |
-| 18  | SET-2  | Themes: System, Light, Dark                             | 10                                  | S      | S      |             |
-| 19  | SET-3  | Settings dialog and shortcut editor                     | 13, 14, 17, 18                      | L      | L      |             |
-| 20  | SET-4  | About dialog                                            | 19                                  | S      | S      |             |
-| 21  | TRY-1  | Background mode and Quick Annotate logic                | 9, 13                               | M      | S      |             |
-| 22  | TRY-2  | Tray / status item and single instance                  | 21                                  | M      | M      |             |
-| 23  | CAP-1  | Capture abstraction and export compositor               | 6                                   | M      | M      |             |
-| 24  | CAP-2  | Screen capture implementation and permission            | 23, 8                               | L      | L      |             |
-| 25  | CAP-3  | Frozen background while drawing                         | 9, 24                               | M      | M      |             |
-| 26  | DSP-2  | Monitor hot-plug                                        | 8, 10                               | M      | S      |             |
-| 27  | QA-1   | Hardening, accessibility, soak                          | 1 to 26                             | L      | L      |             |
-| 28  | PKG-1  | Packaging, signing, release                             | 27                                  | L      | XL     |             |
-| 29  | SET-5  | Launch at login                                         | 19, 22, 28                          | M      | S      |             |
-| 30  | TBR-5  | Four-color palette and custom color dialog              | 3, 10, 13, 17                       | M      | M      |             |
-| 31  | SEL-1  | Eraser: shape and pixel modes (setting)                 | 4, 6, 12, 13, 17, 19                | L      | L      |             |
-| 32  | CORE-4 | Per-display undo (setting)                              | 4, 10, 17, 19, 31                   | S      | S      |             |
-| 33  | CAP-4  | Copy screenshot to the clipboard                        | 23, 24                              | S      | S      |             |
-| 34  | WBD-1  | Whiteboard mode                                         | 4, 8, 9, 10, 12, 23, 26, 31, 32, 33 | L      | M      |             |
-| 35  | CAP-5  | Live background drawing without a full freeze (setting) | 19, 24, 25, 26, 34                  | L      | L      | Yes (spike) |
+| #   | ID     | Scenario                                                | Builds on (#)                                   | Size W | Size M | Gate        |
+| --- | ------ | ------------------------------------------------------- | ----------------------------------------------- | ------ | ------ | ----------- |
+| 1   | SOL-1  | Repository, projects, CI, parity kit                    | none                                            | M      | S      |             |
+| 2   | OVL-0  | Spike: transparent click-through overlay                | 1                                               | M      | L      | Yes         |
+| 3   | CORE-1 | Domain: shapes, style, geometry                         | 1                                               | M      | M      |             |
+| 4   | CORE-2 | History and global undo                                 | 3                                               | M      | M      |             |
+| 5   | RND-1  | Canvas with committed and live layers, Arrow tool       | 2, 3                                            | L      | L      |             |
+| 6   | RND-2  | All five tools, group opacity, smoothing, text          | 5                                               | L      | L      |             |
+| 7   | DSP-1  | Display service                                         | 1                                               | M      | M      |             |
+| 8   | OVL-1  | Overlay per display, exact bounds                       | 5, 7                                            | L      | M      |             |
+| 9   | CORE-3 | Mode controller and state machine                       | 4                                               | M      | S      |             |
+| 10  | TBR-1  | Toolbar window: tools, colors, actions                  | 6, 8, 9                                         | L      | L      |             |
+| 11  | TBR-2  | Style controls                                          | 10                                              | M      | S      |             |
+| 12  | OVL-2  | Click-through integration and layer order               | 9, 10                                           | M      | M      |             |
+| 13  | KEY-1  | Shortcut model, defaults, validation, scopes            | 3                                               | M      | S      |             |
+| 14  | KEY-2  | Global hotkey service with scoped registration          | 9, 13                                           | M      | M      |             |
+| 15  | TBR-3  | Vertical layout and idle collapse                       | 10, 11                                          | M      | M      |             |
+| 16  | TBR-4  | Active tool cursor indicator                            | 6, 13                                           | S      | S      |             |
+| 17  | SET-1  | Persistence                                             | 10, 13                                          | M      | S      |             |
+| 18  | SET-2  | Themes: System, Light, Dark                             | 10                                              | S      | S      |             |
+| 19  | SET-3  | Settings dialog and shortcut editor                     | 13, 14, 17, 18                                  | L      | L      |             |
+| 20  | SET-4  | About dialog                                            | 19                                              | S      | S      |             |
+| 21  | TRY-1  | Background mode and Quick Annotate logic                | 9, 13                                           | M      | S      |             |
+| 22  | TRY-2  | Tray / status item and single instance                  | 21                                              | M      | M      |             |
+| 23  | CAP-1  | Capture abstraction and export compositor               | 6                                               | M      | M      |             |
+| 24  | CAP-2  | Screen capture implementation and permission            | 23, 8                                           | L      | L      |             |
+| 25  | CAP-3  | Frozen background while drawing                         | 9, 24                                           | M      | M      |             |
+| 26  | DSP-2  | Monitor hot-plug                                        | 8, 10                                           | M      | S      |             |
+| 27  | QA-1   | Hardening, accessibility, soak                          | 1 to 26                                         | L      | L      |             |
+| 28  | PKG-1  | Packaging, signing, release                             | 27                                              | L      | XL     |             |
+| 29  | SET-5  | Launch at login                                         | 19, 22, 28                                      | M      | S      |             |
+| 30  | TBR-5  | Four-color palette and custom color dialog              | 3, 10, 13, 17                                   | M      | M      |             |
+| 31  | SEL-1  | Eraser: shape and pixel modes (setting)                 | 4, 6, 12, 13, 17, 19                            | L      | L      |             |
+| 32  | CORE-4 | Per-display undo (setting)                              | 4, 10, 17, 19, 31                               | S      | S      |             |
+| 33  | CAP-4  | Copy screenshot to the clipboard                        | 23, 24                                          | S      | S      |             |
+| 34  | WBD-1  | Whiteboard mode (Settings section, board color)         | 4, 8, 9, 10, 12, 17, 19, 23, 26, 30, 31, 32, 33 | L      | M      |             |
+| 35  | CAP-5  | Live background drawing without a full freeze (setting) | 19, 24, 25, 26, 34                              | L      | L      | Yes (spike) |
 
 Scenario 2's macOS block is done first, in Phase 0, once a Mac and an Apple Developer Program membership exist (currently planned for next year); every other macOS block follows it in Phase 2.
 
@@ -2379,90 +2379,92 @@ func capsule(_ s: ErasedSegment) -> CGPath {
 
 ### Scenario 34 · Whiteboard mode
 
-**ID:** `WBD-1` · **Module:** WBD · **Size:** W: L / M: M · **Builds on:** Scenarios 4, 8, 9, 10, 12, 23, 26, 31, 32, 33
+**ID:** `WBD-1` · **Module:** WBD · **Size:** W: L / M: M · **Builds on:** Scenarios 4, 8, 9, 10, 12, 17, 19, 23, 26, 30, 31, 32, 33
 
-**Goal:** A **Whiteboard** toolbar button that lets the user pick a display and replaces that display's screen with a blank white board to draw on (Spec 3.15, rules `C-WB-1` to `C-WB-6`). Final-feature-set scenario.
+**Status (2026-10-13): Windows implemented (automated checks only); macOS deferred. PO override of the entry point.** The original plan (a **Whiteboard** toolbar button with a chooser panel inside the toolbar) is **replaced**: the whiteboard is a **separate section of Settings**, and the board color can be changed. The behavior rules `C-WB-1` to `C-WB-6` are unchanged. Remaining gates: the hands-on checks of section 7 (multiple monitors with mixed scaling, real unplugging, screenshot pasted into other apps); they were not run.
+
+**Goal:** A **Whiteboard** section in Settings where the user picks a display from a dropdown and presses **Open board**. That display's screen is replaced by a blank board (white by default, any color the user chooses) to draw on, and the toolbar comes along to that display (Spec 3.15, rules `C-WB-1` to `C-WB-6`). Final-feature-set scenario.
+
+**User flow:** Settings (gear or tray) → **Whiteboard** → choose a display in the dropdown → **Open board** → Settings closes and the board is open on that display with the toolbar on it. A **Board color** control (a native color dialog, four presets and a live preview) sits in the same section, and a **Board color** button appears in the toolbar while a board is shown, so the color can be changed while drawing.
 
 **Acceptance (both apps):**
 
-- **Given** the toolbar in a Drawing state, **then** a **Whiteboard** button is in the mode group. **When** it is clicked with two or more displays, **then** a chooser lists every connected display by its friendly name (with "Primary" and "Toolbar is here" hints); **when** the user picks one, **then** a whiteboard opens on **that display only** (`C-WB-1`). With one display the board opens at once.
-- **Given** a board is open, **then** the button shows the active (amber) state; clicking it opens the same chooser with the current display checked and a **Close whiteboard** item; choosing another display **moves** the board there (only one board exists at a time, `C-WB-2`).
-- **Given** a board, **then** it is an opaque white surface exactly covering that display's overlay, beneath the marks; no screen capture, frozen background or live background runs for that display; other displays keep their mode.
-- **Given** marks drawn on the board, **then** they belong to the board, not to the screen layer. **While a board is open** Undo, Redo and Clear all act on **the board's own history** (depth 200) regardless of the per-display setting (`C-WB-3`). Eraser, if enabled, supports both shape and pixel modes on board shapes, with pixel cutouts revealing the white board.
-- **Given** the user toggles click-through (the eye), **then** the board is **hidden** (content kept) so the screen is usable, and returns when drawing resumes. **Given** Esc, Hide toolbar or Quick Annotate off (Background), **then** the board is **closed**; opening a board on that display again in the same session restores its marks (`C-WB-4`). Nothing is ever saved to disk.
-- **Given** the board's display is unplugged, **then** the board closes with a message and its marks return when the display returns (`C-WB-5`); the toolbar moves to the primary display as before.
-- **Given** Save or Copy screenshot while a board is open on a display, **then** the image for that display is the white board plus its marks, with no screen capture and no permission needed (`C-WB-6`).
-- **Given** Quick Drawing (no toolbar), **then** no board can be opened.
-- **Given** a restart, **then** no board exists (session only).
+- **Given** Settings, **then** a **Whiteboard** section follows **Drawing** in the navigation. It has a **Display** dropdown listing every connected display by its friendly name, with "Primary" and (with two or more displays) "Toolbar is here" hints; an **Open board** button; a **Close board** button shown only while a board is open; and the board color control. The dropdown starts on the board's display, else the toolbar's display.
+- **Given** a display chosen and **Open board** pressed, **then** a whiteboard opens on **that display only** (`C-WB-1`), Settings closes, the app is in `Drawing` (it enters `Drawing` first if it was in Background, Quick Drawing or click-through) and the toolbar moves to the board's display. A chosen display that was unplugged meanwhile gives a message, refreshes the list and opens nothing.
+- **Given** a board is open, **when** another display is chosen and **Open board** is pressed, **then** the board **moves** there (only one board exists at a time, `C-WB-2`).
+- **Given** a board, **then** it is an opaque surface of the **board color** exactly covering that display's overlay, beneath the marks; no screen capture, frozen background or live background runs for that display (and none is started for it when it was the only display); other displays keep their mode.
+- **Given** the board color, **when** the user presses **Choose color...** (native dialog), a preset, or the toolbar's **Board color** button, **then** the open board changes color at once. The color is saved as `boardColor` (default `#FFFFFF`; an invalid stored value falls back to white) and is kept across restarts; the **marks are never saved**.
+- **Given** marks drawn on the board, **then** they belong to the board, not to the screen layer. **While a board is visible** Undo, Redo and Clear all act on **the board's own history** (depth 200 per display) regardless of the per-display setting (`C-WB-3`). Eraser, if enabled, supports both shape and pixel modes on board shapes, with pixel cutouts revealing the board color. The Clear all tooltip reads "Clear whiteboard".
+- **Given** the user toggles click-through (the eye), **then** the board is **hidden** (content kept) so the screen is usable, and returns when drawing resumes. **Given** Esc, Hide toolbar or Quick Annotate off (Background), **then** the board is **closed**; opening a board on that display again in the same session restores its marks (`C-WB-4`).
+- **Given** the board's display is unplugged, **then** the board closes with message M15 (shown in the toolbar status) and its marks return when the display returns (`C-WB-5`); the toolbar moves to the primary display as before.
+- **Given** Save or Copy screenshot while a board is shown on the display being exported, **then** the image is the board color plus its marks, with no screen capture and no permission needed (`C-WB-6`).
+- **Given** a restart, **then** no board exists (session only); only the board color persists.
 
-**Vector** (`whiteboard.json`, excerpt; each step lists the expected state after it):
+**Vector** (`shared/test-vectors/whiteboard.json`, excerpt; `after` is a list parallel to `steps`, each entry only lists the keys it checks):
 
 ```json
 {
+  "name": "settings-opened whiteboard: open, draw, click-through, close, reopen, move, unplug, hide toolbar",
+  "displays": ["A", "B"],
   "steps": [
-    {
-      "op": "open",
-      "display": "B",
-      "after": { "board": "B", "visible": true, "mode": "Drawing" }
-    },
-    {
-      "op": "commit",
-      "display": "B",
-      "id": "w1",
-      "after": { "boardShapes": { "B": ["w1"] }, "screenShapes": { "B": [] } }
-    },
-    {
-      "op": "toggleClickThrough",
-      "after": {
-        "board": "B",
-        "visible": false,
-        "mode": "ClickThroughWithToolbar"
-      }
-    },
-    {
-      "op": "toggleClickThrough",
-      "after": { "board": "B", "visible": true, "mode": "Drawing" }
-    },
-    { "op": "escape", "after": { "board": null, "mode": "Background" } },
-    {
-      "op": "open",
-      "display": "B",
-      "after": { "board": "B", "visible": true, "boardShapes": { "B": ["w1"] } }
-    },
-    { "op": "open", "display": "A", "after": { "board": "A", "visible": true } }
+    { "op": "open", "display": "B" },
+    { "op": "commit", "display": "B", "id": "w1" },
+    { "op": "toggleClickThrough" },
+    { "op": "toggleClickThrough" },
+    { "op": "escape" },
+    { "op": "open", "display": "B" },
+    { "op": "open", "display": "A" },
+    { "op": "removeDisplay", "display": "A" }
+  ],
+  "after": [
+    { "board": "B", "visible": true, "mode": "Drawing" },
+    { "boardShapes": { "B": ["w1"] }, "screenShapes": { "B": [] } },
+    { "board": "B", "visible": false, "mode": "ClickThroughWithToolbar" },
+    { "board": "B", "visible": true, "mode": "Drawing" },
+    { "board": null, "visible": false, "mode": "Background" },
+    { "board": "B", "visible": true, "boardShapes": { "B": ["w1"] } },
+    { "board": "A", "visible": true },
+    { "board": null, "visible": false }
   ]
 }
 ```
 
+The file also has `open` of an unknown display (nothing happens), `commit`/`undo`/`redo` that go to the board only while it is visible, `hideToolbar` and `quickAnnotate` (the board closes; opening from Quick Drawing enters `Drawing`), `removeDisplay`/`addDisplay` (the marks return), and a `color` sequence (`#1f3d2b` is stored as `#1F3D2B`, an invalid value is ignored, the color survives close and reopen).
+
 #### Windows (WPF)
 
-**Touches:** `Drona.Core/Domain/Boards/WhiteboardState.cs`, `Drona.Core/Application/HistoryRouter.cs`, `ModeController`/`IModeEffects` (extend), `DisplayCanvasStore` (board surfaces), `Drona.Wpf/Overlay/WhiteboardLayer.cs`, `OverlayWindow.xaml` (second shape host), `FrozenBackgroundService` (skip), `Drona.Wpf/Toolbar/Controls/WhiteboardButton.xaml`, `DisplayChooserPanel.xaml`, `ExportService` (board path).
+**Touches:** `Drona.Core/Application/WhiteboardController.cs`, `Drona.Core/Application/Export/ExportService.cs`, `Drona.Core/Application/Settings/AppSettings.cs` (`boardColor`), `Drona.Wpf/Overlay/WhiteboardLayer.cs`, `OverlayWindow`/`OverlayWindowFactory` (second canvas), `Drona.Wpf/Composition/FrozenBackgroundService.cs`, `SettingsBinding.cs`, `Drona.Wpf/Toolbar` (`ToolbarViewModel`, `ToolbarWindow`, `ToolbarIcons`), `Drona.Wpf/Settings` (`WhiteboardSettingsViewModel`, `SettingsWindow.xaml`, `SettingsDialogService`, `NativeColorPicker`, `HexBrushConverter`), `App.xaml.cs`.
 
-**Implementation plan:**
+**What was built:**
 
-1. Core: `WhiteboardState { string? DisplayId; bool Visible; }` inside `AppState`. `DisplayCanvasStore` holds, per display id, a **screen** shape list and a **board** shape list. A board has its own `UndoCoordinator` per display (depth 200).
-2. `HistoryRouter` decides which coordinator the Undo, Redo and Clear commands use: the open and visible board's coordinator if there is one, else the screen coordinator (global or per-display, Scenario 32). Toolbar enable states and shortcuts both go through it.
-3. `ModeController`: add the rules of `C-WB-4` through `IModeEffects.SetWhiteboardVisible(displayId, visible)`: visible in `Drawing` only; hidden in `ClickThroughWithToolbar`; closed on the way to `Background`. `whiteboard.json` drives a runner test, plus an `Open` request that is ignored in `QuickDrawing` and `Background`.
-4. Overlay: each `OverlayWindow` has **two** `ShapeVisualHost` elements (screen and board) and a `WhiteboardLayer` (a solid `#FFFFFF` rectangle from `tokens.json`, `board.background`); toggling visibility swaps them instantly with no rebuild. `FrozenBackgroundService` skips the board display and releases its bitmap if the board opens after the capture. The input gate treats a board display as always ready.
-5. Toolbar: `WhiteboardButton` (icon `edit_square`) in the mode group; `DisplayChooserPanel` is shown **inside the toolbar window** (no separate popup window), listing `IDisplayService.GetDisplays()` by friendly name. This chooser is distinct from Scenario 30's native color dialog.
-6. Hot-plug (Scenario 26): on removal of the board's display call `Close(keepContent: true)` and show M15; the board store entry is never deleted.
-7. Export (Scenario 23 and 33): `ExportService.ComposeAsync(display)` checks the board state; for a board display it skips capture and the compositor fills white, then draws the board's shapes.
-8. Tests: the runner for `whiteboard.json`; `HistoryRouter` (board versus screen, per-display on and off); export golden image of a board; hot-plug; tags `C-WB-1` to `C-WB-6`.
-9. Hands-on (two monitors, mixed DPI): open on the second display, draw, click Done, resume, Esc, reopen; unplug the board's display; copy a board screenshot.
+1. Core: `WhiteboardController(ModeController, connected display ids)` owns the state: `DisplayId` (the display the board is open on), `IsVisible` (open and mode `Drawing`), `Color` (a `#RRGGBB` value, default `#FFFFFF`; invalid values are ignored), and its **own** `DisplayCanvasStore` (board marks) and `UndoCoordinator` in per-display mode (one history of depth 200 per display, kept across close and reopen). `Open(displayId)` refuses an unknown display, opens or **moves** the board, and brings the app into `Drawing` (`ShowToolbar` from Background or Quick Drawing, `ToggleClickThrough` from click-through). It listens to `ModeController.ModeChanged`: Background or Quick Drawing **close** the board, click-through leaves it open but not visible. `DisplaysChanged()` closes a board whose display disappeared and raises `ClosedForRemovedDisplay`. The marks and the color survive a close.
+2. Routing: `ToolbarViewModel` takes the controller. While the board is visible, Undo, Redo, Clear all (a `ClearDisplayCommand` on the board), the enable states, `HasShapes` and the screenshots use the board's history, store and display, whatever the per-display setting says. This replaces the planned separate `HistoryRouter` class.
+3. Overlay: each `OverlayWindow` built with a board factory holds a **second `AnnotationCanvas`** (bound to the board store and history) and a `WhiteboardLayer` (a `Border` painted with the board color), above the screen canvas. `SetBoard(shown, color)` and `SetAnnotationsVisible(visible)` decide the surfaces: the board layer and canvas are shown only when both are true; otherwise the screen canvas is shown (or everything is hidden in click-through). Toggling swaps visibility with no rebuild.
+4. Frozen background: the capture targets exclude the board's display (`App.xaml.cs` filters on `WhiteboardController.DisplayId`, set as soon as the board is armed, so no capture is made for it); when a board opens or closes, `FrozenBackgroundService.TargetsChanged()` recaptures only if the target set changed, and the board display's frozen bitmap is released and its pending state cleared (input never waits for it).
+5. Settings: `WhiteboardSettingsViewModel` and a **Whiteboard** tab after Drawing (a `ComboBox` of displays, **Open board**, **Close board**, **Choose color...** with the native Windows color dialog returning `#RRGGBB`, four presets (White, Cream, Chalkboard, Black) and a live preview). After a successful open the app moves the toolbar to the board's display (`ToolbarWindow.MoveToDisplay`, placed in physical pixels) and closes Settings. The toolbar shows a **Board color** button (a color dot) only while a board is visible; it opens the same native dialog.
+6. Persistence: `AppSettings.BoardColor` (`boardColor` in `settings.json`, the schema, default `#FFFFFF`, normalized to upper case, invalid values fall back to white); `SettingsBinding` loads it at start and saves changes. Marks are never saved.
+7. Hot-plug (Scenario 26): `ReconcileAndReorder` calls `DisplaysChanged()` before reconciling the overlays; on removal the board closes, M15 is shown in the toolbar status, the marks stay in the board store, and the Settings dropdown is refreshed.
+8. Export (Scenarios 23 and 33): `SaveAsync`/`CopyAsync` take an optional `boardBackground`; with it, `ExportService` builds an opaque solid image of the display's physical size and skips the capture service entirely, then the compositor draws the board's shapes over it. `ToolbarViewModel` passes it when the board is visible on the display being exported.
+9. Tests: `whiteboard.json` runner and `WhiteboardController` tests; export from a board display (no capture, color and marks); `boardColor` default, normalization and round trip; `WhiteboardSettingsViewModel`; the Settings Whiteboard tab (dropdown, Open board, Close board, color); `ToolbarViewModel` board routing and screenshots; overlay surface rules and a **pixel-level rendering test** (board color opaque, board marks drawn, screen marks hidden, then restored); `FrozenBackgroundService.TargetsChanged`; toolbar board color button, "Clear whiteboard" tooltip and `MoveToDisplay`; tags `C-WB-1` to `C-WB-6`.
+10. Hands-on (still open): two monitors with mixed scaling; open from Settings on the second display, draw, click the eye and resume, Esc, reopen, move to another display; change the board color from Settings and from the toolbar; unplug the board's display; copy and save a board screenshot and paste it elsewhere; a board on the only display.
+
+**Differences from the original plan (all deliberate):** the entry point is Settings, not a toolbar button, so there is no `WhiteboardButton` or `DisplayChooserPanel` and no chooser inside the toolbar window; opening from Background, Quick Drawing or click-through starts `Drawing` instead of being ignored there; the board color is configurable (the original plan fixed it to white, and `tokens.json` `board.background` is now only the default); there is no `WhiteboardState` record, `HistoryRouter` class or `IModeEffects.SetWhiteboardVisible` (the controller and the app composition do this); the board uses a second canvas instead of a second `ShapeVisualHost` inside one canvas.
 
 #### macOS (Swift)
 
-**Touches:** same Core files; `DronaAnnotator/Overlay/WhiteboardView.swift`, `OverlayPanel` (second layer group), `DronaAnnotator/Toolbar`, `ExportService`.
+**Status:** deferred, no Mac code exists. The Windows entry point (a Settings section) is the plan to port; the toolbar-button chooser described in earlier drafts is not.
+
+**Touches:** same Core files; `DronaAnnotator/Overlay/WhiteboardView.swift`, `OverlayPanel` (second layer group), `DronaAnnotator/Settings` (Whiteboard section), `DronaAnnotator/Toolbar` (board color button), `ExportService`.
 
 **Implementation plan:**
 
-1. Same state, router, vectors and tests.
-2. `WhiteboardView`: a layer-backed `NSView` with a white `backgroundColor` below the canvas; two committed-layer groups per overlay (screen and board) toggled with `isHidden`.
-3. Chooser inside `ToolbarView` (SwiftUI list), display names from `NSScreen.localizedName`.
+1. Same controller, vectors and tests (`whiteboard.json` is shared).
+2. `WhiteboardView`: a layer-backed `NSView` whose `backgroundColor` is the board color, below the canvas; two committed-layer groups per overlay (screen and board) toggled with `isHidden`.
+3. Settings Whiteboard section (SwiftUI): a `Picker` of displays (names from `NSScreen.localizedName`, same hints), **Open board**, **Close board**, and `NSColorPanel` or a SwiftUI `ColorPicker` for the board color with the same presets; store `boardColor` as `#RRGGBB`. After opening, move the toolbar panel to the board's screen and close Settings.
 4. Skip capture for a board display (no Screen Recording needed for a board-only screenshot).
 5. Hands-on: Spaces and full-screen apps, notch display, unplugging the board's display.
 
-**Do not proceed until:** `whiteboard.json` passes, the board's history is separate from the screen's, and a board screenshot needs no capture.
+**Do not proceed until:** `whiteboard.json` passes, the board's history is separate from the screen's, a board screenshot needs no capture, and the board color changes and persists.
 
 **Done when:** every acceptance item above passes and the Definition of Done in section 1.3 is ticked.
 
@@ -2615,29 +2617,29 @@ Scenario 28 produces v1.0 from Scenarios 1 to 27. Scenarios 29 to 35 are the **l
 
 **Scenarios that need hands-on verification**
 
-| Scenario  | What a human must check                                                                                                                                            | Hardware                                           |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
-| 2 OVL-0   | Click-through on every monitor; coverage; toggling; hotkey from another app; Windows screen-share flicker; macOS Spaces, full-screen apps, first click, TestFlight | Full lab                                           |
-| 7 DSP-1   | Id stability after re-plugging                                                                                                                                     | 2+ monitors                                        |
-| 8 OVL-1   | Exact bounds and pointer alignment                                                                                                                                 | Mixed scaling                                      |
-| 10 TBR-1  | Toolbar clickable in click-through; drag across monitors                                                                                                           | 2 monitors                                         |
-| 12 OVL-2  | Layer order after taskbar, Start menu, Space changes; text-edit focus                                                                                              | 2+ monitors                                        |
-| 14 KEY-2  | Hotkeys in other apps; scoping; no leaked registrations                                                                                                            | Another app with text input                        |
-| 15 TBR-3  | Layout and collapse look                                                                                                                                           | Any                                                |
-| 19 SET-3  | Keyboard-only pass                                                                                                                                                 | Any                                                |
-| 22 TRY-2  | Tray or status icon, Alt+Tab or Cmd+Tab, second launch                                                                                                             | Any                                                |
-| 24 CAP-2  | Capture content, timing, screen-share flicker                                                                                                                      | GPUs, call setup                                   |
-| 25 CAP-3  | Video freeze, user impression of the freeze, memory release                                                                                                        | Video apps                                         |
-| 26 DSP-2  | Plug and unplug cycles                                                                                                                                             | Real monitors                                      |
-| 27 QA-1   | The whole checklist                                                                                                                                                | Full lab                                           |
-| 28 PKG-1  | Clean-machine installs                                                                                                                                             | VMs, clean Macs                                    |
-| 29 SET-5  | Sign-out and sign-in start in Background; disable in the OS startup settings and reopen Settings; uninstall leaves no entry                                        | Windows 10 and 11 (packaged and unpackaged); a Mac |
-| 30 TBR-5  | Four swatches; native dialog on double-click; confirm/cancel, focus, shortcuts and restart on mixed-scaling displays                                               | 2 monitors                                         |
-| 31 SEL-1  | Eraser right-click modes/checks; topmost shape deletion; continuous transparent pixel trails; Undo/Redo; Off-setting shortcut scopes and exports                   | 2 monitors, another app with text input            |
-| 32 CORE-4 | Undo with the pointer on each display; toolbar buttons from each display; unplug and replug                                                                        | 2 monitors                                         |
-| 33 CAP-4  | Paste into at least three apps; clipboard locked by another app                                                                                                    | Any                                                |
-| 34 WBD-1  | Open on each display; Done and resume; Esc and reopen; unplug the board's display; screenshot of a board                                                           | 2+ monitors, mixed scaling                         |
-| 35 CAP-5  | Video visible and not frozen; marks visible to a screen-share viewer (Windows); ink latency; energy use                                                            | GPUs, call setup, video apps                       |
+| Scenario  | What a human must check                                                                                                                                                                    | Hardware                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| 2 OVL-0   | Click-through on every monitor; coverage; toggling; hotkey from another app; Windows screen-share flicker; macOS Spaces, full-screen apps, first click, TestFlight                         | Full lab                                           |
+| 7 DSP-1   | Id stability after re-plugging                                                                                                                                                             | 2+ monitors                                        |
+| 8 OVL-1   | Exact bounds and pointer alignment                                                                                                                                                         | Mixed scaling                                      |
+| 10 TBR-1  | Toolbar clickable in click-through; drag across monitors                                                                                                                                   | 2 monitors                                         |
+| 12 OVL-2  | Layer order after taskbar, Start menu, Space changes; text-edit focus                                                                                                                      | 2+ monitors                                        |
+| 14 KEY-2  | Hotkeys in other apps; scoping; no leaked registrations                                                                                                                                    | Another app with text input                        |
+| 15 TBR-3  | Layout and collapse look                                                                                                                                                                   | Any                                                |
+| 19 SET-3  | Keyboard-only pass                                                                                                                                                                         | Any                                                |
+| 22 TRY-2  | Tray or status icon, Alt+Tab or Cmd+Tab, second launch                                                                                                                                     | Any                                                |
+| 24 CAP-2  | Capture content, timing, screen-share flicker                                                                                                                                              | GPUs, call setup                                   |
+| 25 CAP-3  | Video freeze, user impression of the freeze, memory release                                                                                                                                | Video apps                                         |
+| 26 DSP-2  | Plug and unplug cycles                                                                                                                                                                     | Real monitors                                      |
+| 27 QA-1   | The whole checklist                                                                                                                                                                        | Full lab                                           |
+| 28 PKG-1  | Clean-machine installs                                                                                                                                                                     | VMs, clean Macs                                    |
+| 29 SET-5  | Sign-out and sign-in start in Background; disable in the OS startup settings and reopen Settings; uninstall leaves no entry                                                                | Windows 10 and 11 (packaged and unpackaged); a Mac |
+| 30 TBR-5  | Four swatches; native dialog on double-click; confirm/cancel, focus, shortcuts and restart on mixed-scaling displays                                                                       | 2 monitors                                         |
+| 31 SEL-1  | Eraser right-click modes/checks; topmost shape deletion; continuous transparent pixel trails; Undo/Redo; Off-setting shortcut scopes and exports                                           | 2 monitors, another app with text input            |
+| 32 CORE-4 | Undo with the pointer on each display; toolbar buttons from each display; unplug and replug                                                                                                | 2 monitors                                         |
+| 33 CAP-4  | Paste into at least three apps; clipboard locked by another app                                                                                                                            | Any                                                |
+| 34 WBD-1  | Open from Settings on each display; the toolbar follows; Done and resume; Esc and reopen; change the board color (Settings and toolbar); unplug the board's display; screenshot of a board | 2+ monitors, mixed scaling                         |
+| 35 CAP-5  | Video visible and not frozen; marks visible to a screen-share viewer (Windows); ink latency; energy use                                                                                    | GPUs, call setup, video apps                       |
 
 ---
 
@@ -2714,15 +2716,15 @@ The scenarios above are in build order. This table groups them by module.
 
 The former backlog is closed. Seven items were accepted and are now Scenarios 29 to 35; every other backlog item was removed and is not planned.
 
-| Scenario  | Feature                                       | Form in the app                             |
-| --------- | --------------------------------------------- | ------------------------------------------- |
-| 29 SET-5  | Launch at login                               | Switch in Settings > General (default Off)  |
-| 30 TBR-5  | Four-color palette and custom color dialog    | Double-click any of four swatches           |
-| 31 SEL-1  | Eraser: shape and pixel modes                 | Drawing setting (Off); E; right-click modes |
-| 32 CORE-4 | Per-display undo                              | Setting in Settings > Drawing (default Off) |
-| 33 CAP-4  | Copy screenshot to the clipboard              | Toolbar button                              |
-| 34 WBD-1  | Whiteboard mode                               | Toolbar button with a display chooser       |
-| 35 CAP-5  | Live background drawing without a full freeze | Setting in Settings > Drawing (default Off) |
+| Scenario  | Feature                                       | Form in the app                                    |
+| --------- | --------------------------------------------- | -------------------------------------------------- |
+| 29 SET-5  | Launch at login                               | Switch in Settings > General (default Off)         |
+| 30 TBR-5  | Four-color palette and custom color dialog    | Double-click any of four swatches                  |
+| 31 SEL-1  | Eraser: shape and pixel modes                 | Drawing setting (Off); E; right-click modes        |
+| 32 CORE-4 | Per-display undo                              | Setting in Settings > Drawing (default Off)        |
+| 33 CAP-4  | Copy screenshot to the clipboard              | Toolbar button                                     |
+| 34 WBD-1  | Whiteboard mode                               | Settings > Whiteboard (display, Open board, color) |
+| 35 CAP-5  | Live background drawing without a full freeze | Setting in Settings > Drawing (default Off)        |
 
 **Once Scenario 35 is done, there is no further feature development.** After the final release gate, work is limited to bug fixes, store and OS-compatibility requirements, and security updates. A new feature request needs a new product decision and a new roadmap version.
 
@@ -2730,7 +2732,7 @@ The former backlog is closed. Seven items were accepted and are now Scenarios 29
 
 ## 9. Revision History
 
-**2026-10-13 scenario revisions:** Scenario 30 is **Four-color palette and custom color dialog**: four fixed swatches and a native dialog on double-click, replacing the ninth-cell/custom-panel plan. Scenario 31 is **Eraser: shape and pixel modes (setting)**: `E`, an exclusive checked right-click menu, whole-shape deletion and transparent 20-DIP pixel erasing with Undo, replacing Select/move/delete UI. Windows sections describe implemented behavior and remaining verification gaps; Mac sections are revised deferred port plans. Related index, verification, module, scope and dependent-scenario references updated. Existing IDs retained; this documentation change does not certify incomplete acceptance or implement Mac code.
+**2026-10-13 Scenario 34 override:** the whiteboard is opened from a **Settings > Whiteboard** section (display dropdown, **Open board**, **Close board**) instead of a toolbar button with a chooser panel, the toolbar follows the board to its display, and the **board color is configurable** (native color dialog, presets, and a toolbar **Board color** button while a board is shown; stored as `boardColor`). Rules `C-WB-1` to `C-WB-6` are unchanged. The Scenario 34 Windows section now describes what was built and how it differs from the original plan; Spec 3.5, 3.10, 3.11 and 3.15 were updated to match. macOS stays a deferred port plan. Automated checks only; the hands-on checks on several monitors are still open.\n\n**2026-10-13 scenario revisions:** Scenario 30 is **Four-color palette and custom color dialog**: four fixed swatches and a native dialog on double-click, replacing the ninth-cell/custom-panel plan. Scenario 31 is **Eraser: shape and pixel modes (setting)**: `E`, an exclusive checked right-click menu, whole-shape deletion and transparent 20-DIP pixel erasing with Undo, replacing Select/move/delete UI. Windows sections describe implemented behavior and remaining verification gaps; Mac sections are revised deferred port plans. Related index, verification, module, scope and dependent-scenario references updated. Existing IDs retained; this documentation change does not certify incomplete acceptance or implement Mac code.
 
 **2026-10-13 macOS plan update (Scenarios 30 and 31):** the macOS (Swift) plans were refined and mirrored into `DRONA_ANNOTATOR_TECH_SPEC.md` v0.3 (sections 3.2, 3.2a, 3.14, 6.4.13, 6.4.14). Scenario 30: added the `Hsv` port so the `hsvRoundTrip` vector passes, `clickCount == 2` and `acceptsFirstMouse` details for the swatch control, idempotent `present`, accessory-app panel setup (`hidesOnDeactivate = false`, `canJoinAllSpaces`, dialog level, activation), counted hotkey-suspension tokens, and lifecycle sketches. Scenario 31: `E` is `kVK_ANSI_E`, the pixel-gesture command is recorded as already applied, and the mask approach is now a two-candidate spike (vector `CAShapeLayer` mask preferred; bitmap mask as fallback) because screen-sized bitmap masks conflict with decision D14 and the macOS memory budget. Contract rules `C-COL-4` to `C-COL-6` are new and `C-ERA-1` to `C-ERA-8` replace `C-SEL-1` to `C-SEL-5`. No Mac code exists or was run.
 

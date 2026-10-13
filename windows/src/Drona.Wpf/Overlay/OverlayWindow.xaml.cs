@@ -18,15 +18,20 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost, IFr
     private readonly AnnotationCanvas _canvas;
     private readonly FrozenBackgroundLayer _frozenBackground = new();
     private readonly CursorIndicator? _cursorIndicator;
+    private readonly WhiteboardLayer _boardLayer = new();
+    private readonly AnnotationCanvas? _boardCanvas;
     private readonly DispatcherTimer _clickThroughKeepAlive;
     private DisplayInfo _display;
     private bool _clickThroughEnabled;
+    private bool _annotationsVisible = true;
+    private bool _boardShown;
     private nint _previousForegroundWindow;
 
     // Takes a canvas factory (not a pre-built canvas) so the AnnotationCanvas can receive this
     // window itself as its ITextInputHost (Scenario 12/OVL-2) without a construction-order cycle.
+    // boardCanvasFactory (Scenario 34) builds the second canvas that draws on the whiteboard.
     public OverlayWindow(DisplayInfo display, IWindowController controller, Func<ITextInputHost, AnnotationCanvas> canvasFactory,
-        ToolController? tool = null, ShortcutMap? shortcuts = null)
+        ToolController? tool = null, ShortcutMap? shortcuts = null, Func<ITextInputHost, AnnotationCanvas>? boardCanvasFactory = null)
     {
         InitializeComponent();
         _controller = controller;
@@ -34,6 +39,13 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost, IFr
         _canvas = canvasFactory(this);
         RootGrid.Children.Add(_frozenBackground);
         RootGrid.Children.Add(_canvas);
+        if (boardCanvasFactory is not null)
+        {
+            _boardCanvas = boardCanvasFactory(this);
+            _boardCanvas.Visibility = Visibility.Collapsed;
+            RootGrid.Children.Add(_boardLayer);
+            RootGrid.Children.Add(_boardCanvas);
+        }
 
         if (tool is not null && shortcuts is not null)
         {
@@ -60,6 +72,7 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost, IFr
             _clickThroughKeepAlive.Stop();
             _frozenBackground.Source = null;
             _canvas.Detach();
+            _boardCanvas?.Detach();
         };
     }
 
@@ -67,8 +80,17 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost, IFr
 
     public DisplayInfo Display => _display;
     public bool HasFrozenBackground => _frozenBackground.Source is not null;
+    public bool IsBoardShown => _boardShown && _annotationsVisible;
     public void SetFrozenBackground(System.Windows.Media.Imaging.BitmapSource? image) => _frozenBackground.Source = image;
     public void SetBackgroundPending(bool pending) => _canvas.IsBackgroundPending = pending;
+
+    // Scenario 34: shows the opaque board and its own canvas in place of the screen marks, or restores the screen marks.
+    public void SetBoard(bool shown, string colorHex)
+    {
+        _boardShown = shown && _boardCanvas is not null;
+        _boardLayer.SetColor(colorHex);
+        ApplySurfaces();
+    }
 
     public void UpdateDisplay(DisplayInfo display)
     {
@@ -97,9 +119,21 @@ public partial class OverlayWindow : Window, IOverlayWindow, ITextInputHost, IFr
         }
     }
 
-    // Toolbar "Hide annotations" (eye) toggle: hides the drawn marks themselves.
-    public void SetAnnotationsVisible(bool visible) =>
-        _canvas.Visibility = visible ? Visibility.Visible : Visibility.Hidden;
+    // Toolbar "Hide annotations" (eye) toggle: hides the drawn marks themselves. The board is hidden
+    // with them (content kept) and returns when drawing resumes.
+    public void SetAnnotationsVisible(bool visible)
+    {
+        _annotationsVisible = visible;
+        ApplySurfaces();
+    }
+
+    private void ApplySurfaces()
+    {
+        var board = _boardShown && _annotationsVisible;
+        _canvas.Visibility = _annotationsVisible && !board ? Visibility.Visible : Visibility.Hidden;
+        _boardLayer.Visibility = board ? Visibility.Visible : Visibility.Collapsed;
+        if (_boardCanvas is not null) { _boardCanvas.Visibility = board ? Visibility.Visible : Visibility.Collapsed; }
+    }
 
     // Spec 3.1/Roadmap Scenario 12: a click-through overlay can't normally receive keyboard focus;
     // briefly make it activatable while a text box is open, and hand focus back to whatever had it

@@ -17,12 +17,14 @@ public partial class SettingsWindow : Window
     private readonly nint _previousForeground;
 
     public SettingsWindow(ToolbarViewModel toolbar, ShortcutEditorViewModel shortcuts, Window owner,
-        IWindowController controller, IDisplayService displays, AboutViewModel? about = null, IStartupService? startup = null)
+        IWindowController controller, IDisplayService displays, AboutViewModel? about = null, IStartupService? startup = null,
+        WhiteboardSettingsViewModel? whiteboard = null)
     {
         InitializeComponent();
         Toolbar = toolbar;
         Shortcuts = shortcuts;
         About = about ?? new AboutViewModel();
+        Whiteboard = whiteboard ?? new WhiteboardSettingsViewModel(null, displays);
         General = new GeneralSettingsViewModel(startup ?? StartupServiceFactory.Create());
         Icon = AppIdentity.LoadIcon();
         _controller = controller;
@@ -40,7 +42,11 @@ public partial class SettingsWindow : Window
             controller.SetActivatable(handle, true);
         };
         Loaded += (_, _) => Sections.Focus();
-        Activated += (_, _) => General.Refresh();
+        Activated += (_, _) =>
+        {
+            General.Refresh();
+            Whiteboard.Refresh();
+        };
         Sections.SelectionChanged += (_, args) =>
         {
             if (ReferenceEquals(args.Source, Sections))
@@ -61,6 +67,7 @@ public partial class SettingsWindow : Window
     public ToolbarViewModel Toolbar { get; }
     public ShortcutEditorViewModel Shortcuts { get; }
     public AboutViewModel About { get; }
+    public WhiteboardSettingsViewModel Whiteboard { get; }
     public GeneralSettingsViewModel General { get; }
     public void SelectAbout() => Sections.SelectedItem = AboutTab;
 

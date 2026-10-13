@@ -1,0 +1,76 @@
+{
+  "sequences": [
+    {
+      "name": "settings-opened whiteboard: open, draw, click-through, close, reopen, move, unplug, hide toolbar",
+      "displays": ["A", "B"],
+      "steps": [
+        { "op": "open", "display": "B" },
+        { "op": "commit", "display": "B", "id": "w1" },
+        { "op": "toggleClickThrough" },
+        { "op": "toggleClickThrough" },
+        { "op": "escape" },
+        { "op": "commit", "display": "B", "id": "s1" },
+        { "op": "open", "display": "B" },
+        { "op": "undo" },
+        { "op": "redo" },
+        { "op": "open", "display": "A" },
+        { "op": "commit", "display": "A", "id": "w2" },
+        { "op": "removeDisplay", "display": "A" },
+        { "op": "addDisplay", "display": "A" },
+        { "op": "open", "display": "A" },
+        { "op": "hideToolbar" },
+        { "op": "quickAnnotate" },
+        { "op": "open", "display": "B" },
+        { "op": "hideToolbar" }
+      ],
+      "after": [
+        { "board": "B", "visible": true, "mode": "Drawing" },
+        { "boardShapes": { "B": ["w1"] }, "screenShapes": { "B": [] } },
+        { "board": "B", "visible": false, "mode": "ClickThroughWithToolbar" },
+        { "board": "B", "visible": true, "mode": "Drawing" },
+        { "board": null, "visible": false, "mode": "Background" },
+        { "boardShapes": { "B": ["w1"] }, "screenShapes": { "B": ["s1"] } },
+        { "board": "B", "visible": true, "mode": "Drawing", "boardShapes": { "B": ["w1"] }, "screenShapes": { "B": ["s1"] } },
+        { "boardShapes": { "B": [] }, "screenShapes": { "B": ["s1"] } },
+        { "boardShapes": { "B": ["w1"] }, "screenShapes": { "B": ["s1"] } },
+        { "board": "A", "visible": true, "boardShapes": { "A": [], "B": ["w1"] } },
+        { "boardShapes": { "A": ["w2"], "B": ["w1"] } },
+        { "board": null, "visible": false, "mode": "Drawing", "boardShapes": { "A": ["w2"] } },
+        { "board": null },
+        { "board": "A", "visible": true, "boardShapes": { "A": ["w2"] } },
+        { "board": null, "visible": false, "mode": "Background" },
+        { "board": null, "mode": "QuickDrawing" },
+        { "board": "B", "visible": true, "mode": "Drawing" },
+        { "board": null, "visible": false, "mode": "QuickDrawing" }
+      ]
+    },
+    {
+      "name": "opening on an unknown display does nothing",
+      "displays": ["A"],
+      "steps": [
+        { "op": "open", "display": "Z" }
+      ],
+      "after": [
+        { "board": null, "visible": false, "mode": "Background" }
+      ]
+    },
+    {
+      "name": "the board color is kept across close and reopen",
+      "displays": ["A"],
+      "steps": [
+        { "op": "open", "display": "A" },
+        { "op": "color", "value": "#1f3d2b" },
+        { "op": "escape" },
+        { "op": "open", "display": "A" },
+        { "op": "color", "value": "not-a-color" }
+      ],
+      "after": [
+        { "board": "A", "visible": true, "color": "#FFFFFF" },
+        { "color": "#1F3D2B" },
+        { "board": null, "color": "#1F3D2B" },
+        { "board": "A", "visible": true, "color": "#1F3D2B" },
+        { "color": "#1F3D2B" }
+      ]
+    }
+  ]
+}

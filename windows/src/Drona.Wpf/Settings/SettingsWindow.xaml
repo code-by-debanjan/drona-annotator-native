@@ -11,6 +11,7 @@
         FontFamily="{DynamicResource font.ui}" FontSize="13">
     <Window.Resources>
         <local:EnumChoiceConverter x:Key="EnumChoice" />
+        <local:HexBrushConverter x:Key="HexBrush" />
         <Style x:Key="SettingsButton" TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource ink.primary}" />
             <Setter Property="Background" Value="{DynamicResource surface.raised}" />
@@ -144,6 +145,39 @@
                 <TextBlock Text="Undo, Redo and Clear all then affect only the display your pointer is on. Changing this resets the undo history." TextWrapping="Wrap" Margin="20,2,0,0" Foreground="{DynamicResource ink.secondary}" />
                 <TextBlock x:Name="HistoryResetNote" Text="{Binding Toolbar.HistoryResetMessage}" TextWrapping="Wrap" Margin="20,8,0,0" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource ink.primary}" />
             </StackPanel>
+        </TabItem>
+        <TabItem x:Name="WhiteboardTab" Header="Whiteboard">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <TextBlock Text="Whiteboard" FontSize="16" Margin="0,0,0,8" />
+                    <TextBlock Text="Replace one display with a blank board to draw on. The toolbar comes with you. Esc or Hide toolbar closes the board; your marks are kept until you quit the app." TextWrapping="Wrap" Margin="0,0,0,16" Foreground="{DynamicResource ink.secondary}" />
+                    <TextBlock Text="Display" Margin="0,0,0,4" />
+                    <ComboBox x:Name="BoardDisplayCombo" MinHeight="32" ItemsSource="{Binding Whiteboard.Displays}" SelectedItem="{Binding Whiteboard.SelectedDisplay, Mode=TwoWay}"
+                              DisplayMemberPath="Label" AutomationProperties.Name="Whiteboard display" />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button x:Name="OpenBoardButton" Content="Open board" Command="{Binding Whiteboard.OpenBoardCommand}" Margin="0,0,8,0" />
+                        <Button x:Name="CloseBoardButton" Content="Close board" Command="{Binding Whiteboard.CloseBoardCommand}"
+                                Visibility="{Binding Whiteboard.IsBoardOpen, Converter={StaticResource VisibleWhenTrue}}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Whiteboard.Status}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Text="Board color" Margin="0,24,0,8" />
+                    <StackPanel Orientation="Horizontal">
+                        <Border x:Name="BoardColorPreview" Width="32" Height="32" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource border.strong}"
+                                Background="{Binding Whiteboard.BoardColor, Converter={StaticResource HexBrush}}" AutomationProperties.Name="Current board color" />
+                        <Button x:Name="ChooseBoardColorButton" Content="Choose color..." Command="{Binding Whiteboard.ChooseColorCommand}" Margin="8,0,0,0" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Whiteboard.ColorPresets}" Margin="0,12,0,0">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Width="32" Height="32" Padding="0" Margin="0,0,8,8" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name, StringFormat='Board color {0}'}"
+                                        Background="{Binding Hex, Converter={StaticResource HexBrush}}"
+                                        Command="{Binding DataContext.Whiteboard.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Hex}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
         </TabItem>
         <TabItem x:Name="AboutTab" Header="About">
             <local:AboutView DataContext="{Binding About}" />

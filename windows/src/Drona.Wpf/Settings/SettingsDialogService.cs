@@ -23,12 +23,13 @@ public sealed class SettingsDialogService : IDisposable
     private readonly Action? _flush;
     private readonly AboutViewModel _about;
     private readonly IStartupService? _startup;
+    private readonly WhiteboardSettingsViewModel? _whiteboard;
     private SettingsWindow? _window;
     private readonly HashSet<Window> _wired = [];
 
     public SettingsDialogService(ToolbarViewModel toolbar, ToolbarWindow owner, ShortcutEditorViewModel editor,
         ShortcutMap shortcuts, IWindowController controller, IDisplayService displays, ToolbarGate gate, Action? flush = null, AboutViewModel? about = null,
-        IStartupService? startup = null)
+        IStartupService? startup = null, WhiteboardSettingsViewModel? whiteboard = null)
     {
         _toolbar = toolbar;
         _owner = owner;
@@ -40,6 +41,7 @@ public sealed class SettingsDialogService : IDisposable
         _flush = flush;
         _about = about ?? new AboutViewModel();
         _startup = startup;
+        _whiteboard = whiteboard;
     }
 
     public bool IsOpen => _window?.IsVisible == true;
@@ -72,6 +74,8 @@ public sealed class SettingsDialogService : IDisposable
     public void Open() => OpenSection(false);
     public void OpenAbout() => OpenSection(true);
 
+    public void Close() => _window?.Close();
+
     private void OpenSection(bool about)
     {
         if (_window is not null)
@@ -90,7 +94,7 @@ public sealed class SettingsDialogService : IDisposable
             _ownsToolbarLock = true;
             _toolbar.IsAnnotationInputSuspended = true;
             _gate.Lock();
-            _window = new SettingsWindow(_toolbar, _editor, _owner, _controller, _displays, _about, _startup);
+            _window = new SettingsWindow(_toolbar, _editor, _owner, _controller, _displays, _about, _startup, _whiteboard);
             if (about) { _window.SelectAbout(); }
             var window = _window;
             window.Closed += (_, _) =>

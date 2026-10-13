@@ -35,6 +35,7 @@ public sealed record AppSettings
     public bool FrozenBackground { get; init; } = true;
     public bool ShapeSelectionEnabled { get; init; } = false;
     public bool PerDisplayUndo { get; init; } = false;
+    public string BoardColor { get; init; } = WhiteboardController.DefaultColor;
     [JsonConverter(typeof(JsonStringEnumConverter<EraserMode>))]
     public EraserMode EraserMode { get; init; } = EraserMode.Shape;
     public bool TrayHintShown { get; init; }
@@ -85,6 +86,7 @@ public sealed record AppSettings
             Tool = Enum.IsDefined(Tool) ? Tool : Tool.Arrow,
             ColorIndex = Math.Clamp(ColorIndex, 0, 8),
             CustomColor = customColor,
+            BoardColor = Drona.Core.Domain.Style.CustomColor.Parse(BoardColor) ?? WhiteboardController.DefaultColor,
             Weight = Clamp(Weight, 1, 20, 4, true),
             FontSize = Clamp(FontSize, 14, 72, 24, true),
             Opacity = Clamp(Opacity, 0.1, 1, 1),

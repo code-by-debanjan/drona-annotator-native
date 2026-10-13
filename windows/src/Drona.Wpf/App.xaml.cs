@@ -104,7 +104,8 @@ public partial class App : Application
         var messageWindow = new MessageWindow();
         var displayService = new WindowsDisplayService(new Win32DisplayNativeApi(), messageWindow);
         var shortcuts = new ShortcutMap(DefaultShortcuts.Windows);
-        var toolbarViewModel = new ToolbarViewModel(tool, undo, store, mode, styleStore: styleStore);
+        var whiteboard = new WhiteboardController(mode, () => displayService.GetDisplays().Select(display => display.Id).ToArray());
+        var toolbarViewModel = new ToolbarViewModel(tool, undo, store, mode, styleStore: styleStore, whiteboard: whiteboard);
         toolbarViewModel.QuitRequested += RequestQuit;
         var settingsBinding = new SettingsBinding(settingsStore, toolbarViewModel, shortcuts);
         modeEffects.FrozenBackgroundEnabled = toolbarViewModel.FrozenBackground;
@@ -119,7 +120,7 @@ public partial class App : Application
                 themeService.SetMode(toolbarViewModel.Theme);
             }
         };
-        var factory = new OverlayWindowFactory(store, undo, tool, controller, shortcuts);
+        var factory = new OverlayWindowFactory(store, undo, tool, controller, shortcuts, whiteboard);
         var overlayManager = new OverlayManager(factory, controller);
 
         var toolbarDisplay = ToolbarPlacement.ResolveDisplay(saved.Toolbar, displayService.GetDisplays());
@@ -147,13 +148,34 @@ public partial class App : Application
             (_, cancellation) => PrepareCaptureWindows(false, cancellation), log,
             cancellation => PrepareCaptureWindows(true, cancellation));
         var frozenBackground = new FrozenBackgroundService(Dispatcher,
-            () => overlayManager.Windows.Values.OfType<IFrozenBackgroundTarget>().ToArray(), capture.CaptureAllAsync, log)
+            () => overlayManager.Windows.Values.OfType<IFrozenBackgroundTarget>().Where(target => target.Display.Id != whiteboard.DisplayId).ToArray(),
+            capture.CaptureAllAsync, log)
         {
             Enabled = toolbarViewModel.FrozenBackground
         };
         _frozenBackgroundService = frozenBackground;
         modeEffects.FrozenBackgroundService = frozenBackground;
         toolbarViewModel.RefreshBackgroundRequested += frozenBackground.Refresh;
+
+        // Scenario 34: a display that shows the whiteboard takes no screen capture and shows the board
+        // surface and the board's own marks instead of the screen marks.
+        void ApplyBoard()
+        {
+            foreach (var (displayId, window) in overlayManager.Windows)
+            {
+                if (window is not OverlayWindow overlay) { continue; }
+                overlay.SetBoard(whiteboard.IsVisible && whiteboard.DisplayId == displayId, whiteboard.Color);
+                if (whiteboard.DisplayId == displayId)
+                {
+                    overlay.SetFrozenBackground(null);
+                    overlay.SetBackgroundPending(false);
+                }
+            }
+            frozenBackground.TargetsChanged();
+        }
+        whiteboard.Changed += (_, _) => ApplyBoard();
+        whiteboard.ClosedForRemovedDisplay += (_, _) => toolbarViewModel.ExportStatus =
+            "The whiteboard closed because its display was disconnected. Your marks will return with the display.";
         var focusToolbarRequested = false;
         void FocusToolbarWhenReady()
         {
@@ -206,7 +228,17 @@ public partial class App : Application
         var shortcutEditor = new ShortcutEditorViewModel(shortcuts, hotkeyService, shortcutBindings);
         var about = new AboutViewModel(() => DiagnosticsReportFactory.Create(paths, displayService,
             () => settingsStore.Current.SchemaVersion >= 1));
-        var settingsDialog = new SettingsDialogService(toolbarViewModel, toolbarWindow, shortcutEditor, shortcuts, controller, displayService, gate, settingsStore.Flush, about, startupService);
+        var whiteboardSettings = new WhiteboardSettingsViewModel(whiteboard, displayService, () => toolbarViewModel.ToolbarDisplayId);
+        var settingsDialog = new SettingsDialogService(toolbarViewModel, toolbarWindow, shortcutEditor, shortcuts, controller, displayService, gate, settingsStore.Flush, about, startupService, whiteboardSettings);
+        whiteboardSettings.BoardOpened += displayId =>
+        {
+            if (displayService.GetDisplays().FirstOrDefault(display => display.Id == displayId) is { } boardDisplay)
+            {
+                toolbarWindow.MoveToDisplay(boardDisplay);
+            }
+            settingsDialog.Close();
+            toolbarWindow.BringToFront();
+        };
         toolbarViewModel.SettingsRequested += () =>
         {
             if (gate.IsLocked || frozenBackground.IsCapturing) { return; }
@@ -267,7 +299,10 @@ public partial class App : Application
             if (_quitting) { return; }
             var changed = previousDisplays is null || !previousDisplays.SequenceEqual(displays);
             if (changed) { toolOptions.OnDisplayChanged(); }
+            whiteboard.DisplaysChanged();
             overlayManager.Reconcile(displays);
+            ApplyBoard();
+            whiteboardSettings.Refresh();
             foreach (var overlay in overlayManager.Windows.Values.OfType<Window>()) { settingsDialog.Attach(overlay); }
             toolbarWindow.EnsureVisible();
             mode.Reapply();

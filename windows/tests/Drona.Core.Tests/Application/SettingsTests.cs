@@ -103,6 +103,26 @@ public class SettingsTests
     }
 
     [Fact]
+    public void Board_color_defaults_to_white_normalizes_and_survives_a_save_and_load()
+    {
+        Assert.Equal("#FFFFFF", new AppSettings().BoardColor);
+        Assert.Equal("#1F3D2B", (new AppSettings { BoardColor = "1f3d2b" }).Normalize().BoardColor);
+        Assert.Equal("#FFFFFF", (new AppSettings { BoardColor = "Red" }).Normalize().BoardColor);
+        Assert.Equal("#FFFFFF", (new AppSettings { BoardColor = null! }).Normalize().BoardColor);
+
+        using var paths = new TestPaths();
+        var log = new TestLog();
+        using (var store = new JsonSettingsStore(paths, log))
+        {
+            store.Update(settings => settings with { BoardColor = "#000000" });
+            store.Flush();
+        }
+
+        using var restored = new JsonSettingsStore(paths, log);
+        Assert.Equal("#000000", restored.Current.BoardColor);
+    }
+
+    [Fact]
     public void Per_display_undo_is_off_by_default_and_survives_a_save_and_load()
     {
         Assert.False(new AppSettings().PerDisplayUndo);
