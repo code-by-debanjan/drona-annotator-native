@@ -1,0 +1,257 @@
+import AppKit
+import DronaCore
+import Observation
+import SwiftUI
+
+@MainActor @Observable
+final class SettingsViewModel {
+    let toolbar: ToolbarViewModel
+    let map: ShortcutMap
+    let settings: SettingsStore
+    let hotkeys: CarbonHotkeyService?
+    private var monitor: Any?
+    private(set) var recording: AppAction?
+    private(set) var duplicate: AppAction?
+    private(set) var message = ""
+    private(set) var theme: ThemeMode
+    private(set) var frozen: Bool
+
+    static let actions: [AppAction] = [
+        .toolArrow, .toolRectangle, .toolEllipse, .toolPen, .toolText,
+        .selectColor1, .selectColor2, .selectColor3, .selectColor4,
+        .undo, .redo, .clearAll, .toggleLayout, .exitDrawing, .toggleClickThrough, .quickAnnotate
+    ]
+
+    init(toolbar: ToolbarViewModel, map: ShortcutMap, settings: SettingsStore, hotkeys: CarbonHotkeyService?) {
+        self.toolbar = toolbar
+        self.map = map
+        self.settings = settings
+        self.hotkeys = hotkeys
+        theme = ThemeMode(rawValue: settings.current.theme) ?? .light
+        frozen = settings.current.frozenBackground
+    }
+
+    func setTheme(_ mode: ThemeMode) {
+        theme = mode
+        ThemeService.apply(mode, to: NSApplication.shared)
+        settings.update { $0.theme = mode.rawValue }
+    }
+
+    func setFrozen(_ enabled: Bool) {
+        frozen = enabled
+        settings.update { $0.frozenBackground = enabled }
+    }
+
+    func beginRecording(_ action: AppAction) {
+        cancelRecording()
+        guard let hotkeys else {
+            message = "Shortcuts are unavailable."
+            return
+        }
+        hotkeys.suspendAll()
+        recording = action
+        message = "Press a shortcut, or Escape to cancel."
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            self.receive(event)
+            return nil
+        }
+        if monitor == nil {
+            message = "Could not start shortcut recording."
+            recording = nil
+            hotkeys.resumeAll()
+        }
+    }
+
+    func receive(_ event: NSEvent) {
+        guard let action = recording else { return }
+        guard let combo = KeyCodeMap.combo(for: event) else {
+            message = "This key is not supported."
+            return
+        }
+        if combo.key == .escape && combo.modifiers.isEmpty {
+            cancelRecording()
+            return
+        }
+        apply(action, combo: combo)
+    }
+
+    func clear(_ action: AppAction) {
+        cancelRecording()
+        guard let hotkeys else { message = "Shortcuts are unavailable."; return }
+        show(hotkeys.setBinding(action, combo: nil))
+    }
+
+    func reset() {
+        cancelRecording()
+        guard let hotkeys else { message = "Shortcuts are unavailable."; return }
+        hotkeys.suspendAll()
+        let result = hotkeys.resetBindings()
+        hotkeys.resumeAll()
+        switch result {
+        case .success: message = "Shortcuts restored to defaults."
+        case .failure(let failure): message = failure.description
+        }
+    }
+
+    private func apply(_ action: AppAction, combo: KeyCombo) {
+        guard let hotkeys else { return }
+        switch hotkeys.setBinding(action, combo: combo) {
+        case .success:
+            cancelRecording()
+            message = "Shortcut updated."
+        case .failure(.duplicate(let other)):
+            duplicate = other
+            removeMonitor()
+            message = "\(combo.description) is assigned to \(other.rawValue). Swap or cancel."
+        case .failure(let failure):
+            message = failure.description
+        }
+    }
+
+    func swap() {
+        guard let action = recording, let other = duplicate, let hotkeys else { return }
+        switch hotkeys.swapBindings(action, other) {
+        case .success:
+            cancelRecording()
+            message = "Shortcuts swapped."
+        case .failure(let failure): message = failure.description
+        }
+    }
+
+    func cancelRecording() {
+        removeMonitor()
+        let wasRecording = recording != nil
+        recording = nil
+        duplicate = nil
+        message = ""
+        if wasRecording { hotkeys?.resumeAll() }
+    }
+
+    private func removeMonitor() {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
+    }
+
+    private func show(_ result: Result<Void, HotkeyFailure>) {
+        switch result {
+        case .success: message = "Shortcut cleared."
+        case .failure(let failure): message = failure.description
+        }
+    }
+}
+
+@MainActor
+final class SettingsWindowController: NSWindowController, NSWindowDelegate {
+    let model: SettingsViewModel
+    private weak var toolbar: ToolbarPanel?
+    private var previousApplication: NSRunningApplication?
+
+    init(model: SettingsViewModel, toolbar: ToolbarPanel) {
+        self.model = model
+        self.toolbar = toolbar
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 480),
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.title = "Settings"
+        window.minSize = NSSize(width: 560, height: 420)
+        window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 3)
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        window.contentView = NSHostingView(rootView: SettingsView(model: model))
+        super.init(window: window)
+        window.delegate = self
+    }
+
+    required init?(coder: NSCoder) { fatalError("Settings requires its model") }
+
+    func present() {
+        guard let window else { return }
+        if !window.isVisible {
+            let front = NSWorkspace.shared.frontmostApplication
+            previousApplication = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
+            if let visible = toolbar?.screen?.visibleFrame {
+                window.setFrameOrigin(NSPoint(x: visible.midX - window.frame.width / 2,
+                                              y: visible.midY - window.frame.height / 2))
+            }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        model.cancelRecording()
+        if NSApp.isActive, let previousApplication, !previousApplication.isTerminated,
+           !previousApplication.activate(options: []) {
+            NSLog("Could not restore the previous application after closing Settings")
+        }
+        previousApplication = nil
+    }
+}
+
+@MainActor
+private struct SettingsView: View {
+    @Bindable var model: SettingsViewModel
+
+    var body: some View {
+        TabView {
+            shortcuts.tabItem { Text("Shortcuts") }
+            Form {
+                Picker("Theme", selection: Binding(get: { model.theme }, set: { model.setTheme($0) })) {
+                    Text("System").tag(ThemeMode.system)
+                    Text("Light").tag(ThemeMode.light)
+                    Text("Dark").tag(ThemeMode.dark)
+                }
+                .pickerStyle(.radioGroup)
+            }.padding().tabItem { Text("Appearance") }
+            Form {
+                Picker("Toolbar layout", selection: Binding(get: { model.toolbar.layout },
+                                                           set: { model.toolbar.setLayout($0) })) {
+                    Text("Horizontal").tag(ToolbarLayout.horizontal)
+                    Text("Vertical").tag(ToolbarLayout.vertical)
+                }
+                .pickerStyle(.radioGroup)
+            }.padding().tabItem { Text("Layout") }
+            Form {
+                Toggle("Freeze background while drawing", isOn: Binding(get: { model.frozen },
+                                                                        set: { model.setFrozen($0) }))
+                Text("Background capture will be available in a later update.").foregroundStyle(.secondary)
+            }.padding().tabItem { Text("Drawing") }
+        }
+        .padding()
+    }
+
+    private var shortcuts: some View {
+        VStack(alignment: .leading) {
+            Button("Reset defaults") { model.reset() }
+            ScrollView {
+                VStack {
+                    ForEach(SettingsViewModel.actions, id: \.self) { action in
+                        HStack {
+                            Text(action.rawValue).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(ShortcutScopes.scope(for: action) == .always ? "Always" : "Drawing")
+                                .foregroundStyle(.secondary)
+                            Button(model.recording == action ? "Press keys..." : (model.map.get(action)?.description ?? "Not set")) {
+                                model.beginRecording(action)
+                            }
+                            .frame(width: 140)
+                            Button("Clear") { model.clear(action) }
+                                .accessibilityLabel("Clear \(action.rawValue) shortcut")
+                        }
+                    }
+                }
+            }
+            Text(model.message).accessibilityLabel(model.message)
+            if model.duplicate != nil {
+                HStack {
+                    Button("Swap") { model.swap() }
+                    Button("Cancel") { model.cancelRecording() }.keyboardShortcut(.cancelAction)
+                }
+            } else if model.recording != nil {
+                Button("Cancel") { model.cancelRecording() }.keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding()
+    }
+}

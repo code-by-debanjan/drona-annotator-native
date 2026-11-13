@@ -23,6 +23,7 @@ final class ToolbarViewModel {
     private let idleTimer: any ToolbarIdleTiming
     private let isMousePressed: () -> Bool
     var onPreferencesChanged: ((ToolbarPreference) -> Void)?
+    var onOpenSettings: (() -> Void)?
     private(set) var tool: DrawingTool = .arrow
     private(set) var colorIndex = 0
     private(set) var weight = 4.0
@@ -100,6 +101,20 @@ final class ToolbarViewModel {
     func toggleLayout() {
         layout = layout == .horizontal ? .vertical : .horizontal
         onPreferencesChanged?(.layout)
+    }
+
+    func setLayout(_ value: ToolbarLayout) {
+        guard layout != value else { return }
+        layout = value
+        onPreferencesChanged?(.layout)
+    }
+
+    func openSettings() {
+        guard let onOpenSettings else {
+            NSLog("Settings window is unavailable")
+            return
+        }
+        onOpenSettings()
     }
 
     func restore(_ settings: AppSettings) {

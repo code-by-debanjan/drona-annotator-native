@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var modeEffects: AppModeEffects?
     private var hotkeys: CarbonHotkeyService?
     private var toolbar: ToolbarPanel?
+    private var settingsWindow: SettingsWindowController?
+    private var settingsShortcutMonitor: Any?
     private var settingsStore: SettingsStore?
     private var displays: DisplayService?
     private var shortcuts: ShortcutMap?
@@ -115,11 +117,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let screen = selectedDisplay.flatMap { displays.screen(for: $0.id) } ?? NSScreen.screens.first
             let panel = ToolbarPanel(model: model, screen: screen, placement: saved)
             toolbar = panel
+            let settingsModel = SettingsViewModel(toolbar: model, map: shortcuts, settings: settings, hotkeys: hotkeyService)
+            let settingsWindow = SettingsWindowController(model: settingsModel, toolbar: panel)
+            self.settingsWindow = settingsWindow
+            model.onOpenSettings = { [weak settingsWindow] in settingsWindow?.present() }
+            settingsShortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, NSApp.keyWindow != nil, self.settingsWindow?.model.recording == nil,
+                      KeyCodeMap.combo(for: event) == KeyCombo(modifiers: .cmd, key: .comma) else { return event }
+                self.openSettings()
+                return nil
+            }
+            if settingsShortcutMonitor == nil { NSLog("Could not install the local Settings shortcut") }
             NotificationCenter.default.addObserver(self, selector: #selector(toolbarMoved),
                                                    name: NSWindow.didMoveNotification, object: panel)
             effects.toolbar = panel
-            overlays.orderOtherWindows = { [weak panel] in
+            overlays.orderOtherWindows = { [weak panel, weak settingsWindow] in
                 if let panel, panel.isVisible { panel.orderFrontRegardless() }
+                if let window = settingsWindow?.window, window.isVisible { window.orderFrontRegardless() }
             }
             makeStatusItem()
             hotkeyService?.start()
@@ -132,6 +146,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         terminating = true
+        if let settingsShortcutMonitor { NSEvent.removeMonitor(settingsShortcutMonitor) }
+        settingsShortcutMonitor = nil
+        settingsWindow?.window?.close()
+        settingsWindow = nil
         hotkeys?.stop()
         hotkeys = nil
         NotificationCenter.default.removeObserver(self, name: NSWindow.didMoveNotification, object: toolbar)
@@ -161,7 +179,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.title = "D"
         let menu = NSMenu()
         for (title, action) in [("Quick Annotate", #selector(quickAnnotate)),
-                                ("Show toolbar", #selector(showToolbar)), ("Quit", #selector(quit))] {
+                                ("Show toolbar", #selector(showToolbar)), ("Settings", #selector(openSettings)),
+                                ("Quit", #selector(quit))] {
             let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
             entry.target = self
             menu.addItem(entry)
@@ -172,6 +191,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func quickAnnotate() { modeController?.handle(.quickAnnotate) }
     @objc private func showToolbar() { modeController?.handle(.showToolbar) }
+    @objc private func openSettings() { settingsWindow?.present() }
     @objc private func quit() { NSApplication.shared.terminate(nil) }
 
     @objc private func toolbarMoved() {
@@ -214,7 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func observeShortcuts(_ map: ShortcutMap, settings: SettingsStore) {
+    func observeShortcuts(_ map: ShortcutMap, settings: SettingsStore) {
         withObservationTracking {
             _ = map.bindings
         } onChange: { [weak self, weak map, weak settings] in

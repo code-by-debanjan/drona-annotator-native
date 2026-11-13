@@ -1,7 +1,21 @@
 import Carbon.HIToolbox
+import AppKit
 import DronaCore
 
 enum KeyCodeMap {
+    static func combo(for event: NSEvent) -> KeyCombo? {
+        guard let key = KeyCode.allCases.first(where: { code(for: $0) == UInt32(event.keyCode) }) else {
+            return nil
+        }
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        var modifiers: ModifierKeys = []
+        if flags.contains(.control) { modifiers.insert(.ctrl) }
+        if flags.contains(.shift) { modifiers.insert(.shift) }
+        if flags.contains(.option) { modifiers.insert(.alt) }
+        if flags.contains(.command) { modifiers.insert(.cmd) }
+        return KeyCombo(modifiers: modifiers, key: key)
+    }
+
     static func code(for key: KeyCode) -> UInt32 {
         switch key {
         case .a: UInt32(kVK_ANSI_A)

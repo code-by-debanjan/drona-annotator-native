@@ -171,6 +171,128 @@ final class CarbonHotkeyServiceTests: XCTestCase {
         XCTAssertNil(KeyCodeMap.modifiers(for: .win))
     }
 
+    func testRecordedKeyEventUsesPhysicalKeyAndModifiers() async throws {
+        try await MainActor.run {
+            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero,
+                                                       modifierFlags: [.command, .shift], timestamp: 0,
+                                                       windowNumber: 0, context: nil, characters: "Q",
+                                                       charactersIgnoringModifiers: "q", isARepeat: false,
+                                                       keyCode: UInt16(kVK_ANSI_Q)))
+            XCTAssertEqual(KeyCodeMap.combo(for: event), KeyCombo(modifiers: [.cmd, .shift], key: .q))
+            let unsupported = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                                             timestamp: 0, windowNumber: 0, context: nil,
+                                                             characters: "", charactersIgnoringModifiers: "",
+                                                             isARepeat: false, keyCode: UInt16(kVK_LeftArrow)))
+            XCTAssertNil(KeyCodeMap.combo(for: unsupported))
+        }
+    }
+
+    func testSwapWhileRecordingProbesAndPreservesBindingsOnConflict() async throws {
+        try await MainActor.run {
+            let native = FakeHotkeyNative()
+            let map = ShortcutMap()
+            let service = CarbonHotkeyService(native: native, map: map, supportedActions: [.toolArrow, .toolPen])
+            defer { service.stop() }
+            service.start()
+            service.setScope(.drawing, active: true)
+            XCTAssertEqual(service.swapBindings(.toolArrow, .toolPen).failure, .invalid)
+            service.suspendAll()
+            native.conflicts.insert(KeyCombo(key: .a))
+            XCTAssertEqual(service.swapBindings(.toolArrow, .toolPen).failure, .alreadyInUse)
+            XCTAssertEqual(map.get(.toolArrow), KeyCombo(key: .a))
+            XCTAssertEqual(map.get(.toolPen), KeyCombo(key: .p))
+            XCTAssertTrue(native.registrations.isEmpty)
+            native.conflicts.remove(KeyCombo(key: .a))
+            XCTAssertNil(service.swapBindings(.toolArrow, .toolPen).failure)
+            XCTAssertEqual(map.get(.toolArrow), KeyCombo(key: .p))
+            XCTAssertEqual(map.get(.toolPen), KeyCombo(key: .a))
+            XCTAssertTrue(native.registrations.isEmpty)
+            service.resumeAll()
+            XCTAssertNotNil(native.id(for: KeyCombo(key: .p)))
+            XCTAssertNotNil(native.id(for: KeyCombo(key: .a)))
+        }
+    }
+
+    func testSettingsRecorderSuspendsSwapsCancelsAndPersistsPreferences() async throws {
+        try await MainActor.run {
+            _ = NSApplication.shared
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let url = directory.appendingPathComponent("settings.json")
+            let settings = try SettingsStore(url: url) { _ in XCTFail("Unexpected settings error") }
+            let native = FakeHotkeyNative()
+            let map = ShortcutMap()
+            let hotkeys = CarbonHotkeyService(native: native, map: map, supportedActions: [.toolArrow, .toolPen])
+            defer { hotkeys.stop() }
+            hotkeys.start()
+            hotkeys.setScope(.drawing, active: true)
+            let toolbar = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                           mode: ModeController(effects: HotkeyModeEffects(hotkeys)),
+                                           onSelectionChanged: { _, _ in }, onQuit: {})
+            let model = SettingsViewModel(toolbar: toolbar, map: map, settings: settings, hotkeys: hotkeys)
+            model.beginRecording(.toolArrow)
+            XCTAssertTrue(native.registrations.isEmpty)
+            let penEvent = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                                          timestamp: 0, windowNumber: 0, context: nil,
+                                                          characters: "p", charactersIgnoringModifiers: "p",
+                                                          isARepeat: false, keyCode: UInt16(kVK_ANSI_P)))
+            model.receive(penEvent)
+            XCTAssertEqual(model.duplicate, .toolPen)
+            model.swap()
+            XCTAssertEqual(map.get(.toolArrow), KeyCombo(key: .p))
+            XCTAssertEqual(map.get(.toolPen), KeyCombo(key: .a))
+            XCTAssertNil(model.recording)
+            XCTAssertEqual(native.registrations.count, 2)
+            model.beginRecording(.toolPen)
+            model.cancelRecording()
+            XCTAssertEqual(native.registrations.count, 2)
+            native.conflicts.insert(KeyCombo(key: .p))
+            model.reset()
+            XCTAssertEqual(map.get(.toolArrow), KeyCombo(key: .p))
+            XCTAssertEqual(map.get(.toolPen), KeyCombo(key: .a))
+            XCTAssertFalse(model.message.isEmpty)
+            native.conflicts.remove(KeyCombo(key: .p))
+            model.reset()
+            XCTAssertEqual(map.get(.toolArrow), KeyCombo(key: .a))
+            XCTAssertEqual(map.get(.toolPen), KeyCombo(key: .p))
+            let originalAppearance = NSApp.appearance
+            defer { NSApp.appearance = originalAppearance }
+            model.setTheme(.dark)
+            model.setFrozen(false)
+            try settings.flush()
+            let restored = try SettingsStore(url: url) { _ in XCTFail("Unexpected settings error") }
+            XCTAssertEqual(restored.current.theme, "Dark")
+            XCTAssertFalse(restored.current.frozenBackground)
+        }
+    }
+
+    func testShortcutChangesPersistThroughApplicationBinding() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("settings.json")
+        let state = try await MainActor.run {
+            let delegate = AppDelegate()
+            let map = ShortcutMap()
+            let settings = try SettingsStore(url: url) { _ in XCTFail("Unexpected settings error") }
+            delegate.observeShortcuts(map, settings: settings)
+            map.set(.toolPen, combo: KeyCombo(modifiers: [.cmd, .shift], key: .q))
+            map.set(.toolArrow, combo: nil)
+            return (delegate, map, settings)
+        }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        try await MainActor.run {
+            let (_, _, settings) = state
+            try settings.flush()
+            let loaded = try SettingsStore(url: url) { _ in XCTFail("Unexpected settings error") }
+            let restored = ShortcutMap()
+            AppDelegate.restoreShortcuts(loaded.current, into: restored)
+            XCTAssertEqual(restored.get(.toolPen), KeyCombo(modifiers: [.cmd, .shift], key: .q))
+            XCTAssertNil(restored.get(.toolArrow))
+        }
+    }
+
     func testCarbonHandlerDispatchesHotkeyEvents() async throws {
         let received = expectation(description: "Carbon hotkey event delivered")
         let native = try await MainActor.run {

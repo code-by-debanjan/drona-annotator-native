@@ -93,7 +93,7 @@ struct ToolbarView: View {
             actionButton(model.clickThrough ? "Resume drawing" : "Click through", model.clickThrough ? "eye.slash" : "eye",
                          .toggleClickThrough, action: model.toggleClickThrough)
             unavailableButton("Frozen background", "snowflake", .toggleFrozenBackground)
-            unavailableButton("Settings", "gearshape", .openSettings)
+            actionButton("Settings", "gearshape", .openSettings, action: model.openSettings)
             actionButton("Hide toolbar", "minus", nil, action: model.hide)
             actionButton("Quit", "xmark", nil, action: model.quit)
         }

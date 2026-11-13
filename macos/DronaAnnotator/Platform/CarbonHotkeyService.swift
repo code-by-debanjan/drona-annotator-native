@@ -143,6 +143,72 @@ final class CarbonHotkeyService {
         return .success(())
     }
 
+    @discardableResult
+    func swapBindings(_ first: AppAction, _ second: AppAction) -> Result<Void, HotkeyFailure> {
+        guard !stopped else { return .failure(.stopped) }
+        guard suspended, registrations.isEmpty, orphanedIDs.isEmpty, first != second,
+              supportedActions.contains(first), supportedActions.contains(second) else {
+            return .failure(.invalid)
+        }
+        let firstCombo = map.get(first)
+        let secondCombo = map.get(second)
+        guard firstCombo != secondCombo else { return .failure(.invalid) }
+        for (action, combo) in [(first, secondCombo), (second, firstCombo)] {
+            guard let combo else { continue }
+            guard KeyCodeMap.modifiers(for: combo.modifiers) != nil else { return .failure(.invalid) }
+            if MacReservedShortcuts.contains(combo) { return .failure(.reserved) }
+            if let other = AppAction.allCases.first(where: { $0 != first && $0 != second && map.get($0) == combo }) {
+                return .failure(.duplicate(other))
+            }
+            switch register(combo) {
+            case .failure(let failure):
+                return .failure(failure)
+            case .success(let registration):
+                let status = native.unregister(id: registration.id)
+                if status != noErr {
+                    orphanedIDs.insert(registration.id)
+                    let failure = HotkeyFailure.unregister(status)
+                    onFailure?(action, failure)
+                    return .failure(failure)
+                }
+            }
+        }
+        map.set(first, combo: secondCombo)
+        map.set(second, combo: firstCombo)
+        return .success(())
+    }
+
+    @discardableResult
+    func resetBindings() -> Result<Void, HotkeyFailure> {
+        guard !stopped else { return .failure(.stopped) }
+        guard suspended, registrations.isEmpty, orphanedIDs.isEmpty else { return .failure(.invalid) }
+        let defaults = DefaultShortcuts.macOS
+        let actions = AppAction.allCases.filter { supportedActions.contains($0) }
+        for action in actions {
+            guard let combo = defaults[action] else { continue }
+            guard KeyCodeMap.modifiers(for: combo.modifiers) != nil else { return .failure(.invalid) }
+            if MacReservedShortcuts.contains(combo) { return .failure(.reserved) }
+            if let other = AppAction.allCases.first(where: {
+                $0 != action && (supportedActions.contains($0) ? defaults[$0] : map.get($0)) == combo
+            }) {
+                return .failure(.duplicate(other))
+            }
+            switch register(combo) {
+            case .failure(let failure): return .failure(failure)
+            case .success(let registration):
+                let status = native.unregister(id: registration.id)
+                if status != noErr {
+                    orphanedIDs.insert(registration.id)
+                    let failure = HotkeyFailure.unregister(status)
+                    onFailure?(action, failure)
+                    return .failure(failure)
+                }
+            }
+        }
+        for action in actions { map.set(action, combo: defaults[action]) }
+        return .success(())
+    }
+
     func stop() {
         guard !stopped else { return }
         stopped = true
