@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: StatusItemController?
     private var trayController: TrayController?
     private var frozenBackground: FrozenBackgroundService?
+    private var colorDialog: NativeColorDialogCoordinator?
     private var singleInstance: SingleInstance?
     private var isPrimaryInstance = false
     private var pendingReopen = false
@@ -151,6 +152,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let selectedDisplay = ToolbarPanel.resolveDisplay(savedID: saved.displayId, displays: displays.displays)
             let screen = selectedDisplay.flatMap { displays.screen(for: $0.id) } ?? NSScreen.screens.first
             let panel = ToolbarPanel(model: model, screen: screen, placement: saved)
+            let colorDialog = NativeColorDialogCoordinator(overlays: overlays, hotkeys: hotkeyService, toolbar: panel,
+                                                            report: { [weak model] message in
+                                                                NSLog("%@", message)
+                                                                model?.showStatus(message)
+                                                            }) {
+                [weak model] value in model?.selectCustomColor(value)
+            }
+            self.colorDialog = colorDialog
+            model.onOpenColorDialog = { [weak colorDialog] index in
+                colorDialog?.present(color: Swatches.all[index])
+            }
             panel.onKeyboardFocusChanged = { [weak effects] focused in effects?.setToolbarFocused(focused) }
             model.onFocusToolbar = { [weak mode, weak panel] in
                 mode?.handle(.showToolbar)
@@ -220,7 +232,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.settingsWindow = settingsWindow
             model.onOpenSettings = { [weak settingsWindow] in settingsWindow?.present() }
             settingsShortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                guard let self, NSApp.keyWindow != nil, self.settingsWindow?.model.recording == nil,
+                guard let self, NSApp.keyWindow != nil, self.colorDialog?.isPresented != true,
+                      self.settingsWindow?.model.recording == nil,
                       KeyCodeMap.combo(for: event) == KeyCombo(modifiers: .cmd, key: .comma) else { return event }
                 self.openSettings()
                 return nil
@@ -229,9 +242,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NotificationCenter.default.addObserver(self, selector: #selector(toolbarMoved),
                                                    name: NSWindow.didMoveNotification, object: panel)
             effects.toolbar = panel
-            overlays.orderOtherWindows = { [weak panel, weak settingsWindow] in
+            overlays.orderOtherWindows = { [weak panel, weak settingsWindow, weak colorDialog] in
                 if let panel, panel.isVisible { panel.orderFrontRegardless() }
                 if let window = settingsWindow?.window, window.isVisible { window.orderFrontRegardless() }
+                colorDialog?.orderFrontIfVisible()
             }
             let status = StatusItemController()
             statusItem = status
@@ -254,6 +268,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         terminating = true
         singleInstance?.stop()
         singleInstance = nil
+        colorDialog?.finish(confirmed: false)
+        colorDialog = nil
         frozenBackground?.endDrawing()
         frozenBackground = nil
         if let settingsShortcutMonitor { NSEvent.removeMonitor(settingsShortcutMonitor) }
@@ -342,7 +358,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static func restoreShortcuts(_ settings: AppSettings, into map: ShortcutMap) {
         for (savedName, savedCombo) in settings.shortcuts {
             let name = savedName == "ToggleQuickAnnotate" ? "QuickAnnotate" : savedName
-            guard let action = AppAction(rawValue: name), action != .deleteSelected else { continue }
+            guard let action = AppAction(rawValue: name),
+                  ![.deleteSelected, .selectColor5, .selectColor6, .selectColor7, .selectColor8].contains(action)
+            else { continue }
             guard let value = savedCombo else {
                 map.set(action, combo: nil)
                 continue

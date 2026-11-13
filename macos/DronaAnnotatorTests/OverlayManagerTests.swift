@@ -4,6 +4,97 @@ import DronaCore
 import XCTest
 
 final class OverlayManagerTests: XCTestCase {
+    func testColorDialogConfirmCancelAndNestedSuspension() async throws {
+        try await MainActor.run {
+            let source = FakeDisplays()
+            source.displays = [display("A")]
+            let factory = PanelFactory()
+            let overlays = OverlayManager(displays: source,
+                                          frameForDisplay: { _ in NSRect(x: 0, y: 0, width: 100, height: 100) },
+                                          makePanel: { factory.make($0, $1) }, spaces: NotificationCenter())
+            let overlay = try XCTUnwrap(factory.byID["A"]?.first)
+            let native = FakeHotkeyNative()
+            let hotkeys = CarbonHotkeyService(native: native, map: ShortcutMap(),
+                                              supportedActions: [.toolArrow, .toggleClickThrough])
+            hotkeys.start()
+            hotkeys.setScope(.drawing, active: true)
+            overlays.setDrawingEnabled(true)
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                         mode: ModeController(effects: AppModeEffects(overlays: overlays)),
+                                         onSelectionChanged: { _, _ in }, onQuit: {})
+            let toolbar = ToolbarPanel(model: model, screen: nil)
+            var applied: [String] = []
+            let coordinator = NativeColorDialogCoordinator(overlays: overlays, hotkeys: hotkeys, toolbar: toolbar,
+                                                            show: { _ in }, apply: { applied.append($0) })
+            defer { coordinator.finish(confirmed: false); toolbar.close(); hotkeys.stop(); overlays.stop() }
+            hotkeys.suspendAll()
+            coordinator.present(color: Swatches.all[0])
+            coordinator.present(color: Swatches.all[1])
+            XCTAssertFalse(overlay.drawing)
+            XCTAssertTrue(native.registrations.isEmpty)
+            NSColorPanel.shared.color = NSColor(srgbRed: 1, green: 0.4, blue: 0, alpha: 1)
+            coordinator.finish(confirmed: false)
+            XCTAssertTrue(applied.isEmpty)
+            XCTAssertTrue(overlay.drawing)
+            XCTAssertTrue(native.registrations.isEmpty)
+            hotkeys.resumeAll()
+            XCTAssertTrue(hotkeys.isRegistered(.toolArrow))
+            coordinator.present(color: Swatches.all[1])
+            NSColorPanel.shared.color = NSColor(srgbRed: 1, green: 0.4, blue: 0, alpha: 1)
+            overlays.setDrawingEnabled(false)
+            coordinator.finish(confirmed: true)
+            coordinator.finish(confirmed: true)
+            XCTAssertEqual(applied, ["#FF6600"])
+            XCTAssertFalse(overlay.drawing)
+            XCTAssertTrue(hotkeys.isRegistered(.toolArrow))
+            overlays.setDrawingEnabled(true)
+            coordinator.present(color: Swatches.all[2])
+            XCTAssertFalse(coordinator.windowShouldClose(NSColorPanel.shared))
+            XCTAssertFalse(coordinator.isPresented)
+            XCTAssertTrue(overlay.drawing)
+            XCTAssertTrue(hotkeys.isRegistered(.toolArrow))
+            XCTAssertEqual(applied, ["#FF6600"])
+        }
+    }
+
+    func testColorDialogDoesNotOpenIfHotkeysCannotBeReleased() async throws {
+        try await MainActor.run {
+            let source = FakeDisplays()
+            source.displays = [display("A")]
+            let factory = PanelFactory()
+            let overlays = OverlayManager(displays: source,
+                                          frameForDisplay: { _ in NSRect(x: 0, y: 0, width: 100, height: 100) },
+                                          makePanel: { factory.make($0, $1) }, spaces: NotificationCenter())
+            overlays.setDrawingEnabled(true)
+            let native = FakeHotkeyNative()
+            let hotkeys = CarbonHotkeyService(native: native, map: ShortcutMap(), supportedActions: [.toolArrow])
+            hotkeys.start()
+            hotkeys.setScope(.drawing, active: true)
+            let id = try XCTUnwrap(native.id(for: KeyCombo(key: .a)))
+            native.failedUnregisterIDs.insert(id)
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                         mode: ModeController(effects: AppModeEffects(overlays: overlays)),
+                                         onSelectionChanged: { _, _ in }, onQuit: {})
+            let toolbar = ToolbarPanel(model: model, screen: nil)
+            var shown = false
+            var error: String?
+            let coordinator = NativeColorDialogCoordinator(overlays: overlays, hotkeys: hotkeys, toolbar: toolbar,
+                                                            show: { _ in shown = true }, report: { error = $0 },
+                                                            apply: { _ in XCTFail("Unexpected color") })
+            defer {
+                native.failedUnregisterIDs.remove(id)
+                hotkeys.stop()
+                toolbar.close()
+                overlays.stop()
+            }
+            coordinator.present(color: Swatches.all[0])
+            XCTAssertFalse(shown)
+            XCTAssertFalse(coordinator.isPresented)
+            XCTAssertNotNil(error)
+            XCTAssertTrue(try XCTUnwrap(factory.byID["A"]?.first).drawing)
+        }
+    }
+
     func testRepeatedDisplayRemovalClosesPanelsAndPreservesCurrentMode() async throws {
         try await MainActor.run {
             let source = FakeDisplays()

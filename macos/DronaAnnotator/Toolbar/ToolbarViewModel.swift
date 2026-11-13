@@ -28,8 +28,10 @@ final class ToolbarViewModel {
     var onFrozenChanged: ((Bool) -> Void)?
     var onRefreshFrozen: (() -> Void)?
     var onFocusToolbar: (() -> Void)?
+    var onOpenColorDialog: ((Int) -> Void)?
     private(set) var tool: DrawingTool = .arrow
     private(set) var colorIndex = 0
+    private(set) var customColor: String?
     private(set) var weight = 4.0
     private(set) var fontSize = 24.0
     private(set) var opacity = 1.0
@@ -62,7 +64,8 @@ final class ToolbarViewModel {
     var canRedo: Bool { history.canRedo }
     var canClear: Bool { store.hasAnyShapes }
     var clickThrough: Bool { mode.current == .clickThroughWithToolbar }
-    var style: Style { Style.make(color: Swatches.all[colorIndex], opacity: opacity, weight: weight, fontSize: fontSize) }
+    var style: Style { Style.make(color: Swatches.resolve(index: colorIndex, customColor: customColor),
+                                  opacity: opacity, weight: weight, fontSize: fontSize) }
     var sizeLabel: String { tool == .text ? "Font size" : "Weight" }
     var sizeRange: ClosedRange<Double> { tool == .text ? 14...72 : 1...20 }
     var sizeValue: Double { tool == .text ? fontSize : weight }
@@ -80,8 +83,19 @@ final class ToolbarViewModel {
         onPreferencesChanged?(.color)
     }
 
+    func selectCustomColor(_ value: String) {
+        guard let normalized = CustomColor.parse(value) else {
+            NSLog("Invalid custom annotation color")
+            return
+        }
+        customColor = normalized
+        colorIndex = 8
+        onSelectionChanged(tool, style)
+        onPreferencesChanged?(.color)
+    }
+
     func setSize(_ value: Double) {
-        let clamped = Style.make(color: Swatches.all[colorIndex], opacity: opacity,
+        let clamped = Style.make(color: style.color, opacity: opacity,
                                  weight: tool == .text ? weight : value,
                                  fontSize: tool == .text ? value : fontSize)
         weight = clamped.weight
@@ -91,7 +105,7 @@ final class ToolbarViewModel {
     }
 
     func setOpacity(_ value: Double) {
-        opacity = Style.make(color: Swatches.all[colorIndex], opacity: value, weight: weight, fontSize: fontSize).opacity
+        opacity = Style.make(color: style.color, opacity: value, weight: weight, fontSize: fontSize).opacity
         onSelectionChanged(tool, style)
         onPreferencesChanged?(.opacity)
     }
@@ -167,9 +181,12 @@ final class ToolbarViewModel {
             NSLog("Unsupported saved tool %@; using Arrow", settings.tool)
             tool = .arrow
         }
-        colorIndex = Swatches.all.indices.contains(settings.colorIndex) ? settings.colorIndex : 0
+        customColor = CustomColor.parse(settings.customColor)
+        colorIndex = Swatches.all.indices.contains(settings.colorIndex) || (settings.colorIndex == 8 && customColor != nil)
+            ? settings.colorIndex : 0
         let savedStyle = settings.toolStyles[settings.tool]
-        let restored = Style.make(color: Swatches.all[colorIndex], opacity: savedStyle?.opacity ?? settings.opacity,
+        let restored = Style.make(color: Swatches.resolve(index: colorIndex, customColor: customColor),
+                                  opacity: savedStyle?.opacity ?? settings.opacity,
                                   weight: tool == .text ? settings.weight : (savedStyle?.weight ?? settings.weight),
                                   fontSize: tool == .text ? (savedStyle?.weight ?? settings.fontSize) : settings.fontSize)
         weight = restored.weight
@@ -196,7 +213,9 @@ final class ToolbarViewModel {
             settings.fontSize = fontSize
             settings.opacity = opacity
             settings.toolStyles[toolName] = ToolStyleSetting(weight: tool == .text ? fontSize : weight, opacity: opacity)
-        case .color: settings.colorIndex = colorIndex
+        case .color:
+            settings.colorIndex = colorIndex
+            settings.customColor = customColor
         case .size, .opacity:
             settings.weight = weight
             settings.fontSize = fontSize

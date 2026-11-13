@@ -82,18 +82,11 @@ struct ToolbarView: View {
             Divider().frame(width: vertical ? 24 : 1, height: vertical ? 1 : 24)
             ForEach(Swatches.all.indices, id: \.self) { index in
                 let swatch = Swatches.all[index]
-                Button {
-                    model.selectColor(index)
-                } label: {
-                    Circle()
-                        .fill(Color(cgColor: ShapeLayerFactory.color(from: swatch.hex)))
-                        .frame(width: 20, height: 20)
-                        .overlay(Circle().strokeBorder(model.colorIndex == index ? Color.primary : .clear, lineWidth: 2))
-                }
+                ColorSwatchButton(color: swatch, selected: model.colorIndex == index,
+                                  tooltip: model.tooltip(swatch.name, action: colorAction(index)),
+                                  select: { model.selectColor(index) },
+                                  open: { model.onOpenColorDialog?(index) })
                 .frame(width: vertical ? 32 : 24, height: vertical ? 24 : 32)
-                .buttonStyle(.plain)
-                .accessibilityLabel(swatch.name)
-                .help(model.tooltip(swatch.name, action: colorAction(index)))
             }
             Divider().frame(width: vertical ? 24 : 1, height: vertical ? 1 : 24)
             actionButton("Undo", "arrow.uturn.backward", .undo, disabled: !model.canUndo, action: model.undo)
@@ -163,6 +156,58 @@ struct ToolbarView: View {
 
     private func colorAction(_ index: Int) -> AppAction {
         [.selectColor1, .selectColor2, .selectColor3, .selectColor4][index]
+    }
+}
+
+struct ColorSwatchButton: NSViewRepresentable {
+    let color: SwatchColor
+    let selected: Bool
+    let tooltip: String
+    let select: () -> Void
+    let open: () -> Void
+
+    func makeNSView(context: Context) -> SwatchButton {
+        let button = SwatchButton()
+        button.isBordered = false
+        button.imagePosition = .imageOnly
+        button.target = button
+        button.action = #selector(SwatchButton.selectColor)
+        return button
+    }
+
+    func updateNSView(_ button: SwatchButton, context: Context) {
+        button.select = select
+        button.open = open
+        button.toolTip = tooltip
+        button.setAccessibilityLabel(color.name)
+        button.setAccessibilityValue(selected ? "Selected" : "Not selected")
+        guard let fill = NSColor(cgColor: ShapeLayerFactory.color(from: color.hex)) else {
+            preconditionFailure("Invalid swatch color")
+        }
+        button.image = NSImage(size: NSSize(width: 24, height: 24), flipped: false) { rect in
+            fill.setFill()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 2, dy: 2)).fill()
+            if selected {
+                NSColor.labelColor.setStroke()
+                let path = NSBezierPath(ovalIn: rect.insetBy(dx: 3, dy: 3))
+                path.lineWidth = 2
+                path.stroke()
+            }
+            return true
+        }
+    }
+
+    final class SwatchButton: NSButton {
+        var select: (() -> Void)?
+        var open: (() -> Void)?
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) {}
+        override func mouseUp(with event: NSEvent) {
+            guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+            if event.clickCount == 1 { select?() }
+            if event.clickCount == 2 { open?() }
+        }
+        @objc func selectColor() { select?() }
     }
 }
 

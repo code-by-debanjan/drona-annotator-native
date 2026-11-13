@@ -10,6 +10,7 @@ final class OverlayManager: NSObject {
     private var observation: UUID?
     private var panels: [String: any ManagedOverlay] = [:]
     private var drawingEnabled = false
+    private var inputSuspensions: Set<UUID> = []
     private var tool: DrawingTool = .arrow
     private var style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
     var orderOtherWindows: (() -> Void)?
@@ -44,7 +45,26 @@ final class OverlayManager: NSObject {
 
     func setDrawingEnabled(_ enabled: Bool) {
         drawingEnabled = enabled
-        panels.values.forEach { $0.setDrawingEnabled(enabled) }
+        updateInput()
+    }
+
+    func suspendInput() -> UUID {
+        let token = UUID()
+        inputSuspensions.insert(token)
+        updateInput()
+        return token
+    }
+
+    func resumeInput(_ token: UUID) {
+        guard inputSuspensions.remove(token) != nil else {
+            NSLog("Unknown overlay input suspension token")
+            return
+        }
+        updateInput()
+    }
+
+    private func updateInput() {
+        panels.values.forEach { $0.setDrawingEnabled(drawingEnabled && inputSuspensions.isEmpty) }
     }
 
     func setDrawingSettings(tool: DrawingTool, style: Style) {
@@ -94,7 +114,7 @@ final class OverlayManager: NSObject {
             }
             panel.updateFrame(frame)
             panel.setDrawingSettings(tool: tool, style: style)
-            panel.setDrawingEnabled(drawingEnabled)
+            panel.setDrawingEnabled(drawingEnabled && inputSuspensions.isEmpty)
         }
         orderAll()
         onReconciled?()

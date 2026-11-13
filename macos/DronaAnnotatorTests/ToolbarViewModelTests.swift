@@ -6,6 +6,57 @@ import Observation
 import XCTest
 
 final class ToolbarViewModelTests: XCTestCase {
+    func testSwatchMouseClicksSelectOnceAndOpenOnlyOnDoubleClick() async throws {
+        try await MainActor.run {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 80),
+                                  styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            let button = ColorSwatchButton.SwatchButton(frame: NSRect(x: 0, y: 0, width: 32, height: 32))
+            window.contentView?.addSubview(button)
+            var selected = 0
+            var opened = 0
+            button.select = { selected += 1 }
+            button.open = { opened += 1 }
+            for clicks in 1...3 {
+                let event = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseUp, location: NSPoint(x: 10, y: 10),
+                                                             modifierFlags: [], timestamp: 0,
+                                                             windowNumber: window.windowNumber, context: nil,
+                                                             eventNumber: clicks, clickCount: clicks, pressure: 0))
+                button.mouseUp(with: event)
+            }
+            XCTAssertEqual(selected, 1)
+            XCTAssertEqual(opened, 1)
+        }
+    }
+
+    func testCustomColorPersistsAndDoesNotMutateExistingStyle() async {
+        await MainActor.run {
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                         mode: ModeController(effects: FakeModeEffects()),
+                                         onSelectionChanged: { _, _ in }, onQuit: {})
+            model.selectCustomColor("#f60")
+            let original = model.style
+            model.setOpacity(0.5)
+            model.setSize(10)
+            XCTAssertEqual(model.style.color.hex, "#FF6600")
+            XCTAssertEqual(original.opacity, 1)
+            var settings = AppSettings()
+            model.savePreferences(to: &settings, changed: .color)
+            XCTAssertEqual(settings.colorIndex, 8)
+            XCTAssertEqual(settings.customColor, "#FF6600")
+            model.selectColor(1)
+            model.savePreferences(to: &settings, changed: .color)
+            XCTAssertEqual(settings.customColor, "#FF6600")
+            settings.colorIndex = 8
+            model.restore(settings)
+            XCTAssertEqual(model.style.color.hex, "#FF6600")
+            settings.customColor = "invalid"
+            model.restore(settings)
+            XCTAssertEqual(model.colorIndex, 0)
+        }
+    }
+
     func testLoginItemStatusMapping() async {
         await MainActor.run {
             XCTAssertEqual(LoginItemService.map(.enabled), .enabled)
@@ -195,12 +246,14 @@ final class ToolbarViewModelTests: XCTestCase {
             settings.shortcuts["ToolPen"] = "Cmd+Shift+Q"
             settings.shortcuts["ToolSelect"] = "S"
             settings.shortcuts["ToolText"] = "invalid"
+            settings.shortcuts["SelectColor5"] = "Cmd+F3"
             let map = ShortcutMap()
             AppDelegate.restoreShortcuts(settings, into: map)
             XCTAssertNil(map.get(.toolArrow))
             XCTAssertEqual(map.get(.toolPen), KeyCombo(modifiers: [.cmd, .shift], key: .q))
             XCTAssertEqual(map.get(.toolSelect), KeyCombo(key: .e))
             XCTAssertEqual(map.get(.toolText), KeyCombo(key: .t))
+            XCTAssertNil(map.get(.selectColor5))
         }
     }
 
@@ -237,6 +290,13 @@ final class ToolbarViewModelTests: XCTestCase {
             XCTAssertEqual(restored.fontSize, 38)
             XCTAssertEqual(restored.opacity, 0.6)
             XCTAssertEqual(restored.layout, .vertical)
+
+            model.selectCustomColor("#12AB34")
+            try store.flush()
+            let customStore = try SettingsStore(url: file) { _ in XCTFail("Unexpected settings warning") }
+            restored.restore(customStore.current)
+            XCTAssertEqual(restored.colorIndex, 8)
+            XCTAssertEqual(restored.style.color.hex, "#12AB34")
         }
     }
 

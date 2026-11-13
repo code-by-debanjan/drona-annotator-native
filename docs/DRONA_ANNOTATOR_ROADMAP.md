@@ -1926,7 +1926,7 @@ public static string For(string hex)
 
 #### macOS (Swift)
 
-**Status:** deferred; the following is the revised port plan, not completed Mac functionality.
+**Status:** partially implemented. Four fixed swatches, the native color panel, custom-color persistence and input suspension are connected and covered by local tests. The hands-on focus, keyboard, accessibility and display checks below remain open. The following records the port plan and acceptance requirements.
 
 **Touches (proposed Mac files):** `macos/DronaCore/Sources/DronaCore/Domain/Style/{SwatchColor,Swatches,CustomColor,CheckInk,Hsv}.swift`, `.../Application/Settings/AppSettings.swift`, `macos/DronaAnnotator/Toolbar/Controls/ColorSwatchRow.swift`, `.../Toolbar/NativeColorDialogCoordinator.swift`, `.../Platform/CarbonHotkeyService.swift`, `.../Platform/SettingsStore.swift`, `DronaCoreTests` and `DronaAnnotatorTests`.
 

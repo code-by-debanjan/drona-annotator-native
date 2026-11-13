@@ -43,7 +43,10 @@ final class CarbonHotkeyService {
     private var nextID: UInt32 = 1
     private var alwaysActive = false
     private var drawingActive = false
-    private var suspended = false
+    private var manualSuspended = false
+    private var suspensionTokens: Set<UUID> = []
+    private var suspended: Bool { manualSuspended || !suspensionTokens.isEmpty }
+    var isSafelySuspended: Bool { suspended && registrations.isEmpty && orphanedIDs.isEmpty }
     private var stopped = false
     var onPressed: ((AppAction) -> Void)?
     var onFailure: ((AppAction, HotkeyFailure) -> Void)?
@@ -71,14 +74,29 @@ final class CarbonHotkeyService {
     }
 
     func suspendAll() {
-        guard !stopped, !suspended else { return }
-        suspended = true
+        guard !stopped, !manualSuspended else { return }
+        manualSuspended = true
         reconcile()
     }
 
     func resumeAll() {
-        guard !stopped, suspended else { return }
-        suspended = false
+        guard !stopped, manualSuspended else { return }
+        manualSuspended = false
+        reconcile()
+    }
+
+    func suspend() -> UUID {
+        let token = UUID()
+        suspensionTokens.insert(token)
+        reconcile()
+        return token
+    }
+
+    func resume(_ token: UUID) {
+        guard suspensionTokens.remove(token) != nil else {
+            NSLog("Unknown hotkey suspension token")
+            return
+        }
         reconcile()
     }
 
