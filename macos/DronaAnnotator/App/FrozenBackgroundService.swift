@@ -70,9 +70,10 @@ final class FrozenBackgroundService {
         authorizationTask = nil
         tasks.values.forEach { $0.cancel() }
         tasks.removeAll()
-        for display in displays() {
-            setImage(display.id, nil)
-            pending(display.id, false)
+        let ids = Set((snapshot + displays()).map(\.id))
+        for id in ids {
+            setImage(id, nil)
+            pending(id, false)
         }
         snapshot = []
     }

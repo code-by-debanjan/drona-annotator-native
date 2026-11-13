@@ -97,8 +97,19 @@ struct ToolbarView: View {
             Divider().frame(width: vertical ? 24 : 1, height: vertical ? 1 : 24)
             actionButton("Undo", "arrow.uturn.backward", .undo, disabled: !model.canUndo, action: model.undo)
             actionButton("Redo", "arrow.uturn.forward", .redo, disabled: !model.canRedo, action: model.redo)
-            actionButton(model.perDisplayUndo ? "Clear this display" : "Clear all", "trash",
-                         .clearAll, disabled: !model.canClear, action: model.clear)
+            actionButton(model.clearLabel, "trash", .clearAll, disabled: !model.canClear, action: model.clear)
+            if model.boardVisible {
+                Button { model.onOpenBoardColorDialog?() } label: {
+                    Circle()
+                        .fill(Color(nsColor: NSColor(cgColor: ShapeLayerFactory.color(from: model.boardColor)) ?? .white))
+                        .overlay(Circle().strokeBorder(.secondary, lineWidth: 1))
+                        .frame(width: 20, height: 20)
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Board color")
+                .help("Board color")
+            }
             if model.onExportScreenshot == nil {
                 unavailableButton("Save screenshot", "camera", nil)
             } else {

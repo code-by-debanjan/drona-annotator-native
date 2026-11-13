@@ -4,6 +4,32 @@ import DronaCore
 import XCTest
 
 final class FrozenBackgroundServiceTests: XCTestCase {
+    @MainActor
+    func testExcludedBoardDisplayReleasesPendingAndSkipsAuthorizationWhenAlone() async throws {
+        let harness = FrozenHarness()
+        let service = harness.makeService()
+        service.beginDrawing()
+        try await wait { harness.continuations.count == 2 }
+        harness.complete("A", result: .success(try image()))
+        harness.complete("B", result: .success(try image()))
+        try await wait { harness.hints == 1 }
+        harness.displays.removeAll { $0.id == "A" }
+        service.reconcile()
+        XCTAssertEqual(harness.hasImage["A"], false)
+        XCTAssertEqual(harness.pending["A"], false)
+        try await wait { harness.continuations.count == 1 }
+        harness.complete("B", result: .success(try image()))
+        try await wait { harness.pending["B"] == false }
+        harness.displays.removeAll()
+        let authorizations = harness.authorizationCount
+        service.reconcile()
+        XCTAssertEqual(harness.hasImage["B"], false)
+        XCTAssertEqual(harness.pending["B"], false)
+        try await Task.sleep(nanoseconds: 20_000_000)
+        XCTAssertEqual(harness.authorizationCount, authorizations)
+        service.endDrawing()
+    }
+
     // contract: C-FRZ-1,C-FRZ-2
     // contract: C-FRZ-3
     @MainActor
@@ -204,12 +230,16 @@ private final class FrozenHarness {
     var hasImage: [String: Bool] = [:]
     var continuations: [String: CheckedContinuation<CapturedImage, Error>] = [:]
     var authorizationError: Error?
+    var authorizationCount = 0
     var errors: [Error] = []
     var hints = 0
 
     func makeService() -> FrozenBackgroundService {
         FrozenBackgroundService(enabled: true, displays: { self.displays },
-                                authorize: { if let error = self.authorizationError { throw error } },
+                                authorize: {
+                                    self.authorizationCount += 1
+                                    if let error = self.authorizationError { throw error }
+                                },
                                 capture: { display in
                                     try await withCheckedThrowingContinuation { self.continuations[display.id] = $0 }
                                 },

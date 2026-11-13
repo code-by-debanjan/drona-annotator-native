@@ -4,6 +4,85 @@ import DronaCore
 import XCTest
 
 final class OverlayManagerTests: XCTestCase {
+    func testWhiteboardMovesBetweenPanelsAndExcludesCaptureTarget() async throws {
+        try await MainActor.run {
+            let source = FakeDisplays()
+            source.displays = [display("A"), display("B")]
+            let factory = PanelFactory()
+            let manager = OverlayManager(displays: source,
+                                         frameForDisplay: { _ in NSRect(x: 0, y: 0, width: 100, height: 100) },
+                                         makePanel: { factory.make($0, $1) }, spaces: NotificationCenter())
+            defer { manager.stop() }
+            let a = try XCTUnwrap(factory.byID["A"]?.first)
+            let b = try XCTUnwrap(factory.byID["B"]?.first)
+            manager.setWhiteboard(displayID: "A", visible: true, color: "#1F3D2B")
+            XCTAssertEqual(a.boardColor, "#1F3D2B")
+            XCTAssertNil(b.boardColor)
+            XCTAssertEqual(manager.captureDisplays.map(\.id), ["B"])
+            manager.setWhiteboard(displayID: "B", visible: true, color: "#FFFFFF")
+            XCTAssertNil(a.boardColor)
+            XCTAssertEqual(b.boardColor, "#FFFFFF")
+            XCTAssertEqual(manager.captureDisplays.map(\.id), ["A"])
+            manager.setWhiteboard(displayID: "B", visible: false, color: "#FFFFFF")
+            XCTAssertNil(b.boardColor)
+            XCTAssertEqual(manager.captureDisplays.map(\.id), ["A"])
+            manager.setWhiteboard(displayID: nil, visible: false, color: "#FFFFFF")
+            XCTAssertEqual(manager.captureDisplays.map(\.id), ["A", "B"])
+        }
+    }
+
+    func testWhiteboardSwapsSurfacesAndPreservesSeparateMarks() async throws {
+        try await MainActor.run {
+            let screenStore = DisplayCanvasStore()
+            let boardStore = DisplayCanvasStore()
+            let screenStyle = Style.make(color: Swatches.all[3], opacity: 1, weight: 6, fontSize: 24)
+            let boardStyle = Style.make(color: Swatches.all[0], opacity: 1, weight: 6, fontSize: 24)
+            screenStore.add(.pen(id: UUID(), style: screenStyle,
+                                 points: [Vec2(x: 10, y: 20), Vec2(x: 100, y: 20)]), to: "A")
+            boardStore.add(.pen(id: UUID(), style: boardStyle,
+                                points: [Vec2(x: 10, y: 40), Vec2(x: 100, y: 40)]), to: "A")
+            let screen = AnnotationCanvasView(store: screenStore, history: UndoCoordinator(), displayID: "A")
+            let board = AnnotationCanvasView(store: boardStore, history: UndoCoordinator(), displayID: "A")
+            let panel = OverlayPanel(frame: NSRect(x: 0, y: 0, width: 128, height: 80),
+                                     canvas: screen, boardCanvas: board)
+            defer { panel.close() }
+            panel.setDrawingEnabled(true)
+            panel.setBackgroundPending(true)
+            XCTAssertTrue(panel.ignoresMouseEvents)
+            panel.setWhiteboard(color: "#1F3D2B")
+            XCTAssertFalse(panel.ignoresMouseEvents)
+            XCTAssertTrue(screen.isHidden)
+            XCTAssertFalse(board.isHidden)
+            XCTAssertTrue(screen.superview === board.superview)
+            XCTAssertTrue(panel.contentView?.hitTest(NSPoint(x: 20, y: 20)) === board)
+            screen.layoutSubtreeIfNeeded()
+            board.layoutSubtreeIfNeeded()
+            let context = try XCTUnwrap(CGContext(data: nil, width: 128, height: 80, bitsPerComponent: 8,
+                                                  bytesPerRow: 512,
+                                                  space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            try XCTUnwrap(board.layer).render(in: context)
+            let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            XCTAssertEqual(Array(UnsafeBufferPointer(start: bytes, count: 4)), [31, 61, 43, 255])
+            let red = (0..<(128 * 80)).filter { bytes[$0 * 4] > 150 && bytes[$0 * 4 + 1] < 30 }
+            XCTAssertGreaterThan(red.count, 100)
+            panel.setWhiteboard(color: nil)
+            XCTAssertFalse(screen.isHidden)
+            XCTAssertTrue(board.isHidden)
+            XCTAssertTrue(panel.ignoresMouseEvents)
+            let screenContext = try XCTUnwrap(CGContext(data: nil, width: 128, height: 80, bitsPerComponent: 8,
+                                                        bytesPerRow: 512,
+                                                        space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+                                                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            try XCTUnwrap(screen.layer).render(in: screenContext)
+            let screenBytes = try XCTUnwrap(screenContext.data).assumingMemoryBound(to: UInt8.self)
+            let green = (0..<(128 * 80)).filter { screenBytes[$0 * 4 + 1] > 80 && screenBytes[$0 * 4] < 100 }
+            XCTAssertGreaterThan(green.count, 100)
+            XCTAssertEqual(screenStore.shapes(for: "A").count, 1)
+            XCTAssertEqual(boardStore.shapes(for: "A").count, 1)
+        }
+    }
+
     func testColorDialogConfirmCancelAndNestedSuspension() async throws {
         try await MainActor.run {
             let source = FakeDisplays()
@@ -44,6 +123,12 @@ final class OverlayManagerTests: XCTestCase {
             overlays.setDrawingEnabled(false)
             coordinator.finish(confirmed: true)
             coordinator.finish(confirmed: true)
+            XCTAssertEqual(applied, ["#FF6600"])
+            var boardColor: String?
+            coordinator.present(color: Swatches.all[0], apply: { boardColor = $0 })
+            NSColorPanel.shared.color = NSColor(srgbRed: 0.1, green: 0.2, blue: 0.3, alpha: 1)
+            coordinator.finish(confirmed: true)
+            XCTAssertEqual(boardColor, "#1A334D")
             XCTAssertEqual(applied, ["#FF6600"])
             XCTAssertFalse(overlay.drawing)
             XCTAssertTrue(hotkeys.isRegistered(.toolArrow))
@@ -426,6 +511,7 @@ private final class FakePanel: ManagedOverlay {
     var shows = 0
     var closes = 0
     var tool: DrawingTool = .arrow
+    var boardColor: String?
     init(frame: NSRect) { self.frame = frame }
     func updateFrame(_ frame: NSRect) { self.frame = frame }
     func setDrawingEnabled(_ enabled: Bool) { drawing = enabled }
@@ -434,6 +520,7 @@ private final class FakePanel: ManagedOverlay {
     func cancelPixelErase() -> Bool { false }
     func setBackgroundPending(_ pending: Bool) {}
     func setFrozenBackground(_ capture: CapturedImage?) {}
+    func setWhiteboard(color: String?) { boardColor = color }
     func show() { shows += 1 }
     func close() { closes += 1 }
 }

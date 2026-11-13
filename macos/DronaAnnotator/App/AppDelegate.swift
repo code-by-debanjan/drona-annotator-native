@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: StatusItemController?
     private var trayController: TrayController?
     private var frozenBackground: FrozenBackgroundService?
+    private var whiteboard: WhiteboardController?
     private var colorDialog: NativeColorDialogCoordinator?
     private var singleInstance: SingleInstance?
     private var isPrimaryInstance = false
@@ -99,12 +100,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Self.restoreShortcuts(settings.current, into: shortcuts)
             self.shortcuts = shortcuts
             lastSavedShortcuts = shortcuts.bindings
+            let boardStore = DisplayCanvasStore()
+            let boardHistory = UndoCoordinator()
             let overlays = OverlayManager(
                 displays: displays,
                 frameForDisplay: { displays.screen(for: $0)?.frame },
-                makePanel: { [weak self, store, history, shortcuts] id, frame in
+                makePanel: { [weak self, store, history, boardStore, boardHistory, shortcuts] id, frame in
                     OverlayPanel(frame: frame, canvas: AnnotationCanvasView(store: store, history: history,
                                                                            displayID: id, shortcuts: shortcuts),
+                                 boardCanvas: AnnotationCanvasView(store: boardStore, history: boardHistory,
+                                                                   displayID: id, shortcuts: shortcuts),
                                  onTextEditingChange: { [weak self] editing in
                                      self?.modeEffects?.setTextEditing(editing, displayID: id)
                                  })
@@ -116,6 +121,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let mode = ModeController(effects: effects)
             modeController = mode
             effects.mode = mode
+            let connectedDisplays = { [weak displays] () -> [DisplayInfo] in
+                guard let displays else { return [] }
+                let active = Set(NSScreen.screens.compactMap {
+                    ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+                })
+                return displays.displays.filter { display in
+                    guard let number = displays.screen(for: display.id)?
+                        .deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return false }
+                    return active.contains(number.uint32Value)
+                }
+            }
+            let board = WhiteboardController(mode: mode, connectedDisplays: {
+                Set(connectedDisplays().map(\.id))
+            }, color: settings.current.boardColor, store: boardStore, history: boardHistory)
+            whiteboard = board
             let hotkeyService: CarbonHotkeyService?
             do {
                 let native = try CarbonHotkeyNative()
@@ -138,6 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                              hotkeyService?.isRegistered($0) ?? false
                                          })
             toolbarModel = model
+            model.whiteboard = board
             model.restore(settings.current)
             hotkeyService?.setAction(.toolSelect, enabled: model.eraserEnabled)
             overlays.setEraserMode(model.eraserMode)
@@ -174,6 +195,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.onOpenColorDialog = { [weak colorDialog] index in
                 colorDialog?.present(color: Swatches.all[index])
             }
+            let chooseBoardColor = { [weak colorDialog, weak board] in
+                guard let board, let color = Swatches.custom(board.color) else { return }
+                colorDialog?.present(color: color, apply: { [weak board] in board?.setColor($0) })
+            }
+            model.onOpenBoardColorDialog = chooseBoardColor
             panel.onKeyboardFocusChanged = { [weak effects] focused in effects?.setToolbarFocused(focused) }
             model.onFocusToolbar = { [weak mode, weak panel] in
                 mode?.handle(.showToolbar)
@@ -206,14 +232,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                       }) else { throw ScreenRecordingError.displayUnavailable }
                 return display
             }
-            model.onExportScreenshot = { [store] in
+            model.onExportScreenshot = { [store, board] in
                 let display = try captureDisplay()
-                return try await exporter.save(display: display, shapes: store.shapes(for: display.id))
+                let isBoard = board.isVisible && board.displayID == display.id
+                let shapes = (isBoard ? board.store : store).shapes(for: display.id)
+                return try await exporter.save(display: display, shapes: shapes,
+                                               boardBackground: isBoard ? board.color : nil)
             }
             let pasteboard = PasteboardService()
-            model.onCopyScreenshot = { [store] in
+            model.onCopyScreenshot = { [store, board] in
                 let display = try captureDisplay()
-                try await exporter.copy(display: display, shapes: store.shapes(for: display.id), clipboard: pasteboard)
+                let isBoard = board.isVisible && board.displayID == display.id
+                let shapes = (isBoard ? board.store : store).shapes(for: display.id)
+                try await exporter.copy(display: display, shapes: shapes, clipboard: pasteboard,
+                                        boardBackground: isBoard ? board.color : nil)
             }
             let frozen = FrozenBackgroundService(
                 enabled: settings.current.frozenBackground,
@@ -230,8 +262,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             frozenBackground = frozen
             effects.frozenBackground = frozen
-            overlays.onReconciled = { [weak frozen, weak panel, weak displays, weak model] in
+            board.onChanged = { [weak board, weak overlays, weak frozen, weak settings] in
+                guard let board else { return }
+                overlays?.setWhiteboard(displayID: board.displayID, visible: board.isVisible, color: board.color)
+                frozen?.reconcile()
+                if let settings, settings.current.boardColor != board.color {
+                    settings.update { $0.boardColor = board.color }
+                }
+            }
+            board.onRemovedDisplay = { [weak model] in
+                model?.showStatus("The whiteboard closed because its display was disconnected. Your marks will return with the display.")
+            }
+            overlays.onReconciled = { [weak self, weak board, weak frozen, weak panel, weak displays, weak model] in
                 guard let displays else { return }
+                board?.displaysChanged()
                 let lostDisplay = toolbarDisplayID.map { id in !displays.displays.contains(where: { $0.id == id }) } ?? false
                 panel?.ensureVisible(forcePrimary: lostDisplay)
                 if lostDisplay, let primary = displays.displays.first(where: \.isPrimary) {
@@ -239,6 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 if let panel, let actual = displays.displayID(at: panel.barAnchor) { toolbarDisplayID = actual }
                 model?.setToolbarDisplayID(toolbarDisplayID)
+                self?.settingsWindow?.model.refreshBoardDisplays()
                 frozen?.reconcile()
             }
             model.onFrozenChanged = { [weak frozen, weak settings] enabled in
@@ -249,7 +294,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let diagnostics = DiagnosticsExporter(displays: displays, log: logger, settings: settings)
             let settingsModel = SettingsViewModel(toolbar: model, map: shortcuts, settings: settings,
                                                   hotkeys: hotkeyService, diagnostics: diagnostics)
+            settingsModel.whiteboard = board
+            settingsModel.availableDisplays = connectedDisplays
+            settingsModel.onChooseBoardColor = chooseBoardColor
             let settingsWindow = SettingsWindowController(model: settingsModel, toolbar: panel)
+            settingsModel.onBoardOpened = { [weak settingsWindow, weak settingsModel, weak board,
+                                             weak displays, weak panel, weak model] id in
+                guard let screen = displays?.screen(for: id), let panel else {
+                    model?.showStatus("The whiteboard display is no longer available.")
+                    board?.close()
+                    settingsModel?.refreshBoardDisplays()
+                    return
+                }
+                panel.move(to: screen)
+                model?.setToolbarDisplayID(id)
+                toolbarDisplayID = id
+                settingsWindow?.window?.close()
+            }
             settingsWindow.onKeyboardFocusChanged = { [weak effects] focused in effects?.setSettingsFocused(focused) }
             self.settingsWindow = settingsWindow
             model.onOpenSettings = { [weak settingsWindow] in settingsWindow?.present() }
@@ -294,6 +355,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         colorDialog = nil
         frozenBackground?.endDrawing()
         frozenBackground = nil
+        whiteboard = nil
         if let settingsShortcutMonitor { NSEvent.removeMonitor(settingsShortcutMonitor) }
         settingsShortcutMonitor = nil
         settingsWindow?.window?.close()

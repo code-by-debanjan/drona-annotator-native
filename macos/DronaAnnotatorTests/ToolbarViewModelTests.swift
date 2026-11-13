@@ -6,6 +6,84 @@ import Observation
 import XCTest
 
 final class ToolbarViewModelTests: XCTestCase {
+    func testWhiteboardHistoryOverridesScreenAndPointerRouting() async {
+        await MainActor.run {
+            for perDisplay in [false, true] {
+                let store = DisplayCanvasStore()
+                let history = UndoCoordinator()
+                history.setPerDisplay(perDisplay)
+                let mode = ModeController(effects: FakeModeEffects())
+                let board = WhiteboardController(mode: mode, connectedDisplays: { ["A", "B"] })
+                let model = ToolbarViewModel(store: store, history: history, mode: mode,
+                                             onSelectionChanged: { _, _ in }, onQuit: {})
+                model.whiteboard = board
+                model.setToolbarDisplayID("A")
+                model.shortcutDisplayID = { "A" }
+                let screenShape = Shape.rectangle(id: UUID(), style: model.style,
+                                                  bounds: Rect2(x: 0, y: 0, width: 10, height: 10))
+                let boardShape = Shape.rectangle(id: UUID(), style: model.style,
+                                                 bounds: Rect2(x: 0, y: 0, width: 10, height: 10))
+                history.execute(CommitShapeCommand(store: store, displayID: "A", shape: screenShape))
+                board.open(displayID: "B")
+                board.history.execute(CommitShapeCommand(store: board.store, displayID: "B", shape: boardShape))
+                XCTAssertEqual(model.clearLabel, "Clear whiteboard")
+                XCTAssertTrue(model.canUndo)
+                XCTAssertTrue(model.canClear)
+                model.handleShortcut(.undo)
+                XCTAssertTrue(board.store.shapes(for: "B").isEmpty)
+                XCTAssertEqual(store.shapes(for: "A"), [screenShape])
+                XCTAssertTrue(model.canRedo)
+                model.redo()
+                XCTAssertEqual(board.store.shapes(for: "B"), [boardShape])
+                model.clear()
+                XCTAssertTrue(board.store.shapes(for: "B").isEmpty)
+                model.undo()
+                XCTAssertEqual(board.store.shapes(for: "B"), [boardShape])
+                mode.handle(.toggleClickThrough)
+                XCTAssertFalse(model.boardVisible)
+                model.undo()
+                XCTAssertTrue(store.shapes(for: "A").isEmpty)
+                XCTAssertEqual(board.store.shapes(for: "B"), [boardShape])
+            }
+        }
+    }
+
+    func testWhiteboardSettingsDisplayChoicesAndDisconnectedSelection() async throws {
+        try await MainActor.run {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let settings = try SettingsStore(url: url, report: { XCTFail($0) })
+            let mode = ModeController(effects: FakeModeEffects())
+            var displays = [
+                DisplayInfo(id: "A", name: "Primary display", bounds: Rect2(x: 0, y: 0, width: 10, height: 10),
+                            scale: 1, isPrimary: true),
+                DisplayInfo(id: "B", name: "External", bounds: Rect2(x: 10, y: 0, width: 10, height: 10),
+                            scale: 1, isPrimary: false)
+            ]
+            let board = WhiteboardController(mode: mode, connectedDisplays: { Set(displays.map(\.id)) })
+            let toolbar = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(), mode: mode,
+                                           onSelectionChanged: { _, _ in }, onQuit: {})
+            toolbar.setToolbarDisplayID("B")
+            let model = SettingsViewModel(toolbar: toolbar, map: ShortcutMap(), settings: settings, hotkeys: nil)
+            model.whiteboard = board
+            model.availableDisplays = { displays }
+            model.refreshBoardDisplays(preferCurrentBoard: true)
+            XCTAssertEqual(model.selectedBoardDisplayID, "B")
+            XCTAssertEqual(model.boardDisplayLabel(displays[0]), "Primary display (Primary)")
+            XCTAssertEqual(model.boardDisplayLabel(displays[1]), "External (Toolbar is here)")
+            var opened: String?
+            model.onBoardOpened = { opened = $0 }
+            model.openBoard()
+            XCTAssertEqual(opened, "B")
+            XCTAssertTrue(board.isVisible)
+            model.selectedBoardDisplayID = "A"
+            displays.removeFirst()
+            model.openBoard()
+            XCTAssertEqual(board.displayID, "B")
+            XCTAssertEqual(model.selectedBoardDisplayID, "B")
+            XCTAssertFalse(model.boardMessage.isEmpty)
+        }
+    }
+
     func testPerDisplayHistoryRoutesButtonsAndShortcuts() async {
         await MainActor.run {
             let store = DisplayCanvasStore()

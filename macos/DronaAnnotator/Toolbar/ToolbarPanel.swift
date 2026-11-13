@@ -132,6 +132,13 @@ final class ToolbarPanel: NSPanel {
         }
     }
 
+    func move(to screen: NSScreen) {
+        barInset = 0
+        setFrame(Self.restoredFrame(size: frame.size, visible: screen.visibleFrame, placement: ToolbarSettings()),
+                 display: true)
+        resizeToFit()
+    }
+
     func drag(with event: NSEvent) {
         dragging = true
         performDrag(with: event)
@@ -152,6 +159,7 @@ final class ToolbarPanel: NSPanel {
             _ = model.isCollapsed
             _ = model.exportMessage
             _ = model.eraserEnabled
+            _ = model.boardVisible
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 self?.resizeToFit()

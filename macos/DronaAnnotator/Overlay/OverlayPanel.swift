@@ -10,6 +10,7 @@ protocol ManagedOverlay: AnyObject {
     func cancelPixelErase() -> Bool
     func setBackgroundPending(_ pending: Bool)
     func setFrozenBackground(_ capture: CapturedImage?)
+    func setWhiteboard(color: String?)
     func show()
     func close()
 }
@@ -17,13 +18,17 @@ protocol ManagedOverlay: AnyObject {
 @MainActor
 final class OverlayPanel: NSPanel, ManagedOverlay {
     private let canvas: AnnotationCanvasView
+    private let boardCanvas: AnnotationCanvasView?
+    private var showingBoard = false
     private var drawingEnabled = false
     private var backgroundPending = false
     private var allowsKey = false
     private var previousApplication: NSRunningApplication?
 
-    init(frame: NSRect, canvas: AnnotationCanvasView, onTextEditingChange: @escaping (Bool) -> Void = { _ in }) {
+    init(frame: NSRect, canvas: AnnotationCanvasView, boardCanvas: AnnotationCanvasView? = nil,
+         onTextEditingChange: @escaping (Bool) -> Void = { _ in }) {
         self.canvas = canvas
+        self.boardCanvas = boardCanvas
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         isOpaque = false
@@ -34,10 +39,22 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
         animationBehavior = .none
         level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        contentView = canvas
+        if let boardCanvas {
+            let container = NSView(frame: NSRect(origin: .zero, size: frame.size))
+            container.wantsLayer = true
+            for view in [canvas, boardCanvas] {
+                view.frame = container.bounds
+                view.autoresizingMask = [.width, .height]
+                container.addSubview(view)
+            }
+            boardCanvas.isHidden = true
+            contentView = container
+        } else {
+            contentView = canvas
+        }
         setFrame(frame, display: true)
         ignoresMouseEvents = true
-        canvas.onTextEditingChange = { [weak self] editing in
+        let textEditingChanged: (Bool) -> Void = { [weak self] editing in
             guard let self else { return }
             if editing {
                 onTextEditingChange(true)
@@ -56,6 +73,8 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
                 onTextEditingChange(false)
             }
         }
+        canvas.onTextEditingChange = textEditingChanged
+        boardCanvas?.onTextEditingChange = textEditingChanged
     }
 
     override var canBecomeKey: Bool { allowsKey }
@@ -69,7 +88,7 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
     func setDrawingEnabled(_ enabled: Bool) {
         drawingEnabled = enabled
         updateInput()
-        if !enabled { canvas.cancel() }
+        if !enabled { canvas.cancel(); boardCanvas?.cancel() }
     }
 
     func setBackgroundPending(_ pending: Bool) {
@@ -82,19 +101,40 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
         canvas.setFrozenBackground(capture)
     }
 
+    func setWhiteboard(color: String?) {
+        guard let boardCanvas else { return }
+        let visible = color != nil
+        if showingBoard != visible {
+            canvas.cancel()
+            boardCanvas.cancel()
+        }
+        showingBoard = visible
+        if let color { boardCanvas.layer?.backgroundColor = ShapeLayerFactory.color(from: color) }
+        canvas.isHidden = visible
+        boardCanvas.isHidden = !visible
+        updateInput()
+    }
+
     private func updateInput() {
-        let active = drawingEnabled && !backgroundPending
+        let active = drawingEnabled && (showingBoard || !backgroundPending)
         ignoresMouseEvents = !active
-        canvas.setIndicatorEnabled(active)
+        canvas.setIndicatorEnabled(active && !showingBoard)
+        boardCanvas?.setIndicatorEnabled(active && showingBoard)
     }
 
     func setDrawingSettings(tool: DrawingTool, style: Style) {
         canvas.currentTool = tool
         canvas.currentStyle = style
+        boardCanvas?.currentTool = tool
+        boardCanvas?.currentStyle = style
     }
 
-    func setEraserMode(_ mode: EraserMode) { canvas.eraserMode = mode }
-    func cancelPixelErase() -> Bool { canvas.cancelPixelErase() }
+    func setEraserMode(_ mode: EraserMode) { canvas.eraserMode = mode; boardCanvas?.eraserMode = mode }
+    func cancelPixelErase() -> Bool {
+        let screen = canvas.cancelPixelErase()
+        let board = boardCanvas?.cancelPixelErase() ?? false
+        return screen || board
+    }
 
     func show() {
         orderFrontRegardless()
@@ -102,6 +142,7 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
 
     override func close() {
         canvas.cancel()
+        boardCanvas?.cancel()
         setFrozenBackground(nil)
         super.close()
     }

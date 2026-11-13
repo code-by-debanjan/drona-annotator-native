@@ -5,6 +5,39 @@ import ImageIO
 import XCTest
 
 final class ExportServiceTests: XCTestCase {
+    // contract: C-WB-6
+    @MainActor
+    func testBoardExportSkipsCaptureAndIncludesColorAndMarks() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let display = DisplayInfo(id: "A", name: "Board", bounds: Rect2(x: 0, y: 0, width: 128, height: 80),
+                                  scale: 2, isPrimary: true)
+        let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 6, fontSize: 24)
+        let shape = Shape.pen(id: UUID(), style: style, points: [Vec2(x: 10, y: 25), Vec2(x: 110, y: 25)])
+        let capture = ForbiddenCapture()
+        let service = ExportService(capture: capture, compositor: LayerExportCompositor(),
+                                    paths: TestPaths(directory: directory))
+        let file = try await service.save(display: display, shapes: [shape], boardBackground: "#1F3D2B")
+        let clipboard = FakeClipboard(failures: 0)
+        try await service.copy(display: display, shapes: [shape], clipboard: clipboard, boardBackground: "#1F3D2B")
+        XCTAssertEqual(capture.calls, 0)
+        for data in [try Data(contentsOf: file), try XCTUnwrap(clipboard.png), try XCTUnwrap(clipboard.tiff)] {
+            let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+            let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            XCTAssertEqual(image.width, 256)
+            XCTAssertEqual(image.height, 160)
+            let bitmap = try context(width: 256, height: 160)
+            bitmap.draw(image, in: CGRect(x: 0, y: 0, width: 256, height: 160))
+            let bytes = try XCTUnwrap(bitmap.data).assumingMemoryBound(to: UInt8.self)
+            XCTAssertEqual(Array(UnsafeBufferPointer(start: bytes, count: 4)), [31, 61, 43, 255])
+            var markedPixels = 0
+            for pixel in 0..<(256 * 160) where bytes[pixel * 4] > 150 && bytes[pixel * 4 + 1] < 30 {
+                markedPixels += 1
+            }
+            XCTAssertGreaterThan(markedPixels, 100)
+        }
+    }
+
     // contract: C-EXP-3
     @MainActor
     func testCopyUsesComposedImageRetriesAndDoesNotWriteFile() async throws {
@@ -199,6 +232,15 @@ private struct FakeCapture: ScreenCapturing {
     let captured: CapturedImage
     init(_ captured: CapturedImage) { self.captured = captured }
     func capture(_ display: DisplayInfo) async throws -> CapturedImage { captured }
+}
+
+@MainActor
+private final class ForbiddenCapture: ScreenCapturing {
+    private(set) var calls = 0
+    func capture(_ display: DisplayInfo) async throws -> CapturedImage {
+        calls += 1
+        throw ExportError.invalidCapture
+    }
 }
 
 private struct TestPaths: AppPathsProviding {

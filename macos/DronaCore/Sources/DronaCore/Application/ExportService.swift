@@ -80,8 +80,8 @@ public final class ExportService {
         self.clock = clock
     }
 
-    public func save(display: DisplayInfo, shapes: [Shape]) async throws -> URL {
-        let image = try await compose(display: display, shapes: shapes)
+    public func save(display: DisplayInfo, shapes: [Shape], boardBackground: String? = nil) async throws -> URL {
+        let image = try await compose(display: display, shapes: shapes, boardBackground: boardBackground)
         let paths = self.paths
         let date = clock()
         let name = display.name
@@ -95,8 +95,9 @@ public final class ExportService {
         }
     }
 
-    public func copy(display: DisplayInfo, shapes: [Shape], clipboard: any ClipboardWriting) async throws {
-        let image = try await compose(display: display, shapes: shapes)
+    public func copy(display: DisplayInfo, shapes: [Shape], clipboard: any ClipboardWriting,
+                     boardBackground: String? = nil) async throws {
+        let image = try await compose(display: display, shapes: shapes, boardBackground: boardBackground)
         let worker = Task.detached(priority: .userInitiated) {
             let png = try Self.encode(image.image, type: .png)
             let tiff = try Self.encode(image.image, type: .tiff)
@@ -115,9 +116,14 @@ public final class ExportService {
         throw ExportError.clipboardUnavailable
     }
 
-    private func compose(display: DisplayInfo, shapes: [Shape]) async throws -> CapturedImage {
+    private func compose(display: DisplayInfo, shapes: [Shape], boardBackground: String?) async throws -> CapturedImage {
         try Task.checkCancellation()
-        let captured = try await capture.capture(display)
+        let captured: CapturedImage
+        if let boardBackground {
+            captured = try Self.boardImage(display: display, color: boardBackground)
+        } else {
+            captured = try await capture.capture(display)
+        }
         try Task.checkCancellation()
         guard captured.matches(display) else { throw ExportError.invalidCapture }
         let composed = try compositor.compose(captured, shapes: shapes)
@@ -126,6 +132,27 @@ public final class ExportService {
         }
         try Task.checkCancellation()
         return CapturedImage(image: composed, scale: captured.scale)
+    }
+
+    private static func boardImage(display: DisplayInfo, color: String) throws -> CapturedImage {
+        let width = display.bounds.width * display.scale
+        let height = display.bounds.height * display.scale
+        guard display.scale.isFinite, display.scale > 0,
+              width.isFinite, height.isFinite, width > 0, height > 0,
+              width.rounded() < Double(Int.max), height.rounded() < Double(Int.max),
+              let hex = CustomColor.parse(color), let rgb = UInt32(hex.dropFirst(), radix: 16),
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: Int(width.rounded()), height: Int(height.rounded()),
+                                      bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw ExportError.compositionFailed
+        }
+        context.setFillColor(red: CGFloat((rgb >> 16) & 255) / 255,
+                             green: CGFloat((rgb >> 8) & 255) / 255,
+                             blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: context.width, height: context.height))
+        guard let image = context.makeImage() else { throw ExportError.compositionFailed }
+        return CapturedImage(image: image, scale: display.scale)
     }
 
     private nonisolated static func encodeAndWrite(_ image: CGImage, name: String, date: Date,

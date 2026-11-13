@@ -7,12 +7,14 @@ final class NativeColorDialogCoordinator: NSObject, NSWindowDelegate {
     private let hotkeys: CarbonHotkeyService?
     private weak var toolbar: ToolbarPanel?
     private let apply: (String) -> Void
+    private var selectedApply: ((String) -> Void)?
     private let show: (NSColorPanel) -> Void
     private let report: (String) -> Void
     private var panel: NSColorPanel?
     private var overlayToken: UUID?
     private var hotkeyToken: UUID?
     private var previousApplication: NSRunningApplication?
+    private weak var previousKeyWindow: NSWindow?
     private weak var previousDelegate: (any NSWindowDelegate)?
     private var previousAccessory: NSView?
     private var previousColor: NSColor?
@@ -39,7 +41,7 @@ final class NativeColorDialogCoordinator: NSObject, NSWindowDelegate {
         }
     }
 
-    func present(color: SwatchColor) {
+    func present(color: SwatchColor, apply: ((String) -> Void)? = nil) {
         if let panel {
             show(panel)
             return
@@ -50,6 +52,7 @@ final class NativeColorDialogCoordinator: NSObject, NSWindowDelegate {
         }
         let panel = NSColorPanel.shared
         self.panel = panel
+        selectedApply = apply
         previousDelegate = panel.delegate
         previousAccessory = panel.accessoryView
         previousColor = panel.color
@@ -61,6 +64,7 @@ final class NativeColorDialogCoordinator: NSObject, NSWindowDelegate {
         previousMode = panel.mode
         let front = NSWorkspace.shared.frontmostApplication
         previousApplication = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
+        previousKeyWindow = NSApp.keyWindow
         toolbarWasKey = toolbar?.isKeyWindow == true
         overlayToken = overlays.suspendInput()
         hotkeyToken = hotkeys?.suspend()
@@ -70,6 +74,9 @@ final class NativeColorDialogCoordinator: NSObject, NSWindowDelegate {
             hotkeyToken = nil
             overlayToken = nil
             self.panel = nil
+            selectedApply = nil
+            previousKeyWindow = nil
+            previousApplication = nil
             report("Could not safely suspend shortcuts for the color dialog.")
             return
         }
@@ -108,9 +115,10 @@ final class NativeColorDialogCoordinator: NSObject, NSWindowDelegate {
                 report("Could not convert the selected color to sRGB.")
                 return
             }
-            apply(hex)
+            (selectedApply ?? apply)(hex)
         }
         self.panel = nil
+        selectedApply = nil
         panel.orderOut(nil)
         panel.delegate = previousDelegate
         panel.accessoryView = previousAccessory
@@ -129,11 +137,14 @@ final class NativeColorDialogCoordinator: NSObject, NSWindowDelegate {
         previousColor = nil
         if toolbarWasKey, toolbar?.isVisible == true {
             toolbar?.beginKeyboardFocus()
+        } else if let window = previousKeyWindow, window.isVisible {
+            window.makeKeyAndOrderFront(nil)
         } else if NSApp.isActive, let previousApplication, !previousApplication.isTerminated,
                   !previousApplication.activate(options: []) {
             NSLog("Could not restore the previous application after the color dialog")
         }
         toolbarWasKey = false
+        previousKeyWindow = nil
         previousApplication = nil
     }
 

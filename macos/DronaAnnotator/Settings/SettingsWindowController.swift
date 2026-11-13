@@ -4,7 +4,7 @@ import Observation
 import SwiftUI
 
 enum SettingsSection: Hashable {
-    case general, shortcuts, appearance, layout, drawing, about
+    case general, shortcuts, appearance, layout, drawing, whiteboard, about
 }
 
 @MainActor @Observable
@@ -24,6 +24,13 @@ final class SettingsViewModel {
     private(set) var message = ""
     private(set) var theme: ThemeMode
     var frozen: Bool { toolbar.frozen }
+    var whiteboard: WhiteboardController?
+    var availableDisplays: () -> [DisplayInfo] = { [] }
+    var onBoardOpened: ((String) -> Void)?
+    var onChooseBoardColor: (() -> Void)?
+    private(set) var boardDisplays: [DisplayInfo] = []
+    var selectedBoardDisplayID = ""
+    private(set) var boardMessage = ""
 
     static let actions: [AppAction] = [
         .toolArrow, .toolRectangle, .toolEllipse, .toolPen, .toolText, .toolSelect,
@@ -52,6 +59,32 @@ final class SettingsViewModel {
     func setFrozen(_ enabled: Bool) {
         settings.update { $0.frozenBackground = enabled }
         toolbar.setFrozen(enabled)
+    }
+
+    func refreshBoardDisplays(preferCurrentBoard: Bool = false) {
+        boardDisplays = availableDisplays()
+        let wanted = preferCurrentBoard ? (whiteboard?.displayID ?? toolbar.toolbarDisplayID) : selectedBoardDisplayID
+        selectedBoardDisplayID = boardDisplays.first(where: { $0.id == wanted })?.id
+            ?? boardDisplays.first(where: { $0.id == whiteboard?.displayID })?.id
+            ?? boardDisplays.first(where: { $0.id == toolbar.toolbarDisplayID })?.id
+            ?? boardDisplays.first?.id ?? ""
+    }
+
+    func boardDisplayLabel(_ display: DisplayInfo) -> String {
+        var hints: [String] = []
+        if display.isPrimary { hints.append("Primary") }
+        if boardDisplays.count > 1 && display.id == toolbar.toolbarDisplayID { hints.append("Toolbar is here") }
+        return hints.isEmpty ? display.name : "\(display.name) (\(hints.joined(separator: ", ")))"
+    }
+
+    func openBoard() {
+        guard let whiteboard, whiteboard.open(displayID: selectedBoardDisplayID) else {
+            boardMessage = "That display is no longer connected. Pick another one."
+            refreshBoardDisplays()
+            return
+        }
+        boardMessage = ""
+        onBoardOpened?(selectedBoardDisplayID)
     }
 
     func beginDiagnostics() -> String? {
@@ -199,6 +232,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     func present() {
         guard let window else { return }
         model.general.refresh()
+        model.refreshBoardDisplays(preferCurrentBoard: true)
         if !window.isVisible {
             let front = NSWorkspace.shared.frontmostApplication
             previousApplication = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
@@ -283,6 +317,38 @@ private struct SettingsView: View {
                 Text("A still image is shown behind annotations while drawing. Refresh it from the toolbar.")
                     .foregroundStyle(.secondary)
             }.padding().tabItem { Text("Drawing") }.tag(SettingsSection.drawing)
+            Form {
+                Picker("Display", selection: $model.selectedBoardDisplayID) {
+                    if model.boardDisplays.isEmpty { Text("No displays available").tag("") }
+                    ForEach(model.boardDisplays, id: \.id) { display in
+                        Text(model.boardDisplayLabel(display)).tag(display.id)
+                    }
+                }
+                HStack {
+                    Button("Open board") { model.openBoard() }
+                        .disabled(model.whiteboard == nil || model.selectedBoardDisplayID.isEmpty)
+                    if model.whiteboard?.displayID != nil {
+                        Button("Close board") { model.whiteboard?.close() }
+                    }
+                }
+                if !model.boardMessage.isEmpty { Text(model.boardMessage).foregroundStyle(.red) }
+                HStack {
+                    Text("Board color")
+                    if let board = model.whiteboard {
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(Color(nsColor: NSColor(cgColor: ShapeLayerFactory.color(from: board.color)) ?? .white))
+                            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.secondary))
+                            .frame(width: 48, height: 24)
+                    }
+                    Button("Choose color...") { model.onChooseBoardColor?() }
+                }
+                HStack {
+                    ForEach([("White", "#FFFFFF"), ("Cream", "#FFF8E7"), ("Chalkboard", "#1F3D2B"),
+                             ("Black", "#000000")], id: \.1) { name, color in
+                        Button(name) { model.whiteboard?.setColor(color) }
+                    }
+                }
+            }.padding().tabItem { Text("Whiteboard") }.tag(SettingsSection.whiteboard)
             about.tabItem { Text("About") }.tag(SettingsSection.about)
         }
         .padding()

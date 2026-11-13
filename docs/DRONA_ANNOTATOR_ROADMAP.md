@@ -2388,7 +2388,7 @@ func capsule(_ s: ErasedSegment) -> CGPath {
 
 **ID:** `WBD-1` · **Module:** WBD · **Size:** W: L / M: M · **Builds on:** Scenarios 4, 8, 9, 10, 12, 17, 19, 23, 26, 30, 31, 32, 33
 
-**Status (2026-10-13): Windows implemented (automated checks only); macOS deferred. PO override of the entry point.** The original plan (a **Whiteboard** toolbar button with a chooser panel inside the toolbar) is **replaced**: the whiteboard is a **separate section of Settings**, and the board color can be changed. The behavior rules `C-WB-1` to `C-WB-6` are unchanged. Remaining gates: the hands-on checks of section 7 (multiple monitors with mixed scaling, real unplugging, screenshot pasted into other apps); they were not run.
+**Status:** Windows and macOS implemented with automated checks; physical checks remain open. PO override of the entry point. The original plan (a **Whiteboard** toolbar button with a chooser panel inside the toolbar) is **replaced**: the whiteboard is a **separate section of Settings**, and the board color can be changed. The behavior rules `C-WB-1` to `C-WB-6` are unchanged. Remaining gates: multiple monitors with mixed scaling, real unplugging, and pasting screenshots into other apps.
 
 **Goal:** A **Whiteboard** section in Settings where the user picks a display from a dropdown and presses **Open board**. That display's screen is replaced by a blank board (white by default, any color the user chooses) to draw on, and the toolbar comes along to that display (Spec 3.15, rules `C-WB-1` to `C-WB-6`). Final-feature-set scenario.
 
@@ -2459,7 +2459,7 @@ The file also has `open` of an unknown display (nothing happens), `commit`/`undo
 
 #### macOS (Swift)
 
-**Status:** deferred, no Mac code exists. The Windows entry point (a Settings section) is the plan to port; the toolbar-button chooser described in earlier drafts is not.
+**Status:** partially implemented. Settings, the separate board canvas and history, color persistence, display routing and capture-free board export are connected. Shared vectors and local integration tests pass. Physical display, pointer, Spaces/full-screen, unplug/replug, color-dialog and paste checks remain open.
 
 **Touches:** same Core files; `DronaAnnotator/Overlay/WhiteboardView.swift`, `OverlayPanel` (second layer group), `DronaAnnotator/Settings` (Whiteboard section), `DronaAnnotator/Toolbar` (board color button), `ExportService`.
 

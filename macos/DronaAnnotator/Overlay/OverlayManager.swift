@@ -13,10 +13,15 @@ final class OverlayManager: NSObject {
     private var inputSuspensions: Set<UUID> = []
     private var tool: DrawingTool = .arrow
     private var eraserMode: EraserMode = .shape
+    private var boardDisplayID: String?
+    private var boardVisible = false
+    private var boardColor = "#FFFFFF"
     private var style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
     var orderOtherWindows: (() -> Void)?
     var onReconciled: (() -> Void)?
-    var captureDisplays: [DisplayInfo] { displays.displays.filter { panels[$0.id] != nil } }
+    var captureDisplays: [DisplayInfo] {
+        displays.displays.filter { panels[$0.id] != nil && $0.id != boardDisplayID }
+    }
 
     init(displays: any DisplayProviding, frameForDisplay: @escaping (String) -> NSRect?,
          makePanel: @escaping (String, NSRect) -> any ManagedOverlay,
@@ -96,6 +101,15 @@ final class OverlayManager: NSObject {
         panels[displayID]?.setFrozenBackground(capture)
     }
 
+    func setWhiteboard(displayID: String?, visible: Bool, color: String) {
+        boardDisplayID = displayID
+        boardVisible = visible
+        boardColor = color
+        for (id, panel) in panels {
+            panel.setWhiteboard(color: visible && id == displayID ? color : nil)
+        }
+    }
+
     @objc private func spaceChanged() {
         reconcile()
     }
@@ -130,6 +144,7 @@ final class OverlayManager: NSObject {
             panel.updateFrame(frame)
             panel.setDrawingSettings(tool: tool, style: style)
             panel.setEraserMode(eraserMode)
+            panel.setWhiteboard(color: boardVisible && display.id == boardDisplayID ? boardColor : nil)
             panel.setDrawingEnabled(drawingEnabled && inputSuspensions.isEmpty)
         }
         orderAll()

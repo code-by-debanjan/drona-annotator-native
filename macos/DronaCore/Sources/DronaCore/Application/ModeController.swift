@@ -33,6 +33,7 @@ public final class ModeController {
     private let effects: any ModeEffects
     private var modeBeforeToolbar: AppMode = .background
     public private(set) var current: AppMode = .background
+    public var onModeChanged: ((AppMode) -> Void)?
 
     public init(effects: any ModeEffects) {
         self.effects = effects
@@ -64,6 +65,7 @@ public final class ModeController {
             modeBeforeToolbar = current
         }
         current = next
+        onModeChanged?(next)
         apply()
     }
 
