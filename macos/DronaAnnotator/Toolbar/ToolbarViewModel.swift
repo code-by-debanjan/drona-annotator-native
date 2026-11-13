@@ -7,6 +7,10 @@ enum ToolbarLayout {
     case horizontal, vertical
 }
 
+enum ToolbarPreference {
+    case tool, color, size, opacity, layout
+}
+
 @MainActor @Observable
 final class ToolbarViewModel {
     private let store: DisplayCanvasStore
@@ -18,6 +22,7 @@ final class ToolbarViewModel {
     private let isShortcutRegistered: ((AppAction) -> Bool)?
     private let idleTimer: any ToolbarIdleTiming
     private let isMousePressed: () -> Bool
+    var onPreferencesChanged: ((ToolbarPreference) -> Void)?
     private(set) var tool: DrawingTool = .arrow
     private(set) var colorIndex = 0
     private(set) var weight = 4.0
@@ -56,12 +61,14 @@ final class ToolbarViewModel {
     func selectTool(_ value: DrawingTool) {
         tool = value
         onSelectionChanged(tool, style)
+        onPreferencesChanged?(.tool)
     }
 
     func selectColor(_ index: Int) {
         precondition(Swatches.all.indices.contains(index), "Invalid swatch index")
         colorIndex = index
         onSelectionChanged(tool, style)
+        onPreferencesChanged?(.color)
     }
 
     func setSize(_ value: Double) {
@@ -71,11 +78,13 @@ final class ToolbarViewModel {
         weight = clamped.weight
         fontSize = clamped.fontSize
         onSelectionChanged(tool, style)
+        onPreferencesChanged?(.size)
     }
 
     func setOpacity(_ value: Double) {
         opacity = Style.make(color: Swatches.all[colorIndex], opacity: value, weight: weight, fontSize: fontSize).opacity
         onSelectionChanged(tool, style)
+        onPreferencesChanged?(.opacity)
     }
 
     func undo() { history.undo() }
@@ -90,6 +99,57 @@ final class ToolbarViewModel {
 
     func toggleLayout() {
         layout = layout == .horizontal ? .vertical : .horizontal
+        onPreferencesChanged?(.layout)
+    }
+
+    func restore(_ settings: AppSettings) {
+        switch settings.tool {
+        case "Arrow": tool = .arrow
+        case "Rectangle": tool = .rectangle
+        case "Ellipse": tool = .ellipse
+        case "Pen": tool = .pen
+        case "Text": tool = .text
+        default:
+            NSLog("Unsupported saved tool %@; using Arrow", settings.tool)
+            tool = .arrow
+        }
+        colorIndex = Swatches.all.indices.contains(settings.colorIndex) ? settings.colorIndex : 0
+        let savedStyle = settings.toolStyles[settings.tool]
+        let restored = Style.make(color: Swatches.all[colorIndex], opacity: savedStyle?.opacity ?? settings.opacity,
+                                  weight: tool == .text ? settings.weight : (savedStyle?.weight ?? settings.weight),
+                                  fontSize: tool == .text ? (savedStyle?.weight ?? settings.fontSize) : settings.fontSize)
+        weight = restored.weight
+        fontSize = restored.fontSize
+        opacity = restored.opacity
+        layout = settings.toolbar.layout == "Vertical" ? .vertical : .horizontal
+        onSelectionChanged(tool, style)
+    }
+
+    func savePreferences(to settings: inout AppSettings, changed: ToolbarPreference) {
+        let toolName: String
+        switch tool {
+        case .arrow: toolName = "Arrow"
+        case .rectangle: toolName = "Rectangle"
+        case .ellipse: toolName = "Ellipse"
+        case .pen: toolName = "Pen"
+        case .text: toolName = "Text"
+        }
+        switch changed {
+        case .tool:
+            settings.tool = toolName
+            settings.weight = weight
+            settings.fontSize = fontSize
+            settings.opacity = opacity
+            settings.toolStyles[toolName] = ToolStyleSetting(weight: tool == .text ? fontSize : weight, opacity: opacity)
+        case .color: settings.colorIndex = colorIndex
+        case .size, .opacity:
+            settings.weight = weight
+            settings.fontSize = fontSize
+            settings.opacity = opacity
+            settings.toolStyles[toolName] = ToolStyleSetting(weight: tool == .text ? fontSize : weight, opacity: opacity)
+        case .layout:
+            settings.toolbar.layout = layout == .vertical ? "Vertical" : "Horizontal"
+        }
     }
 
     func pointerActivity() {

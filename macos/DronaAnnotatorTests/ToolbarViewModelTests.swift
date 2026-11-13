@@ -13,6 +13,101 @@ final class ToolbarViewModelTests: XCTestCase {
         XCTAssertFalse(MacReservedShortcuts.contains(try KeyCombo.parse("Cmd+Z")))
     }
 
+    func testSettingsRestoreAndToolbarPlacement() async {
+        await MainActor.run {
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                         mode: ModeController(effects: FakeModeEffects()),
+                                         onSelectionChanged: { _, _ in }, onQuit: {})
+            var settings = AppSettings()
+            settings.tool = "Text"
+            settings.colorIndex = 3
+            settings.weight = 8
+            settings.fontSize = 42
+            settings.opacity = 0.5
+            settings.toolbar.layout = "Vertical"
+            settings.toolStyles["Text"] = ToolStyleSetting(weight: 36, opacity: 0.3)
+            model.restore(settings)
+            XCTAssertEqual(model.tool, .text)
+            XCTAssertEqual(model.colorIndex, 3)
+            XCTAssertEqual(model.fontSize, 36)
+            XCTAssertEqual(model.opacity, 0.3)
+            XCTAssertEqual(model.layout, .vertical)
+            model.selectTool(.pen)
+            model.setSize(11)
+            model.savePreferences(to: &settings, changed: .tool)
+            model.savePreferences(to: &settings, changed: .size)
+            XCTAssertEqual(settings.tool, "Pen")
+            XCTAssertEqual(settings.weight, 11)
+            XCTAssertEqual(settings.fontSize, 36)
+            XCTAssertEqual(settings.toolbar.layout, "Vertical")
+            settings.toolbar.x = 9000
+            settings.toolbar.y = -10
+            let visible = NSRect(x: -1200, y: 30, width: 1200, height: 800)
+            let frame = ToolbarPanel.restoredFrame(size: NSSize(width: 500, height: 100),
+                                                  visible: visible, placement: settings.toolbar)
+            XCTAssertEqual(frame.maxX, visible.maxX)
+            XCTAssertEqual(frame.maxY, visible.maxY)
+            let primary = DisplayInfo(id: "primary", name: "Primary",
+                                      bounds: Rect2(x: 0, y: 0, width: 1200, height: 800), scale: 1, isPrimary: true)
+            let secondary = DisplayInfo(id: "secondary", name: "Secondary",
+                                        bounds: Rect2(x: -1200, y: 0, width: 1200, height: 800), scale: 1, isPrimary: false)
+            XCTAssertEqual(ToolbarPanel.resolveDisplay(savedID: "missing", displays: [secondary, primary]), primary)
+            XCTAssertEqual(ToolbarPanel.resolveDisplay(savedID: "secondary", displays: [secondary, primary]), secondary)
+        }
+    }
+
+    func testSavedShortcutOverridesRestore() async {
+        await MainActor.run {
+            var settings = AppSettings()
+            settings.shortcuts.updateValue(nil, forKey: "ToolArrow")
+            settings.shortcuts["ToolPen"] = "Cmd+Shift+Q"
+            settings.shortcuts["ToolSelect"] = "S"
+            settings.shortcuts["ToolText"] = "invalid"
+            let map = ShortcutMap()
+            AppDelegate.restoreShortcuts(settings, into: map)
+            XCTAssertNil(map.get(.toolArrow))
+            XCTAssertEqual(map.get(.toolPen), KeyCombo(modifiers: [.cmd, .shift], key: .q))
+            XCTAssertEqual(map.get(.toolSelect), KeyCombo(key: .e))
+            XCTAssertEqual(map.get(.toolText), KeyCombo(key: .t))
+        }
+    }
+
+    func testToolbarPreferencesSurviveRestart() async throws {
+        try await MainActor.run {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let file = directory.appendingPathComponent("settings.json")
+            let store = try SettingsStore(url: file) { _ in XCTFail("Unexpected settings warning") }
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                         mode: ModeController(effects: FakeModeEffects()),
+                                         onSelectionChanged: { _, _ in }, onQuit: {})
+            model.restore(store.current)
+            model.onPreferencesChanged = { [weak model] changed in
+                guard let model else { return }
+                store.update { model.savePreferences(to: &$0, changed: changed) }
+            }
+            model.selectColor(2)
+            model.setSize(10)
+            model.selectTool(.text)
+            model.setSize(38)
+            model.setOpacity(0.6)
+            model.toggleLayout()
+            try store.flush()
+            let restoredStore = try SettingsStore(url: file) { _ in XCTFail("Unexpected settings warning") }
+            let restored = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                            mode: ModeController(effects: FakeModeEffects()),
+                                            onSelectionChanged: { _, _ in }, onQuit: {})
+            restored.restore(restoredStore.current)
+            XCTAssertEqual(restored.tool, .text)
+            XCTAssertEqual(restored.colorIndex, 2)
+            XCTAssertEqual(restored.weight, 10)
+            XCTAssertEqual(restored.fontSize, 38)
+            XCTAssertEqual(restored.opacity, 0.6)
+            XCTAssertEqual(restored.layout, .vertical)
+        }
+    }
+
     func testActionsAndEnableStatesAcrossDisplays() async {
         await MainActor.run {
             let store = DisplayCanvasStore()

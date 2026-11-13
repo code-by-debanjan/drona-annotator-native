@@ -1,4 +1,5 @@
 import AppKit
+import DronaCore
 import Observation
 import SwiftUI
 
@@ -7,14 +8,13 @@ final class ToolbarPanel: NSPanel {
     private let model: ToolbarViewModel
     private var barInset: CGFloat = 0
 
-    init(model: ToolbarViewModel, screen: NSScreen?) {
+    init(model: ToolbarViewModel, screen: NSScreen?, placement: ToolbarSettings? = nil) {
         self.model = model
         let host = FirstMouseHostingView(rootView: ToolbarView(model: model))
         let size = host.fittingSize
         host.sizingOptions = []
         let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: size.width + 48, height: size.height + 90)
-        let frame = NSRect(x: visible.minX + 24, y: visible.maxY - 90 - size.height,
-                           width: size.width, height: size.height)
+        let frame = Self.restoredFrame(size: size, visible: visible, placement: placement ?? ToolbarSettings())
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         isOpaque = false
@@ -33,6 +33,17 @@ final class ToolbarPanel: NSPanel {
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+    var barAnchor: NSPoint { NSPoint(x: frame.minX + barInset, y: frame.maxY) }
+
+    static func resolveDisplay(savedID: String, displays: [DisplayInfo]) -> DisplayInfo? {
+        displays.first { $0.id == savedID } ?? displays.first { $0.isPrimary } ?? displays.first
+    }
+
+    static func restoredFrame(size: NSSize, visible: NSRect, placement: ToolbarSettings) -> NSRect {
+        let x = min(max(visible.minX + placement.x, visible.minX), max(visible.minX, visible.maxX - size.width))
+        let top = min(max(visible.maxY - placement.y, visible.minY + size.height), visible.maxY)
+        return NSRect(x: x, y: top - size.height, width: size.width, height: size.height)
+    }
 
     private func observeSize() {
         withObservationTracking {
@@ -47,7 +58,7 @@ final class ToolbarPanel: NSPanel {
     }
 
     func resizeToFit() {
-        let anchor = NSPoint(x: frame.minX + barInset, y: frame.maxY)
+        let anchor = barAnchor
         let measuringView = NSHostingView(rootView: ToolbarView(model: model))
         let size = measuringView.fittingSize
         var newInset: CGFloat = 0

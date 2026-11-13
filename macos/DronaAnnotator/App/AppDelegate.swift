@@ -1,5 +1,6 @@
 import AppKit
 import DronaCore
+import Observation
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -9,6 +10,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var modeEffects: AppModeEffects?
     private var hotkeys: CarbonHotkeyService?
     private var toolbar: ToolbarPanel?
+    private var settingsStore: SettingsStore?
+    private var displays: DisplayService?
+    private var shortcuts: ShortcutMap?
+    private var lastSavedShortcuts: [AppAction: KeyCombo] = [:]
     private var statusItem: NSStatusItem?
     private let store = DisplayCanvasStore()
     private let history = UndoCoordinator()
@@ -33,7 +38,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             log = logger
             let displays = DisplayService()
+            self.displays = displays
+            let settingsURL = support.appendingPathComponent("DronaAnnotator/settings.json")
+            let settings = try SettingsStore(url: settingsURL) { message in
+                NSLog("%@", message)
+                do {
+                    try logger.write(level: .warning, category: "settings", message: message)
+                } catch {
+                    NSLog("Could not write settings diagnostic: %@", String(describing: error))
+                }
+            }
+            settingsStore = settings
             let shortcuts = ShortcutMap()
+            Self.restoreShortcuts(settings.current, into: shortcuts)
+            self.shortcuts = shortcuts
+            lastSavedShortcuts = shortcuts.bindings
             let overlays = OverlayManager(
                 displays: displays,
                 frameForDisplay: { displays.screen(for: $0)?.frame },
@@ -71,14 +90,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                          isShortcutRegistered: { [weak hotkeyService] in
                                              hotkeyService?.isRegistered($0) ?? false
                                          })
+            model.restore(settings.current)
+            model.onPreferencesChanged = { [weak model, weak settings] changed in
+                guard let model, let settings else { return }
+                settings.update { model.savePreferences(to: &$0, changed: changed) }
+            }
+            observeShortcuts(shortcuts, settings: settings)
             hotkeyService?.onPressed = { [weak model] action in model?.handleShortcut(action) }
             hotkeyService?.onFailure = { [weak self] action, failure in
                 let requiresQuit: Bool
                 if case .unregister = failure { requiresQuit = true } else { requiresQuit = false }
                 self?.reportHotkeyFailure("\(action.rawValue): \(failure.description)", requiresQuit: requiresQuit)
             }
-            let panel = ToolbarPanel(model: model, screen: NSScreen.screens.first)
+            let saved = settings.current.toolbar
+            let selectedDisplay = ToolbarPanel.resolveDisplay(savedID: saved.displayId, displays: displays.displays)
+            let screen = selectedDisplay.flatMap { displays.screen(for: $0.id) } ?? NSScreen.screens.first
+            let panel = ToolbarPanel(model: model, screen: screen, placement: saved)
             toolbar = panel
+            NotificationCenter.default.addObserver(self, selector: #selector(toolbarMoved),
+                                                   name: NSWindow.didMoveNotification, object: panel)
             effects.toolbar = panel
             overlays.orderOtherWindows = { [weak panel] in
                 if let panel, panel.isVisible { panel.orderFrontRegardless() }
@@ -87,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hotkeyService?.start()
             mode.reapply()
         } catch {
-            NSLog("Drona Annotator could not initialize its diagnostic log: %@", String(describing: error))
+            NSLog("Drona Annotator could not initialize: %@", String(describing: error))
             NSApplication.shared.terminate(nil)
         }
     }
@@ -96,6 +126,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         terminating = true
         hotkeys?.stop()
         hotkeys = nil
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didMoveNotification, object: toolbar)
+        if let shortcuts, let settingsStore, shortcuts.bindings != lastSavedShortcuts {
+            Self.saveShortcuts(shortcuts, to: settingsStore)
+        }
+        do {
+            try settingsStore?.flush()
+        } catch {
+            NSLog("Could not save settings on exit: %@", String(describing: error))
+        }
+        settingsStore = nil
+        shortcuts = nil
+        displays = nil
         if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
         statusItem = nil
         toolbar?.close()
@@ -123,6 +165,67 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func quickAnnotate() { modeController?.handle(.quickAnnotate) }
     @objc private func showToolbar() { modeController?.handle(.showToolbar) }
     @objc private func quit() { NSApplication.shared.terminate(nil) }
+
+    @objc private func toolbarMoved() {
+        guard let panel = toolbar, let settings = settingsStore, let displays else { return }
+        let anchor = panel.barAnchor
+        guard let display = displays.displays.first(where: { displays.screen(for: $0.id)?.frame.contains(anchor) == true })
+                ?? displays.displays.first(where: \.isPrimary),
+              let screen = displays.screen(for: display.id) else {
+            NSLog("Could not determine the toolbar display for settings")
+            return
+        }
+        settings.update {
+            $0.toolbar.displayId = display.id
+            $0.toolbar.x = anchor.x - screen.visibleFrame.minX
+            $0.toolbar.y = screen.visibleFrame.maxY - anchor.y
+        }
+    }
+
+    static func restoreShortcuts(_ settings: AppSettings, into map: ShortcutMap) {
+        for (savedName, savedCombo) in settings.shortcuts {
+            let name = savedName == "ToggleQuickAnnotate" ? "QuickAnnotate" : savedName
+            guard let action = AppAction(rawValue: name), action != .deleteSelected else { continue }
+            guard let value = savedCombo else {
+                map.set(action, combo: nil)
+                continue
+            }
+            do {
+                var combo = try KeyCombo.parse(value)
+                if action == .toolSelect && combo == KeyCombo(key: .s) {
+                    combo = KeyCombo(key: .e)
+                }
+                guard !MacReservedShortcuts.contains(combo), KeyCodeMap.modifiers(for: combo.modifiers) != nil else {
+                    NSLog("Ignoring unsupported saved shortcut for %@", name)
+                    continue
+                }
+                map.set(action, combo: combo)
+            } catch {
+                NSLog("Ignoring invalid saved shortcut for %@: %@", name, String(describing: error))
+            }
+        }
+    }
+
+    private func observeShortcuts(_ map: ShortcutMap, settings: SettingsStore) {
+        withObservationTracking {
+            _ = map.bindings
+        } onChange: { [weak self, weak map, weak settings] in
+            Task { @MainActor in
+                guard let self, let map, let settings else { return }
+                Self.saveShortcuts(map, to: settings)
+                self.lastSavedShortcuts = map.bindings
+                self.observeShortcuts(map, settings: settings)
+            }
+        }
+    }
+
+    private static func saveShortcuts(_ map: ShortcutMap, to settings: SettingsStore) {
+        settings.update { saved in
+            for action in AppAction.allCases {
+                saved.shortcuts.updateValue(map.get(action)?.description, forKey: action.rawValue)
+            }
+        }
+    }
 
     private func reportHotkeyFailure(_ message: String, requiresQuit: Bool) {
         NSLog("%@", message)
