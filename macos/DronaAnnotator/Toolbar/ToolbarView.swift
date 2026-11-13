@@ -7,6 +7,23 @@ struct ToolbarView: View {
     @Bindable var model: ToolbarViewModel
 
     var body: some View {
+        VStack(spacing: 8) {
+            toolbar
+            HStack(spacing: 16) {
+                DialSlider(label: model.sizeLabel,
+                           value: Binding(get: { model.sizeValue }, set: { model.setSize($0) }),
+                           range: model.sizeRange, suffix: "")
+                DialSlider(label: "Opacity",
+                           value: Binding(get: { model.opacity * 100 }, set: { model.setOpacity($0 / 100) }),
+                           range: 10...100, suffix: "%")
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(.regularMaterial, in: Capsule())
+        }
+    }
+
+    private var toolbar: some View {
         HStack(spacing: 4) {
             WindowDragHandle()
                 .frame(width: 24, height: 32)

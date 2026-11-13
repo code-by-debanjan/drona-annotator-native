@@ -10,6 +10,9 @@ final class ToolbarViewModel {
     private let onQuit: () -> Void
     private(set) var tool: DrawingTool = .arrow
     private(set) var colorIndex = 0
+    private(set) var weight = 4.0
+    private(set) var fontSize = 24.0
+    private(set) var opacity = 1.0
 
     init(store: DisplayCanvasStore, history: UndoCoordinator, mode: ModeController,
          onSelectionChanged: @escaping (DrawingTool, Style) -> Void, onQuit: @escaping () -> Void) {
@@ -24,7 +27,10 @@ final class ToolbarViewModel {
     var canRedo: Bool { history.canRedo }
     var canClear: Bool { store.hasAnyShapes }
     var clickThrough: Bool { mode.current == .clickThroughWithToolbar }
-    var style: Style { Style.make(color: Swatches.all[colorIndex], opacity: 1, weight: 4, fontSize: 24) }
+    var style: Style { Style.make(color: Swatches.all[colorIndex], opacity: opacity, weight: weight, fontSize: fontSize) }
+    var sizeLabel: String { tool == .text ? "Font size" : "Weight" }
+    var sizeRange: ClosedRange<Double> { tool == .text ? 14...72 : 1...20 }
+    var sizeValue: Double { tool == .text ? fontSize : weight }
 
     func selectTool(_ value: DrawingTool) {
         tool = value
@@ -34,6 +40,20 @@ final class ToolbarViewModel {
     func selectColor(_ index: Int) {
         precondition(Swatches.all.indices.contains(index), "Invalid swatch index")
         colorIndex = index
+        onSelectionChanged(tool, style)
+    }
+
+    func setSize(_ value: Double) {
+        let clamped = Style.make(color: Swatches.all[colorIndex], opacity: opacity,
+                                 weight: tool == .text ? weight : value,
+                                 fontSize: tool == .text ? value : fontSize)
+        weight = clamped.weight
+        fontSize = clamped.fontSize
+        onSelectionChanged(tool, style)
+    }
+
+    func setOpacity(_ value: Double) {
+        opacity = Style.make(color: Swatches.all[colorIndex], opacity: value, weight: weight, fontSize: fontSize).opacity
         onSelectionChanged(tool, style)
     }
 

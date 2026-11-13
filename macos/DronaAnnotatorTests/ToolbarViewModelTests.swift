@@ -100,6 +100,64 @@ final class ToolbarViewModelTests: XCTestCase {
         }
         await fulfillment(of: [changed], timeout: 1)
     }
+
+    // contract: C-TOOL-4,C-TOOL-5
+    func testStyleRangesAndTextToolRemapping() async {
+        await MainActor.run {
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                         mode: ModeController(effects: FakeModeEffects()),
+                                         onSelectionChanged: { _, _ in }, onQuit: {})
+            XCTAssertEqual(model.sizeRange, 1...20)
+            model.setSize(100)
+            XCTAssertEqual(model.weight, 20)
+            model.setSize(-1)
+            XCTAssertEqual(model.weight, 1)
+            model.setSize(4.5)
+            XCTAssertEqual(model.weight, 4)
+            model.selectTool(.text)
+            XCTAssertEqual(model.sizeRange, 14...72)
+            XCTAssertEqual(model.sizeValue, 24)
+            model.setSize(100)
+            XCTAssertEqual(model.fontSize, 72)
+            model.setSize(2)
+            XCTAssertEqual(model.fontSize, 14)
+            model.setOpacity(0.01)
+            XCTAssertEqual(model.opacity, 0.1)
+            model.setOpacity(2)
+            XCTAssertEqual(model.opacity, 1)
+            model.selectTool(.pen)
+            XCTAssertEqual(model.sizeValue, 4)
+            model.selectTool(.text)
+            XCTAssertEqual(model.sizeValue, 14)
+        }
+    }
+
+    func testStyleChangesApplyOnlyToNewShapes() async {
+        await MainActor.run {
+            let store = DisplayCanvasStore()
+            let history = UndoCoordinator()
+            let canvas = AnnotationCanvasView(store: store, history: history, displayID: "A")
+            let model = ToolbarViewModel(store: store, history: history,
+                                         mode: ModeController(effects: FakeModeEffects()),
+                                         onSelectionChanged: { tool, style in
+                                             canvas.currentTool = tool
+                                             canvas.currentStyle = style
+                                         }, onQuit: {})
+            canvas.begin(at: NSPoint(x: 10, y: 10))
+            canvas.end(at: NSPoint(x: 30, y: 30))
+            let first = store.shapes(for: "A")[0]
+            model.setSize(12)
+            model.setOpacity(0.4)
+            canvas.begin(at: NSPoint(x: 10, y: 40))
+            canvas.end(at: NSPoint(x: 30, y: 60))
+            let shapes = store.shapes(for: "A")
+            XCTAssertEqual(shapes[0], first)
+            XCTAssertEqual(shapes[0].style.weight, 4)
+            XCTAssertEqual(shapes[0].style.opacity, 1)
+            XCTAssertEqual(shapes[1].style.weight, 12)
+            XCTAssertEqual(shapes[1].style.opacity, 0.4, accuracy: 0.001)
+        }
+    }
 }
 
 @MainActor
