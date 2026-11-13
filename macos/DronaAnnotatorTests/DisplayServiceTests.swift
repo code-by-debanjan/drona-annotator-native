@@ -96,6 +96,24 @@ final class DisplayServiceTests: XCTestCase {
         await MainActor.run { XCTAssertEqual(counter.value, 1) }
     }
 
+    func testWakeRefreshesScreensAndNotifiesObservers() async {
+        let changed = expectation(description: "wake refresh")
+        let (source, workspace, service) = await MainActor.run {
+            let source = FakeScreens([snapshot(number: 1, uuid: "a", name: "A", primary: true)])
+            let workspace = NotificationCenter()
+            let service = DisplayService(provider: source, notifications: NotificationCenter(),
+                                         workspaceNotifications: workspace)
+            service.observeChanges { changed.fulfill() }
+            return (source, workspace, service)
+        }
+        await MainActor.run {
+            source.values = [snapshot(number: 2, uuid: "b", name: "B", primary: true)]
+            workspace.post(name: NSWorkspace.didWakeNotification, object: nil)
+        }
+        await fulfillment(of: [changed], timeout: 1)
+        await MainActor.run { XCTAssertEqual(service.displays.map(\.id), ["b"]) }
+    }
+
     @MainActor
     private func snapshot(number: CGDirectDisplayID?, uuid: String?, name: String,
                           frame: CGRect = CGRect(x: 0, y: 0, width: 100, height: 100),

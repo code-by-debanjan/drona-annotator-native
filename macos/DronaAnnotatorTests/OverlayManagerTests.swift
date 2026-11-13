@@ -4,6 +4,32 @@ import DronaCore
 import XCTest
 
 final class OverlayManagerTests: XCTestCase {
+    func testRepeatedDisplayRemovalClosesPanelsAndPreservesCurrentMode() async throws {
+        try await MainActor.run {
+            let source = FakeDisplays()
+            let frames = Frames()
+            let factory = PanelFactory()
+            source.displays = [display("A")]
+            frames.values = ["A": NSRect(x: 0, y: 0, width: 100, height: 100),
+                             "B": NSRect(x: 100, y: 0, width: 100, height: 100)]
+            let manager = OverlayManager(displays: source, frameForDisplay: { frames.values[$0] },
+                                         makePanel: { factory.make($0, $1) }, spaces: NotificationCenter())
+            defer { manager.stop() }
+            for cycle in 0..<10 {
+                manager.setDrawingEnabled(cycle.isMultiple(of: 2))
+                source.displays = [display("A"), display("B")]
+                source.notify()
+                let added = try XCTUnwrap(factory.byID["B"]?.last)
+                XCTAssertEqual(added.drawing, cycle.isMultiple(of: 2))
+                source.displays = [display("A")]
+                source.notify()
+                XCTAssertEqual(added.closes, 1)
+            }
+            XCTAssertEqual(factory.byID["A"]?.count, 1)
+            XCTAssertEqual(factory.byID["B"]?.count, 10)
+        }
+    }
+
     // contract: C-DISP-1
     func testReconcileAddsMovesRemovesAndRestoresDisplays() async throws {
         try await MainActor.run {

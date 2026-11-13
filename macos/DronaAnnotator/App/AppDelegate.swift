@@ -151,6 +151,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let selectedDisplay = ToolbarPanel.resolveDisplay(savedID: saved.displayId, displays: displays.displays)
             let screen = selectedDisplay.flatMap { displays.screen(for: $0.id) } ?? NSScreen.screens.first
             let panel = ToolbarPanel(model: model, screen: screen, placement: saved)
+            var toolbarDisplayID = selectedDisplay?.id
+            panel.onDragEnded = { [weak panel, weak displays] in
+                guard let panel, let displays else { return }
+                toolbarDisplayID = displays.displays.first(where: {
+                    displays.screen(for: $0.id)?.frame.contains(panel.barAnchor) == true
+                })?.id
+            }
             toolbar = panel
             let permission = ScreenRecordingPermission()
             let capture = ScreenCaptureService(permission: permission) { [weak displays] display in
@@ -186,7 +193,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             frozenBackground = frozen
             effects.frozenBackground = frozen
-            overlays.onReconciled = { [weak frozen] in frozen?.reconcile() }
+            overlays.onReconciled = { [weak frozen, weak panel, weak displays] in
+                guard let displays else { return }
+                let lostDisplay = toolbarDisplayID.map { id in !displays.displays.contains(where: { $0.id == id }) } ?? false
+                panel?.ensureVisible(forcePrimary: lostDisplay)
+                if lostDisplay, let primary = displays.displays.first(where: \.isPrimary) {
+                    toolbarDisplayID = primary.id
+                }
+                frozen?.reconcile()
+            }
             model.onFrozenChanged = { [weak frozen, weak settings] enabled in
                 if settings?.current.frozenBackground != enabled { settings?.update { $0.frozenBackground = enabled } }
                 frozen?.setEnabled(enabled)

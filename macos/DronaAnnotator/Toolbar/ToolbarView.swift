@@ -173,8 +173,7 @@ private struct WindowDragHandle: NSViewRepresentable {
     final class DragHandle: NSView {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) {
-            window?.performDrag(with: event)
-            (window as? ToolbarPanel)?.resizeToFit()
+            (window as? ToolbarPanel)?.drag(with: event)
         }
         override func draw(_ dirtyRect: NSRect) {
             NSColor.secondaryLabelColor.setFill()

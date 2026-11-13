@@ -5,6 +5,24 @@ import Observation
 import XCTest
 
 final class ToolbarViewModelTests: XCTestCase {
+    func testToolbarRecoveryKeepsVisibleFrameAndMovesLostFrameToPrimary() async throws {
+        try await MainActor.run {
+            let primary = NSRect(x: 0, y: 0, width: 1000, height: 800)
+            let secondary = NSRect(x: -1000, y: 0, width: 1000, height: 800)
+            let frame = NSRect(x: -900, y: 400, width: 300, height: 100)
+            XCTAssertEqual(ToolbarPanel.visibleFrame(for: frame, visibleScreens: [primary, secondary]), frame)
+            let recovered = try XCTUnwrap(ToolbarPanel.visibleFrame(for: frame, visibleScreens: [primary]))
+            XCTAssertTrue(primary.contains(recovered))
+            let automaticallyMoved = NSRect(x: -900, y: 400, width: 300, height: 100)
+            let forced = try XCTUnwrap(ToolbarPanel.visibleFrame(for: automaticallyMoved,
+                                                                 visibleScreens: [primary, secondary], forcePrimary: true))
+            XCTAssertTrue(primary.contains(forced))
+            let partial = NSRect(x: 900, y: 400, width: 300, height: 100)
+            XCTAssertTrue(primary.contains(try XCTUnwrap(ToolbarPanel.visibleFrame(for: partial, visibleScreens: [primary]))))
+            XCTAssertNil(ToolbarPanel.visibleFrame(for: frame, visibleScreens: []))
+        }
+    }
+
     // contract: C-FRZ-4
     func testFrozenBackgroundControlsAndRestoration() async {
         await MainActor.run {

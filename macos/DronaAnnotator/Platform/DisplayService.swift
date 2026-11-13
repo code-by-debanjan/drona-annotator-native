@@ -36,6 +36,7 @@ struct SystemScreens: ScreenProviding {
 final class DisplayService: NSObject, DisplayProviding {
     private let provider: any ScreenProviding
     private let notifications: NotificationCenter
+    private let workspaceNotifications: NotificationCenter
     private var debounceTask: Task<Void, Never>?
     private var handlers: [UUID: @MainActor () -> Void] = [:]
     private var screensByID: [String: NSScreen] = [:]
@@ -45,18 +46,23 @@ final class DisplayService: NSObject, DisplayProviding {
         self.init(provider: SystemScreens())
     }
 
-    init(provider: any ScreenProviding, notifications: NotificationCenter = .default) {
+    init(provider: any ScreenProviding, notifications: NotificationCenter = .default,
+         workspaceNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter) {
         self.provider = provider
         self.notifications = notifications
+        self.workspaceNotifications = workspaceNotifications
         super.init()
         refresh()
         notifications.addObserver(self, selector: #selector(screenParametersChanged),
                                   name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        workspaceNotifications.addObserver(self, selector: #selector(screenParametersChanged),
+                                           name: NSWorkspace.didWakeNotification, object: nil)
     }
 
     deinit {
         debounceTask?.cancel()
         notifications.removeObserver(self)
+        workspaceNotifications.removeObserver(self)
     }
 
     @discardableResult

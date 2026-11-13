@@ -84,6 +84,30 @@ final class FrozenBackgroundServiceTests: XCTestCase {
     }
 
     @MainActor
+    func testReconcileIgnoresRenameButRecapturesForScaleChange() async throws {
+        let harness = FrozenHarness()
+        let service = harness.makeService()
+        service.beginDrawing()
+        try await wait { harness.continuations.count == 2 }
+        harness.complete("A", result: .success(try image()))
+        harness.complete("B", result: .success(try image()))
+        try await wait { harness.hints == 1 }
+        harness.displays[0] = DisplayInfo(id: "A", name: "Renamed", bounds: harness.displays[0].bounds,
+                                          scale: 1, isPrimary: true)
+        service.reconcile()
+        XCTAssertTrue(harness.continuations.isEmpty)
+        harness.displays[0] = DisplayInfo(id: "A", name: "Renamed", bounds: harness.displays[0].bounds,
+                                          scale: 2, isPrimary: true)
+        service.reconcile()
+        XCTAssertEqual(harness.pending["A"], true)
+        XCTAssertEqual(harness.hasImage["A"], false)
+        try await wait { harness.continuations.count == 2 }
+        service.endDrawing()
+        harness.complete("A", result: .success(try image()))
+        harness.complete("B", result: .success(try image()))
+    }
+
+    @MainActor
     func testNativeOverlayBlocksInputWhilePendingAndReleasesImage() throws {
         let canvas = AnnotationCanvasView(store: DisplayCanvasStore(), history: UndoCoordinator(), displayID: "A")
         let panel = OverlayPanel(frame: NSRect(x: 0, y: 0, width: 10, height: 8), canvas: canvas)
@@ -173,7 +197,7 @@ final class FrozenBackgroundServiceTests: XCTestCase {
 
 @MainActor
 private final class FrozenHarness {
-    let displays = ["A", "B"].map {
+    var displays = ["A", "B"].map {
         DisplayInfo(id: $0, name: $0, bounds: Rect2(x: 0, y: 0, width: 10, height: 8), scale: 1, isPrimary: $0 == "A")
     }
     var pending: [String: Bool] = [:]

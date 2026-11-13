@@ -7,6 +7,10 @@ import SwiftUI
 final class ToolbarPanel: NSPanel {
     private let model: ToolbarViewModel
     private var barInset: CGFloat = 0
+    private var dragging = false
+    private var visibilityCheckPending = false
+    private var forceRecoveryPending = false
+    var onDragEnded: (() -> Void)?
 
     init(model: ToolbarViewModel, screen: NSScreen?, placement: ToolbarSettings? = nil) {
         self.model = model
@@ -43,6 +47,44 @@ final class ToolbarPanel: NSPanel {
         let x = min(max(visible.minX + placement.x, visible.minX), max(visible.minX, visible.maxX - size.width))
         let top = min(max(visible.maxY - placement.y, visible.minY + size.height), visible.maxY)
         return NSRect(x: x, y: top - size.height, width: size.width, height: size.height)
+    }
+
+    static func visibleFrame(for frame: NSRect, visibleScreens: [NSRect], forcePrimary: Bool = false) -> NSRect? {
+        guard let primary = visibleScreens.first else { return nil }
+        guard forcePrimary || !visibleScreens.contains(where: { $0.contains(frame) }) else { return frame }
+        return restoredFrame(size: frame.size, visible: primary, placement: ToolbarSettings())
+    }
+
+    func ensureVisible(forcePrimary: Bool = false) {
+        if dragging {
+            visibilityCheckPending = true
+            forceRecoveryPending = forceRecoveryPending || forcePrimary
+            return
+        }
+        guard let recovered = Self.visibleFrame(for: frame, visibleScreens: NSScreen.screens.map(\.visibleFrame),
+                                                forcePrimary: forcePrimary) else {
+            NSLog("Cannot recover toolbar placement without an available display")
+            return
+        }
+        if recovered != frame {
+            barInset = 0
+            setFrame(recovered, display: true)
+            resizeToFit()
+        }
+    }
+
+    func drag(with event: NSEvent) {
+        dragging = true
+        performDrag(with: event)
+        dragging = false
+        resizeToFit()
+        if visibilityCheckPending {
+            visibilityCheckPending = false
+            let forcePrimary = forceRecoveryPending
+            forceRecoveryPending = false
+            ensureVisible(forcePrimary: forcePrimary)
+        }
+        onDragEnded?()
     }
 
     private func observeSize() {
