@@ -293,7 +293,7 @@ private struct SettingsView: View {
             } else {
                 Text("Bundled notices are unavailable.").foregroundStyle(.red)
             }
-            Text("Screen Recording access is used only when you request a capture; nothing is uploaded.")
+            Text("Screen Recording access is used for screenshots and frozen backgrounds; nothing is uploaded.")
                 .font(.caption)
             Button("Open Screen Recording settings...") {
                 if !ScreenRecordingPermission.openSettings() {
