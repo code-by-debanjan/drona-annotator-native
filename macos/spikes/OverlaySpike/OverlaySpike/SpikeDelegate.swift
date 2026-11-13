@@ -2,6 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import DronaCore
 
+@MainActor
 final class SpikeDelegate: NSObject, NSApplicationDelegate {
     private var overlays: [CGDirectDisplayID: OverlayPanel] = [:]
     private var toolbar: NSPanel?
@@ -9,8 +10,10 @@ final class SpikeDelegate: NSObject, NSApplicationDelegate {
     private var hotkey: Hotkey?
     private var log: DiagnosticLogging?
     private var drawing = false
-    private var selectedTool: SpikeTool = .arrow
+    private var selectedTool: DrawingTool = .arrow
     private var captureInProgress = false
+    private let store = DisplayCanvasStore()
+    private let history = UndoCoordinator()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
@@ -84,7 +87,7 @@ final class SpikeDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func makeToolbar() {
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 430, height: 54),
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 720, height: 54),
                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
@@ -97,7 +100,9 @@ final class SpikeDelegate: NSObject, NSApplicationDelegate {
         stack.orientation = .horizontal
         stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
-        for (title, action) in [("Arrow", #selector(selectArrow)), ("Pen", #selector(selectPen)),
+        for (title, action) in [("Arrow", #selector(selectArrow)), ("Rectangle", #selector(selectRectangle)),
+                                ("Ellipse", #selector(selectEllipse)), ("Pen", #selector(selectPen)),
+                                ("Text", #selector(selectText)), ("Undo", #selector(undo)),
                                 ("Draw / click-through", #selector(toggleDrawing)), ("Capture", #selector(capture))] {
             let button = FirstClickButton(title: title, target: self, action: action)
             button.setAccessibilityLabel(title)
@@ -131,10 +136,18 @@ final class SpikeDelegate: NSObject, NSApplicationDelegate {
             if let panel = overlays[id] {
                 panel.setFrame(screen.frame, display: true)
             } else {
-                let canvas = CanvasView()
+                let canvas = CanvasView(store: store, history: history, displayID: String(id))
                 canvas.tool = { [unowned self] in self.selectedTool }
                 canvas.onKey = { [weak self] in self?.handleKey($0) }
                 let panel = OverlayPanel(screen: screen, canvas: canvas)
+                canvas.onTextEditingChange = { [weak panel] editing in
+                    panel?.allowsKey = editing
+                    if editing {
+                        panel?.makeKey()
+                    } else {
+                        panel?.resignKey()
+                    }
+                }
                 panel.ignoresMouseEvents = !drawing
                 overlays[id] = panel
             }
@@ -149,13 +162,20 @@ final class SpikeDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func selectArrow() { selectedTool = .arrow }
+    @objc private func selectRectangle() { selectedTool = .rectangle }
+    @objc private func selectEllipse() { selectedTool = .ellipse }
     @objc private func selectPen() { selectedTool = .pen }
+    @objc private func selectText() { selectedTool = .text }
+    @objc private func undo() { history.undo() }
 
     @objc private func toggleDrawing() {
         drawing.toggle()
         for panel in overlays.values {
             panel.ignoresMouseEvents = !drawing
-            if !drawing { panel.allowsKey = false }
+            if !drawing {
+                panel.allowsKey = false
+                (panel.contentView as? CanvasView)?.cancelGesture()
+            }
         }
         record("mode", drawing ? "Drawing" : "Click-through")
     }
@@ -184,7 +204,10 @@ final class SpikeDelegate: NSObject, NSApplicationDelegate {
     private func handleKey(_ event: NSEvent) {
         switch Int(event.keyCode) {
         case kVK_ANSI_A: selectArrow()
+        case kVK_ANSI_R: selectRectangle()
+        case kVK_ANSI_C: selectEllipse()
         case kVK_ANSI_P: selectPen()
+        case kVK_ANSI_T: selectText()
         case kVK_Escape: if drawing { toggleDrawing() }
         default: break
         }

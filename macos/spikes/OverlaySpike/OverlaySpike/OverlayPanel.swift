@@ -1,4 +1,5 @@
 import AppKit
+import DronaCore
 
 final class OverlayPanel: NSPanel {
     var allowsKey = false
@@ -23,17 +24,28 @@ final class OverlayPanel: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
-enum SpikeTool {
-    case arrow
-    case pen
-}
-
 final class CanvasView: NSView {
-    var tool: () -> SpikeTool = { .arrow }
+    var tool: () -> DrawingTool = { .arrow }
     var onKey: ((NSEvent) -> Void)?
-    private var paths: [NSBezierPath] = []
-    private var activePath: NSBezierPath?
-    private var start: NSPoint?
+    var onTextEditingChange: ((Bool) -> Void)?
+    private let canvas: AnnotationCanvasView
+
+    convenience init() {
+        self.init(store: DisplayCanvasStore(), history: UndoCoordinator(), displayID: "spike")
+    }
+
+    init(store: DisplayCanvasStore, history: UndoCoordinator, displayID: String) {
+        canvas = AnnotationCanvasView(store: store, history: history, displayID: displayID)
+        super.init(frame: .zero)
+        canvas.acceptsPointerEvents = false
+        canvas.autoresizingMask = [.width, .height]
+        canvas.onTextEditingChange = { [weak self] editing in self?.onTextEditingChange?(editing) }
+        addSubview(canvas)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("CanvasView requires a store and history")
+    }
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -43,64 +55,26 @@ final class CanvasView: NSView {
         super.draw(dirtyRect)
         NSColor.systemRed.withAlphaComponent(0.8).setFill()
         NSBezierPath(ovalIn: NSRect(x: 24, y: 24, width: 20, height: 20)).fill()
-        NSColor.systemRed.setStroke()
-        for path in paths {
-            path.stroke()
-        }
-        activePath?.stroke()
     }
 
     override func mouseDown(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
-        start = point
-        activePath = makePath()
-        activePath?.move(to: point)
-        needsDisplay = true
+        canvas.currentTool = tool()
+        canvas.begin(at: convert(event.locationInWindow, from: nil))
     }
 
     override func mouseDragged(with event: NSEvent) {
-        update(to: convert(event.locationInWindow, from: nil))
+        canvas.update(to: convert(event.locationInWindow, from: nil))
     }
 
     override func mouseUp(with event: NSEvent) {
-        update(to: convert(event.locationInWindow, from: nil))
-        if let activePath {
-            paths.append(activePath)
-        }
-        activePath = nil
-        start = nil
-        needsDisplay = true
+        canvas.end(at: convert(event.locationInWindow, from: nil))
     }
 
     override func keyDown(with event: NSEvent) {
         onKey?(event)
     }
 
-    private func update(to point: NSPoint) {
-        guard let start, let path = activePath else { return }
-        switch tool() {
-        case .pen:
-            path.line(to: point)
-        case .arrow:
-            path.removeAllPoints()
-            path.move(to: start)
-            path.line(to: point)
-            let angle = atan2(point.y - start.y, point.x - start.x)
-            let length: CGFloat = 18
-            let spread: CGFloat = .pi / 6
-            path.move(to: point)
-            path.line(to: NSPoint(x: point.x - length * cos(angle - spread), y: point.y - length * sin(angle - spread)))
-            path.move(to: point)
-            path.line(to: NSPoint(x: point.x - length * cos(angle + spread), y: point.y - length * sin(angle + spread)))
-        }
-        needsDisplay = true
-    }
-
-    private func makePath() -> NSBezierPath {
-        let path = NSBezierPath()
-        path.lineWidth = 4
-        path.lineCapStyle = .round
-        path.lineJoinStyle = .round
-        return path
+    func cancelGesture() {
+        canvas.cancel()
     }
 }

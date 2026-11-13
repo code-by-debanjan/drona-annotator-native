@@ -53,7 +53,7 @@ S: 1 to 3 days. M: 4 to 7 days. L: 1 to 2 weeks. XL: 2+ weeks. Planning guesses,
 
 ### 1.4 Working agreements
 
-- **One scenario = one branch = one pull request per platform.** Name branches `win-<id>` and `mac-<id>` (for example `win-ovl-1-overlay-per-display`).
+- **macOS:** use the single `mac-implementation` branch for all scenarios and identify each scenario in its commit message. Windows keeps its existing scenario-branch convention.
 - **Follow the numbered steps in order** and commit after each step so a failed step is easy to undo.
 - **Write the tests named in the plan before or with the code.**
 - **Code samples are sketches.** They show the shape of the solution and the traps to avoid. Verify API names against the SDK and library versions you pin.
@@ -1926,7 +1926,7 @@ public static string For(string hex)
 
 #### macOS (Swift)
 
-**Status:** deferred; the following is the revised port plan, not completed Mac functionality.
+**Status:** partially implemented. Four fixed swatches, the native color panel, custom-color persistence and input suspension are connected and covered by local tests. The hands-on focus, keyboard, accessibility and display checks below remain open. The following records the port plan and acceptance requirements.
 
 **Touches (proposed Mac files):** `macos/DronaCore/Sources/DronaCore/Domain/Style/{SwatchColor,Swatches,CustomColor,CheckInk,Hsv}.swift`, `.../Application/Settings/AppSettings.swift`, `macos/DronaAnnotator/Toolbar/Controls/ColorSwatchRow.swift`, `.../Toolbar/NativeColorDialogCoordinator.swift`, `.../Platform/CarbonHotkeyService.swift`, `.../Platform/SettingsStore.swift`, `DronaCoreTests` and `DronaAnnotatorTests`.
 
@@ -2168,7 +2168,7 @@ private func finish(confirmed: Bool) {
 
 #### macOS (Swift)
 
-**Status:** deferred; the following is the revised port plan, not completed Mac functionality.
+**Status:** partially implemented. Shape and pixel erasing, persistence, scoped shortcuts, undo and transparent export are connected and covered by local tests. The hands-on display, input and performance checks below remain open. The following records the port plan and acceptance requirements.
 
 **Touches (proposed Mac files):** `macos/DronaCore/Sources/DronaCore/Domain/Shapes/{Shape,ErasedSegment}.swift`, `.../Domain/History/{DeleteShapeCommand,ErasePixelsCommand}.swift`, `.../Application/EraserController.swift`, `.../Application/Settings/AppSettings.swift`, `macos/DronaAnnotator/Overlay/{CanvasView,ShapeLayerFactory,EraserMaskRenderer}.swift`, `.../Toolbar/EraserButton.swift`, `.../Settings/DrawingView.swift`, `.../Platform/{CarbonHotkeyService,SettingsStore}.swift`, `.../Overlay/LayerExportCompositor.swift`, Core/history/pixel/UI tests.
 
@@ -2321,6 +2321,8 @@ func capsule(_ s: ErasedSegment) -> CGPath {
 
 **Touches:** `DronaCore/.../Domain/History`, `.../Application/UndoTargetResolver.swift`, `DronaAnnotator/Platform` (pointer to display), `DronaAnnotator/Toolbar`, `DronaAnnotator/Settings/DrawingView.swift`.
 
+**Status:** partially implemented. Per-display routing, persistence and history reset are connected and covered by local tests; physical multi-monitor and reconnect checks remain open.
+
 **Implementation plan:**
 
 1. Same `displayIds` on `HistoryCommand`, same `UndoCoordinator` rules and `ClearDisplayCommand`; same vectors.
@@ -2367,6 +2369,8 @@ func capsule(_ s: ErasedSegment) -> CGPath {
 
 **Touches:** `DronaCore/.../Abstractions/ClipboardWriting.swift`, `DronaAnnotator/Platform/PasteboardService.swift`, `DronaAnnotator/Toolbar`.
 
+**Status:** partially implemented. Copy shares Save's capture/composition path and publishes PNG and TIFF with retries; local fake-clipboard tests pass. Actual paste, permission, sandbox and 4K checks remain open.
+
 **Implementation plan:**
 
 1. Same `ExportService` split.
@@ -2384,7 +2388,7 @@ func capsule(_ s: ErasedSegment) -> CGPath {
 
 **ID:** `WBD-1` · **Module:** WBD · **Size:** W: L / M: M · **Builds on:** Scenarios 4, 8, 9, 10, 12, 17, 19, 23, 26, 30, 31, 32, 33
 
-**Status (2026-10-13): Windows implemented (automated checks only); macOS deferred. PO override of the entry point.** The original plan (a **Whiteboard** toolbar button with a chooser panel inside the toolbar) is **replaced**: the whiteboard is a **separate section of Settings**, and the board color can be changed. The behavior rules `C-WB-1` to `C-WB-6` are unchanged. Remaining gates: the hands-on checks of section 7 (multiple monitors with mixed scaling, real unplugging, screenshot pasted into other apps); they were not run.
+**Status:** Windows and macOS implemented with automated checks; physical checks remain open. PO override of the entry point. The original plan (a **Whiteboard** toolbar button with a chooser panel inside the toolbar) is **replaced**: the whiteboard is a **separate section of Settings**, and the board color can be changed. The behavior rules `C-WB-1` to `C-WB-6` are unchanged. Remaining gates: multiple monitors with mixed scaling, real unplugging, and pasting screenshots into other apps.
 
 **Goal:** A **Whiteboard** section in Settings where the user picks a display from a dropdown and presses **Open board**. That display's screen is replaced by a blank board (white by default, any color the user chooses) to draw on, and the toolbar comes along to that display (Spec 3.15, rules `C-WB-1` to `C-WB-6`). Final-feature-set scenario.
 
@@ -2455,7 +2459,7 @@ The file also has `open` of an unknown display (nothing happens), `commit`/`undo
 
 #### macOS (Swift)
 
-**Status:** deferred, no Mac code exists. The Windows entry point (a Settings section) is the plan to port; the toolbar-button chooser described in earlier drafts is not.
+**Status:** partially implemented. Settings, the separate board canvas and history, color persistence, display routing and capture-free board export are connected. Shared vectors and local integration tests pass. Physical display, pointer, Spaces/full-screen, unplug/replug, color-dialog and paste checks remain open.
 
 **Touches:** same Core files; `DronaAnnotator/Overlay/WhiteboardView.swift`, `OverlayPanel` (second layer group), `DronaAnnotator/Settings` (Whiteboard section), `DronaAnnotator/Toolbar` (board color button), `ExportService`.
 
@@ -2477,7 +2481,7 @@ The file also has `open` of an unknown display (nothing happens), `commit`/`undo
 
 **ID:** `CAP-5` · **Module:** CAP · **Size:** W: L / M: L · **Builds on:** Scenarios 19, 24, 25, 26, 34 · **Gate:** research spike first
 
-**Status (2026-10-13, Windows):** built with spike candidate A (DXGI live mirror, all Drona windows excluded for the whole feed); the policy, setting, fallback and tests are done, and a real-hardware check passed on one machine. The **screen-share viewer check is not done** (marks are expected to be invisible to viewers), so the gate is open and the setting stays Off by default; B and C were not tried. Details in `docs/DECISIONS.md` and `docs/PARITY.md`. macOS is deferred.
+**Status:** Windows uses spike candidate A (DXGI live mirror, all Drona windows excluded for the whole feed); a real-hardware check passed on one machine. The screen-share viewer check is not done, so the gate is open and the setting stays Off by default; B and C were not tried. macOS has a default-off ScreenCaptureKit implementation and fake-source tests, but no real streaming or hardware spike verification yet. Details are in `docs/DECISIONS.md` and `docs/PARITY.md`.
 
 **Goal:** An optional **Live background** setting (Settings > Drawing, default **Off**) so that while drawing, the content behind the marks keeps moving and video does **not** go black, instead of being frozen (Spec 3.8a, rules `C-LIVE-1` to `C-LIVE-4`). This is the last feature scenario; it starts with a short research spike because Windows has a real conflict between live capture and screen sharing (Spec RW5, RW9).
 
@@ -2573,6 +2577,8 @@ The file also has `open` of an unknown display (nothing happens), `commit`/`undo
 
 #### macOS (Swift)
 
+**Status:** partially implemented. The default-off setting, policy, stream lifecycle, application exclusion filter and fallback are wired and covered with fake sources. Real screen streaming, video, screen-share viewer, memory, energy and latency checks remain open; the spike is not accepted.
+
 **Touches:** `DronaCore/.../Application/BackgroundPolicy.swift`, `DronaAnnotator/Platform/LiveCaptureService.swift`, `DronaAnnotator/App/LiveBackgroundService.swift`, `DronaAnnotator/Overlay/FrozenBackgroundView.swift` (reused), `DronaAnnotator/Settings/DrawingView.swift`.
 
 **Implementation plan:**
@@ -2594,7 +2600,7 @@ The file also has `open` of an unknown display (nothing happens), `commit`/`undo
 
 **ID:** `WBD-2` · **Module:** WBD · **Size:** W: M / M: M · **Builds on:** Scenarios 3, 4, 23, 31, 32, 33, 34
 
-**Status (2026-10-13):** product-owner addition after the earlier scope freeze; the freeze now closes after this scenario (section 8). Windows is built from this text; macOS is deferred. This section was written **before** the implementation.
+**Status:** product-owner addition after the earlier scope freeze; the freeze now closes after this scenario (section 8). Windows is built; macOS implementation is in progress and its acceptance gates remain open.
 
 **Goal:** While a whiteboard is shown (Scenario 34), the user can add pictures to it (PNG, JPEG, BMP, GIF, TIFF, ICO and SVG files), then **select, move and resize** them, so the board can hold a picture to explain or annotate (Spec 3.17, rules `C-IMG-1` to `C-IMG-6`). Pictures are board objects only; they are never added to the screen layer.
 
@@ -2695,7 +2701,7 @@ The file also has `open` of an unknown display (nothing happens), `commit`/`undo
 
 #### macOS (Swift)
 
-**Status:** deferred, no Mac code exists.
+**Status:** in progress. The board image model, editing, asynchronous loaders, SVG safety scan, rendering, toolbar/Settings controls and screenshot integration are implemented and covered by local tests. On this Mac, 39 Core tests passed and the 134-test app suite had two skips and no failures; an unsigned universal Release build contains both architectures. Tests verify decoded assets remain available through undo/redo and are released when no longer referenced; whole-process memory recovery is not measured. Unclipped SVG moves reuse their rendered contents; clipping, resizing and backing-scale changes redraw as needed. The test host logged AppIntents service connection errors. Shared token and Windows contract checks passed, but the Windows parity hash remains stale and was not updated without Windows verification. The SVG scan conservatively rejects some valid CSS and other SVG constructs; native SVG decoding has not been verified on macOS 14. For extreme aspect ratios macOS permits a side larger than 8000 DIP to retain the required 24-DIP minimum, unlike the current Windows limit. Heavy-SVG responsiveness and the physical acceptance checks below remain unverified. These results do not close this scenario or the release gate.
 
 **Touches:** same Core files; `DronaAnnotator/Overlay` (picture layers and a selection layer), `DronaAnnotator/Settings` (Whiteboard section), `DronaAnnotator/Toolbar`, `ExportService`.
 
