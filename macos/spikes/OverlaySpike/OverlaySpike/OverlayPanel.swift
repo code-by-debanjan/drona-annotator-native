@@ -1,4 +1,5 @@
 import AppKit
+import DronaCore
 
 final class OverlayPanel: NSPanel {
     var allowsKey = false
@@ -31,9 +32,26 @@ enum SpikeTool {
 final class CanvasView: NSView {
     var tool: () -> SpikeTool = { .arrow }
     var onKey: ((NSEvent) -> Void)?
+    private let arrows: AnnotationCanvasView
     private var paths: [NSBezierPath] = []
     private var activePath: NSBezierPath?
-    private var start: NSPoint?
+    private var activeTool: SpikeTool?
+
+    convenience init() {
+        self.init(store: DisplayCanvasStore(), history: UndoCoordinator(), displayID: "spike")
+    }
+
+    init(store: DisplayCanvasStore, history: UndoCoordinator, displayID: String) {
+        arrows = AnnotationCanvasView(store: store, history: history, displayID: displayID)
+        super.init(frame: .zero)
+        arrows.acceptsPointerEvents = false
+        arrows.autoresizingMask = [.width, .height]
+        addSubview(arrows)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("CanvasView requires a store and history")
+    }
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -52,23 +70,36 @@ final class CanvasView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        start = point
-        activePath = makePath()
-        activePath?.move(to: point)
-        needsDisplay = true
+        activeTool = tool()
+        if activeTool == .arrow {
+            arrows.begin(at: point)
+        } else {
+            activePath = makePath()
+            activePath?.move(to: point)
+            needsDisplay = true
+        }
     }
 
     override func mouseDragged(with event: NSEvent) {
-        update(to: convert(event.locationInWindow, from: nil))
+        let point = convert(event.locationInWindow, from: nil)
+        if activeTool == .arrow {
+            arrows.update(to: point)
+        } else {
+            activePath?.line(to: point)
+            needsDisplay = true
+        }
     }
 
     override func mouseUp(with event: NSEvent) {
-        update(to: convert(event.locationInWindow, from: nil))
-        if let activePath {
+        let point = convert(event.locationInWindow, from: nil)
+        if activeTool == .arrow {
+            arrows.end(at: point)
+        } else if let activePath {
+            activePath.line(to: point)
             paths.append(activePath)
         }
         activePath = nil
-        start = nil
+        activeTool = nil
         needsDisplay = true
     }
 
@@ -76,23 +107,10 @@ final class CanvasView: NSView {
         onKey?(event)
     }
 
-    private func update(to point: NSPoint) {
-        guard let start, let path = activePath else { return }
-        switch tool() {
-        case .pen:
-            path.line(to: point)
-        case .arrow:
-            path.removeAllPoints()
-            path.move(to: start)
-            path.line(to: point)
-            let angle = atan2(point.y - start.y, point.x - start.x)
-            let length: CGFloat = 18
-            let spread: CGFloat = .pi / 6
-            path.move(to: point)
-            path.line(to: NSPoint(x: point.x - length * cos(angle - spread), y: point.y - length * sin(angle - spread)))
-            path.move(to: point)
-            path.line(to: NSPoint(x: point.x - length * cos(angle + spread), y: point.y - length * sin(angle + spread)))
-        }
+    func cancelGesture() {
+        arrows.cancel()
+        activePath = nil
+        activeTool = nil
         needsDisplay = true
     }
 
