@@ -11,7 +11,7 @@ struct ToolbarView: View {
             if model.isCollapsed {
                 Button { model.pointerActivity() } label: {
                     Circle()
-                        .fill(Color.accentColor.opacity(0.85))
+                        .fill(Color(nsColor: Tokens.color("accent")).opacity(0.85))
                         .frame(width: 24, height: 24)
                         .frame(width: 32, height: 32)
                 }
@@ -32,6 +32,7 @@ struct ToolbarView: View {
             }
         }
         .opacity(model.isCollapsed || !model.isDimmed ? 1 : 0.6)
+        .foregroundStyle(Color(nsColor: Tokens.color("ink.primary")))
     }
 
     private var settingsPanel: some View {
@@ -48,7 +49,9 @@ struct ToolbarView: View {
         }
         .padding(.horizontal, vertical ? 6 : 12)
         .padding(.vertical, 8)
+        .background(Color(nsColor: Tokens.color("surface.glass")).opacity(0.8), in: Capsule())
         .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color(nsColor: Tokens.color("border.glass")), lineWidth: 1))
     }
 
     private var toolbar: some View {
@@ -96,14 +99,17 @@ struct ToolbarView: View {
         }
         .padding(.horizontal, vertical ? 8 : 10)
         .padding(.vertical, vertical ? 10 : 8)
+        .background(Color(nsColor: Tokens.color("surface.glass")).opacity(0.8), in: Capsule())
         .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color(nsColor: Tokens.color("border.glass")), lineWidth: 1))
     }
 
     private func toolButton(_ tool: DrawingTool, _ label: String, _ symbol: String, _ action: AppAction) -> some View {
         Button { model.selectTool(tool) } label: {
             Image(systemName: symbol)
                 .frame(width: 32, height: 32)
-                .background(model.tool == tool ? Color.accentColor.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(model.tool == tool ? Color(nsColor: Tokens.color("accent.soft")) : .clear,
+                            in: RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

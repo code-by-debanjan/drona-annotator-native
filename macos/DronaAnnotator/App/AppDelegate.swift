@@ -49,6 +49,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             settingsStore = settings
+            let theme: ThemeMode
+            if let saved = ThemeMode(rawValue: settings.current.theme) {
+                theme = saved
+            } else {
+                NSLog("Unknown saved theme %@; using Light", settings.current.theme)
+                theme = .light
+            }
+            ThemeService.apply(theme, to: NSApplication.shared)
             let shortcuts = ShortcutMap()
             Self.restoreShortcuts(settings.current, into: shortcuts)
             self.shortcuts = shortcuts

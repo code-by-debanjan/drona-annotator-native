@@ -32,9 +32,9 @@ final class CursorIndicatorLayer: CALayer {
     }
 
     func updateAppearance() {
-        backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.8).cgColor
-        borderColor = NSColor.separatorColor.cgColor
-        textLayer.foregroundColor = NSColor.labelColor.cgColor
+        backgroundColor = Tokens.color("surface.glass").withAlphaComponent(0.8).cgColor
+        borderColor = Tokens.color("border.glass").cgColor
+        textLayer.foregroundColor = Tokens.color("ink.primary").cgColor
     }
 
     func updateScale(_ scale: CGFloat) {

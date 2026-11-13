@@ -108,6 +108,31 @@ final class ToolbarViewModelTests: XCTestCase {
         }
     }
 
+    func testThemesAndDynamicTokenColors() async throws {
+        try await MainActor.run {
+            let app = NSApplication.shared
+            let original = app.appearance
+            defer { app.appearance = original }
+            ThemeService.apply(.dark, to: app)
+            XCTAssertEqual(app.appearance?.name, .darkAqua)
+            ThemeService.apply(.light, to: app)
+            XCTAssertEqual(app.appearance?.name, .aqua)
+            ThemeService.apply(.system, to: app)
+            XCTAssertNil(app.appearance)
+
+            let color = Tokens.color("ink.primary")
+            for (name, red) in [(NSAppearance.Name.aqua, 28.0 / 255), (.darkAqua, 236.0 / 255)] {
+                let appearance = try XCTUnwrap(NSAppearance(named: name))
+                appearance.performAsCurrentDrawingAppearance {
+                    let rgb = color.usingColorSpace(.sRGB)
+                    XCTAssertEqual(rgb?.redComponent ?? -1, red, accuracy: 0.001)
+                }
+            }
+            XCTAssertEqual(Tokens.metrics["sizes.cursorChip.height"], 20)
+            XCTAssertEqual(Tokens.fonts["ui"], "Space Grotesk")
+        }
+    }
+
     func testActionsAndEnableStatesAcrossDisplays() async {
         await MainActor.run {
             let store = DisplayCanvasStore()
