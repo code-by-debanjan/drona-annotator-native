@@ -27,7 +27,9 @@ final class OverlayManagerTests: XCTestCase {
             XCTAssertEqual(b.frame, frames.values["B"])
             XCTAssertFalse(a.drawing)
             manager.setDrawingEnabled(true)
+            manager.setDrawingSettings(tool: .pen, style: style)
             XCTAssertTrue(a.drawing)
+            XCTAssertEqual(a.tool, .pen)
 
             frames.values["B"] = NSRect(x: 50, y: -70, width: 200, height: 150)
             source.displays = [display("B"), display("C")]
@@ -43,7 +45,9 @@ final class OverlayManagerTests: XCTestCase {
             source.displays = [display("A"), display("B")]
             source.notify()
             XCTAssertEqual(factory.byID["A"]?.count, 2)
-            XCTAssertTrue(try XCTUnwrap(factory.byID["A"]?.last).drawing)
+            let reconnected = try XCTUnwrap(factory.byID["A"]?.last)
+            XCTAssertTrue(reconnected.drawing)
+            XCTAssertEqual(reconnected.tool, .pen)
             XCTAssertEqual(store.shapes(for: "A"), [shape])
             let bShows = b.shows
             spaces.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
@@ -154,9 +158,11 @@ private final class FakePanel: ManagedOverlay {
     var drawing = false
     var shows = 0
     var closes = 0
+    var tool: DrawingTool = .arrow
     init(frame: NSRect) { self.frame = frame }
     func updateFrame(_ frame: NSRect) { self.frame = frame }
     func setDrawingEnabled(_ enabled: Bool) { drawing = enabled }
+    func setDrawingSettings(tool: DrawingTool, style: Style) { self.tool = tool }
     func show() { shows += 1 }
     func close() { closes += 1 }
 }

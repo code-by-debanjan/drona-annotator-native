@@ -1,0 +1,104 @@
+import AppKit
+import DronaCore
+import SwiftUI
+
+@MainActor
+struct ToolbarView: View {
+    @Bindable var model: ToolbarViewModel
+
+    var body: some View {
+        HStack(spacing: 4) {
+            WindowDragHandle()
+                .frame(width: 24, height: 32)
+                .accessibilityLabel("Move toolbar")
+                .help("Drag to move toolbar")
+            toolButton(.arrow, "Arrow", "arrow.up.right", .toolArrow)
+            toolButton(.rectangle, "Rectangle", "rectangle", .toolRectangle)
+            toolButton(.ellipse, "Ellipse", "circle", .toolEllipse)
+            toolButton(.pen, "Pen", "pencil.tip", .toolPen)
+            toolButton(.text, "Text", "textformat", .toolText)
+            Divider().frame(height: 24)
+            ForEach(Swatches.all.indices, id: \.self) { index in
+                let swatch = Swatches.all[index]
+                Button {
+                    model.selectColor(index)
+                } label: {
+                    Circle()
+                        .fill(Color(cgColor: ShapeLayerFactory.color(from: swatch.hex)))
+                        .frame(width: 20, height: 20)
+                        .overlay(Circle().strokeBorder(model.colorIndex == index ? Color.primary : .clear, lineWidth: 2))
+                }
+                .frame(width: 24, height: 32)
+                .buttonStyle(.plain)
+                .accessibilityLabel(swatch.name)
+                .help(model.tooltip(swatch.name, action: colorAction(index)))
+            }
+            Divider().frame(height: 24)
+            actionButton("Undo", "arrow.uturn.backward", .undo, disabled: !model.canUndo, action: model.undo)
+            actionButton("Redo", "arrow.uturn.forward", .redo, disabled: !model.canRedo, action: model.redo)
+            actionButton("Clear all", "trash", .clearAll, disabled: !model.canClear, action: model.clear)
+            unavailableButton("Save screenshot", "camera", nil)
+            actionButton(model.clickThrough ? "Resume drawing" : "Click through", model.clickThrough ? "eye.slash" : "eye",
+                         .toggleClickThrough, action: model.toggleClickThrough)
+            unavailableButton("Frozen background", "snowflake", .toggleFrozenBackground)
+            unavailableButton("Settings", "gearshape", .openSettings)
+            actionButton("Hide toolbar", "minus", nil, action: model.hide)
+            actionButton("Quit", "xmark", nil, action: model.quit)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+    }
+
+    private func toolButton(_ tool: DrawingTool, _ label: String, _ symbol: String, _ action: AppAction) -> some View {
+        Button { model.selectTool(tool) } label: {
+            Image(systemName: symbol)
+                .frame(width: 32, height: 32)
+                .background(model.tool == tool ? Color.accentColor.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .help(model.tooltip(label, action: action))
+    }
+
+    private func actionButton(_ label: String, _ symbol: String, _ shortcut: AppAction?,
+                              disabled: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).frame(width: 32, height: 32)
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .accessibilityLabel(label)
+        .help(model.tooltip(label, action: shortcut))
+    }
+
+    private func unavailableButton(_ label: String, _ symbol: String, _ shortcut: AppAction?) -> some View {
+        Button {} label: { Image(systemName: symbol).frame(width: 32, height: 32) }
+            .buttonStyle(.plain)
+            .disabled(true)
+            .accessibilityLabel(label)
+            .help("\(model.tooltip(label, action: shortcut)) - not available yet")
+    }
+
+    private func colorAction(_ index: Int) -> AppAction {
+        [.selectColor1, .selectColor2, .selectColor3, .selectColor4][index]
+    }
+}
+
+private struct WindowDragHandle: NSViewRepresentable {
+    func makeNSView(context: Context) -> DragHandle { DragHandle() }
+    func updateNSView(_ view: DragHandle, context: Context) {}
+
+    final class DragHandle: NSView {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+        override func draw(_ dirtyRect: NSRect) {
+            NSColor.secondaryLabelColor.setFill()
+            for x in [8, 14] {
+                for y in [10, 16, 22] {
+                    NSBezierPath(ovalIn: NSRect(x: x, y: y, width: 3, height: 3)).fill()
+                }
+            }
+        }
+    }
+}

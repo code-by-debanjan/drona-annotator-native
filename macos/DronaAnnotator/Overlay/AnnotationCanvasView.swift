@@ -2,7 +2,7 @@ import AppKit
 import DronaCore
 import Observation
 
-enum DrawingTool {
+enum DrawingTool: CaseIterable {
     case arrow, rectangle, ellipse, pen, text
 }
 

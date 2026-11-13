@@ -10,6 +10,8 @@ final class OverlayManager: NSObject {
     private var observation: UUID?
     private var panels: [String: any ManagedOverlay] = [:]
     private var drawingEnabled = false
+    private var tool: DrawingTool = .arrow
+    private var style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
 
     init(displays: any DisplayProviding, frameForDisplay: @escaping (String) -> NSRect?,
          makePanel: @escaping (String, NSRect) -> any ManagedOverlay,
@@ -40,6 +42,12 @@ final class OverlayManager: NSObject {
         panels.values.forEach { $0.setDrawingEnabled(enabled) }
     }
 
+    func setDrawingSettings(tool: DrawingTool, style: Style) {
+        self.tool = tool
+        self.style = style
+        panels.values.forEach { $0.setDrawingSettings(tool: tool, style: style) }
+    }
+
     @objc private func spaceChanged() {
         reconcile()
     }
@@ -63,6 +71,7 @@ final class OverlayManager: NSObject {
                 panels[display.id] = panel
             }
             panel.updateFrame(frame)
+            panel.setDrawingSettings(tool: tool, style: style)
             panel.setDrawingEnabled(drawingEnabled)
             panel.show()
         }

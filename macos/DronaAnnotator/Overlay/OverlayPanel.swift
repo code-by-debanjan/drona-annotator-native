@@ -1,9 +1,11 @@
 import AppKit
+import DronaCore
 
 @MainActor
 protocol ManagedOverlay: AnyObject {
     func updateFrame(_ frame: NSRect)
     func setDrawingEnabled(_ enabled: Bool)
+    func setDrawingSettings(tool: DrawingTool, style: Style)
     func show()
     func close()
 }
@@ -49,6 +51,11 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
     func setDrawingEnabled(_ enabled: Bool) {
         ignoresMouseEvents = !enabled
         if !enabled { canvas.cancel() }
+    }
+
+    func setDrawingSettings(tool: DrawingTool, style: Style) {
+        canvas.currentTool = tool
+        canvas.currentStyle = style
     }
 
     func show() {
