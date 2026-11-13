@@ -5,6 +5,8 @@
 Version 0.7 (Native) · Draft · October 2026
 Companion to `DRONA_ANNOTATOR_TECH_SPEC.md` (called **Spec** below). References like "Spec 5.4.3" point to its sections.
 
+> **2026-11-13 product decision:** macOS is distributed through GitHub only, not the Mac App Store. References below to App Review, App Store Connect, TestFlight, paid store distribution, and store approval gates are superseded and do not apply. Signing and notarization for GitHub downloads remain undecided. The macOS GitHub Actions workflow is removed in this change; until it reaches the relevant branch, disable the existing workflow in GitHub as well. Run its build, test, shared-validation, architecture, and parity checks locally. Development may continue while unavailable hardware checks remain open, but they must pass before release; do not mark those checks or the spike gate complete without evidence. See [DECISIONS.md](DECISIONS.md).
+
 ---
 
 ## 1. How to Use This Roadmap

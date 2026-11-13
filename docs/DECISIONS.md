@@ -4,6 +4,18 @@ Records the outcome of every scenario gate and spike (Roadmap sections 1.1 item 
 
 Format: `## <date> - <Scenario ID>: <short title>`, then what was tried, the result, and the decision taken.
 
+## 2026-11-13 - macOS distribution and CI
+
+The product owner decided to distribute the macOS app through GitHub only, not the Mac App Store. App Store Connect, TestFlight, and App Review are no longer prerequisites or release targets. Signing and notarization for a GitHub download have not yet been decided; users may encounter Gatekeeper warnings with an unsigned build.
+
+The macOS GitHub Actions workflow is removed in this change. Run the macOS build, tests, architecture and parity checks locally instead. The removal takes effect after the change reaches the relevant branch; disabling an already-registered workflow immediately requires disabling it in the repository's Actions settings, which has not yet been confirmed.
+
+## 2026-11-13 - OVL-0 (Scenario 2, macOS): feasibility spike in progress
+
+A separate AppKit spike builds for Apple Silicon and Intel, and its overlay configuration test passes on this Mac. It contains per-screen transparent panels, a separate toolbar, arrow and pen input, a Carbon hotkey, a status-item fallback, and a ScreenCaptureKit capture path. These build and unit-test results do not establish real input routing, capture exclusion, Spaces/full-screen behavior, memory budgets, or sandbox operation.
+
+The product owner reports that a second Mac and external display are not currently available and has directed development to continue. Mixed-display and second-machine acceptance therefore remain unverified and must be completed before release. App Store and TestFlight checks no longer apply to the GitHub-only distribution decision above. No go/no-go decision has been made; do not mark the Phase 0 gate complete until the remaining required evidence is recorded.
+
 ## 2026-10-13 - CAP-5 (Scenario 35, Windows): live background spike and decision
 
 **Built and measured: candidate A (live mirror).** `DxgiLiveCapture` runs one worker thread per display: it opens DXGI Desktop Duplication, shows a full GDI picture first (a static desktop never presents a duplication frame), then copies only the bounding box of the dirty and move rectangles into a reused buffer, capped at 30 fps; `DXGI_ERROR_ACCESS_LOST` recreates the duplication (up to 5 times). `LiveBackgroundService` copies each changed rectangle into a `WriteableBitmap` (`Bgr32`) shown in the existing frozen-background layer, and keeps **every Drona window** excluded with `WDA_EXCLUDEFROMCAPTURE` for the whole feed (a 1 s sweep also excludes windows that open later). Hardware test on this machine (Intel Iris Xe, 1080p at 150%, `DRONA_CAPTURE_HARDWARE_TESTS=1`): an animated test window was mirrored at about 25 frames per second with the process using about 2.7% of all cores (test host included); with the window excluded, 0 of 52 frames showed it (no feedback tunnel); a real overlay received a live picture, was excluded during the feed and its affinity was restored when Drawing ended.
