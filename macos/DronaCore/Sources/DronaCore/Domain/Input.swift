@@ -9,7 +9,7 @@ public enum AppAction: String, Codable, CaseIterable, Sendable {
     case undo = "Undo", redo = "Redo", clearAll = "ClearAll", toggleLayout = "ToggleLayout"
     case toggleFrozenBackground = "ToggleFrozenBackground", refreshBackground = "RefreshBackground"
     case exitDrawing = "ExitDrawing", toggleClickThrough = "ToggleClickThrough"
-    case quickAnnotate = "QuickAnnotate", openSettings = "OpenSettings"
+    case quickAnnotate = "QuickAnnotate", openSettings = "OpenSettings", focusToolbar = "FocusToolbar"
 }
 
 public enum KeyCode: String, Codable, CaseIterable, Sendable {

@@ -27,6 +27,7 @@ final class ToolbarViewModel {
     var onExportScreenshot: (@MainActor () async throws -> URL)?
     var onFrozenChanged: ((Bool) -> Void)?
     var onRefreshFrozen: (() -> Void)?
+    var onFocusToolbar: (() -> Void)?
     private(set) var tool: DrawingTool = .arrow
     private(set) var colorIndex = 0
     private(set) var weight = 4.0
@@ -38,6 +39,7 @@ final class ToolbarViewModel {
     private(set) var isExporting = false
     private(set) var exportMessage = ""
     private(set) var frozen = true
+    private var keyboardFocused = false
     var panelOnLeft = false
 
     init(store: DisplayCanvasStore, history: UndoCoordinator, mode: ModeController,
@@ -214,11 +216,13 @@ final class ToolbarViewModel {
 
     func pointerExited() {
         guard clickThrough else { return }
+        guard !keyboardFocused else { return }
         isDimmed = true
         restartIdleTimer()
     }
 
     private func restartIdleTimer() {
+        guard !keyboardFocused else { idleTimer.stop(); return }
         idleTimer.restart { [weak self] in
             guard let self, clickThrough else { return }
             if isMousePressed() {
@@ -229,6 +233,18 @@ final class ToolbarViewModel {
         }
     }
 
+    func setKeyboardFocused(_ focused: Bool) {
+        keyboardFocused = focused
+        if focused {
+            idleTimer.stop()
+            isCollapsed = false
+            isDimmed = false
+        } else if clickThrough {
+            isDimmed = true
+            restartIdleTimer()
+        }
+    }
+
     private func observeMode() {
         let current = withObservationTracking {
             mode.current
@@ -236,7 +252,7 @@ final class ToolbarViewModel {
             Task { @MainActor [weak self] in self?.observeMode() }
         }
         if current == .clickThroughWithToolbar {
-            isDimmed = true
+            isDimmed = !keyboardFocused
             restartIdleTimer()
         } else {
             idleTimer.stop()
@@ -265,6 +281,7 @@ final class ToolbarViewModel {
         case .exitDrawing: mode.handle(.escape)
         case .toggleClickThrough: toggleClickThrough()
         case .quickAnnotate: mode.handle(.quickAnnotate)
+        case .focusToolbar: onFocusToolbar?()
         default: NSLog("Unsupported shortcut action: %@", action.rawValue)
         }
     }

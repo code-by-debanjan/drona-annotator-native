@@ -120,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let supported: Set<AppAction> = [.toolArrow, .toolRectangle, .toolEllipse, .toolPen, .toolText,
                     .selectColor1, .selectColor2, .selectColor3, .selectColor4, .undo, .redo, .clearAll,
                     .exitDrawing, .toggleClickThrough, .quickAnnotate, .toggleLayout,
-                    .toggleFrozenBackground, .refreshBackground]
+                    .toggleFrozenBackground, .refreshBackground, .focusToolbar]
                 hotkeyService = CarbonHotkeyService(native: native, map: shortcuts, supportedActions: supported)
             } catch {
                 hotkeyService = nil
@@ -151,6 +151,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let selectedDisplay = ToolbarPanel.resolveDisplay(savedID: saved.displayId, displays: displays.displays)
             let screen = selectedDisplay.flatMap { displays.screen(for: $0.id) } ?? NSScreen.screens.first
             let panel = ToolbarPanel(model: model, screen: screen, placement: saved)
+            panel.onKeyboardFocusChanged = { [weak effects] focused in effects?.setToolbarFocused(focused) }
+            model.onFocusToolbar = { [weak mode, weak panel] in
+                mode?.handle(.showToolbar)
+                panel?.beginKeyboardFocus()
+            }
             var toolbarDisplayID = selectedDisplay?.id
             panel.onDragEnded = { [weak panel, weak displays] in
                 guard let panel, let displays else { return }
@@ -211,6 +216,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let settingsModel = SettingsViewModel(toolbar: model, map: shortcuts, settings: settings,
                                                   hotkeys: hotkeyService, diagnostics: diagnostics)
             let settingsWindow = SettingsWindowController(model: settingsModel, toolbar: panel)
+            settingsWindow.onKeyboardFocusChanged = { [weak effects] focused in effects?.setSettingsFocused(focused) }
             self.settingsWindow = settingsWindow
             model.onOpenSettings = { [weak settingsWindow] in settingsWindow?.present() }
             settingsShortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -232,6 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             trayController = TrayController(host: status, mode: mode,
                                             openSettings: { [weak self] in self?.openSettings() },
                                             openAbout: { [weak self] in self?.openAbout() },
+                                            focusToolbar: { [weak panel] in panel?.beginKeyboardFocus() },
                                             quit: { NSApp.terminate(nil) })
             hotkeyService?.start()
             mode.reapply()

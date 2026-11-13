@@ -10,7 +10,11 @@ final class ToolbarPanel: NSPanel {
     private var dragging = false
     private var visibilityCheckPending = false
     private var forceRecoveryPending = false
+    private var allowsKey = false
+    private var previousApplication: NSRunningApplication?
+    private var focusAttempt = UUID()
     var onDragEnded: (() -> Void)?
+    var onKeyboardFocusChanged: ((Bool) -> Void)?
 
     init(model: ToolbarViewModel, screen: NSScreen?, placement: ToolbarSettings? = nil) {
         self.model = model
@@ -35,9 +39,64 @@ final class ToolbarPanel: NSPanel {
         observeSize()
     }
 
-    override var canBecomeKey: Bool { false }
+    override var canBecomeKey: Bool { allowsKey }
     override var canBecomeMain: Bool { false }
     var barAnchor: NSPoint { NSPoint(x: frame.minX + barInset, y: frame.maxY) }
+
+    func beginKeyboardFocus() {
+        guard !allowsKey else { return }
+        let front = NSWorkspace.shared.frontmostApplication
+        previousApplication = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
+        allowsKey = true
+        model.setKeyboardFocused(true)
+        onKeyboardFocusChanged?(true)
+        let attempt = UUID()
+        focusAttempt = attempt
+        NSApp.activate(ignoringOtherApps: true)
+        makeKeyAndOrderFront(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, focusAttempt == attempt, allowsKey, !isKeyWindow else { return }
+            NSLog("Could not focus the toolbar")
+            model.showStatus("Could not focus the toolbar.")
+            endKeyboardFocus()
+        }
+    }
+
+    override func becomeKey() {
+        super.becomeKey()
+        if allowsKey, let contentView {
+            if !makeFirstResponder(contentView) { NSLog("Could not focus toolbar controls") }
+            selectNextKeyView(nil)
+        }
+    }
+
+    func endKeyboardFocus() {
+        guard allowsKey else { return }
+        let previous = previousApplication
+        resignKey()
+        finishKeyboardFocus()
+        if NSApp.isActive, let previous, !previous.isTerminated, !previous.activate(options: []) {
+            NSLog("Could not restore the previous application after toolbar focus")
+        }
+    }
+
+    override func resignKey() {
+        super.resignKey()
+        finishKeyboardFocus()
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        endKeyboardFocus()
+    }
+
+    private func finishKeyboardFocus() {
+        guard allowsKey else { return }
+        allowsKey = false
+        focusAttempt = UUID()
+        previousApplication = nil
+        model.setKeyboardFocused(false)
+        onKeyboardFocusChanged?(false)
+    }
 
     static func resolveDisplay(savedID: String, displays: [DisplayInfo]) -> DisplayInfo? {
         displays.first { $0.id == savedID } ?? displays.first { $0.isPrimary } ?? displays.first

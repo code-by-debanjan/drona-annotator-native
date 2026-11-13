@@ -13,6 +13,7 @@ final class ModeControllerTests: XCTestCase {
             let tray = TrayController(host: host, mode: mode,
                                       openSettings: { commands.append("settings") },
                                       openAbout: { commands.append("about") },
+                                      focusToolbar: { commands.append("focus") },
                                       quit: { commands.append("quit") })
             XCTAssertEqual(host.actions, TrayAction.allCases)
             host.select(.quickAnnotate)
@@ -32,11 +33,14 @@ final class ModeControllerTests: XCTestCase {
             XCTAssertEqual(mode.current, .background)
             XCTAssertTrue(effects.clickThrough)
             XCTAssertFalse(effects.drawingScope)
+            host.select(.focusToolbar)
+            XCTAssertEqual(mode.current, .drawing)
+            XCTAssertEqual(commands, ["focus"])
             host.select(.settings)
             host.select(.about)
-            XCTAssertEqual(commands, ["settings", "about"])
+            XCTAssertEqual(commands, ["focus", "settings", "about"])
             host.select(.quit)
-            XCTAssertEqual(commands, ["settings", "about", "quit"])
+            XCTAssertEqual(commands, ["focus", "settings", "about", "quit"])
             withExtendedLifetime(tray) {}
         }
     }

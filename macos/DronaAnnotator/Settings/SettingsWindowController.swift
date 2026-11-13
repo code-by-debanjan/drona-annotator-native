@@ -28,7 +28,7 @@ final class SettingsViewModel {
         .toolArrow, .toolRectangle, .toolEllipse, .toolPen, .toolText,
         .selectColor1, .selectColor2, .selectColor3, .selectColor4,
         .undo, .redo, .clearAll, .toggleLayout, .toggleFrozenBackground, .refreshBackground,
-        .exitDrawing, .toggleClickThrough, .quickAnnotate
+        .exitDrawing, .toggleClickThrough, .quickAnnotate, .focusToolbar
     ]
 
     init(toolbar: ToolbarViewModel, map: ShortcutMap, settings: SettingsStore, hotkeys: CarbonHotkeyService?,
@@ -173,6 +173,7 @@ final class SettingsViewModel {
 @MainActor
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     let model: SettingsViewModel
+    var onKeyboardFocusChanged: ((Bool) -> Void)?
     private weak var toolbar: ToolbarPanel?
     private var previousApplication: NSRunningApplication?
 
@@ -217,6 +218,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
         previousApplication = nil
     }
+
+    func windowDidBecomeKey(_ notification: Notification) { onKeyboardFocusChanged?(true) }
+    func windowDidResignKey(_ notification: Notification) { onKeyboardFocusChanged?(false) }
 }
 
 @MainActor

@@ -330,6 +330,37 @@ final class ToolbarViewModelTests: XCTestCase {
             XCTAssertEqual(mode.current, .background)
             model.handleShortcut(.quickAnnotate)
             XCTAssertEqual(mode.current, .quickDrawing)
+            var focused = false
+            model.onFocusToolbar = { focused = true }
+            model.handleShortcut(.focusToolbar)
+            XCTAssertTrue(focused)
+        }
+    }
+
+    func testKeyboardFocusKeepsClickThroughToolbarExpanded() async {
+        let state = await MainActor.run {
+            let timer = FakeToolbarIdleTimer()
+            let mode = ModeController(effects: FakeModeEffects())
+            mode.handle(.showToolbar)
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(), mode: mode,
+                                         onSelectionChanged: { _, _ in }, onQuit: {}, idleTimer: timer)
+            mode.handle(.toggleClickThrough)
+            return (model, timer)
+        }
+        await Task.yield()
+        await MainActor.run {
+            let (model, timer) = state
+            XCTAssertTrue(timer.scheduled)
+            timer.fire()
+            XCTAssertTrue(model.isCollapsed)
+            model.setKeyboardFocused(true)
+            XCTAssertFalse(model.isCollapsed)
+            XCTAssertFalse(model.isDimmed)
+            model.pointerExited()
+            XCTAssertFalse(timer.scheduled)
+            model.setKeyboardFocused(false)
+            XCTAssertTrue(timer.scheduled)
+            XCTAssertTrue(model.isDimmed)
         }
     }
 
@@ -349,6 +380,34 @@ final class ToolbarViewModelTests: XCTestCase {
             XCTAssertGreaterThan(panel.frame.width, 0)
             XCTAssertGreaterThan(panel.frame.height, 0)
             XCTAssertLessThan(panel.frame.width, 1000)
+        }
+    }
+
+    func testToolbarCanTemporarilyBecomeKeyAndReleaseFocus() async throws {
+        let (panel, changes) = await MainActor.run {
+            _ = NSApplication.shared
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                         mode: ModeController(effects: FakeModeEffects()),
+                                         onSelectionChanged: { _, _ in }, onQuit: {})
+            let panel = ToolbarPanel(model: model, screen: NSScreen.screens.first)
+            let changes = FocusChanges()
+            panel.onKeyboardFocusChanged = { changes.values.append($0) }
+            panel.beginKeyboardFocus()
+            return (panel, changes)
+        }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        await MainActor.run {
+            defer { panel.close() }
+            XCTAssertTrue(panel.isKeyWindow)
+            XCTAssertTrue(panel.canBecomeKey)
+            XCTAssertFalse(panel.firstResponder === panel)
+            let escape = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                          timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                                          characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+                                          isARepeat: false, keyCode: 53)
+            if let escape { panel.sendEvent(escape) } else { XCTFail("Could not create Escape event") }
+            XCTAssertFalse(panel.canBecomeKey)
+            XCTAssertEqual(changes.values, [true, false])
         }
     }
 
@@ -589,6 +648,9 @@ private final class FakeToolbarIdleTimer: ToolbarIdleTiming {
 
 @MainActor
 private final class MouseState { var pressed = false }
+
+@MainActor
+private final class FocusChanges { var values: [Bool] = [] }
 
 @MainActor
 private final class FakeModeEffects: ModeEffects {

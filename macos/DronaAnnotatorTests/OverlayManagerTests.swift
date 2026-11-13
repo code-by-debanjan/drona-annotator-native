@@ -124,6 +124,43 @@ final class OverlayManagerTests: XCTestCase {
         }
     }
 
+    func testToolbarFocusSuspendsOnlyDrawingShortcuts() async {
+        await MainActor.run {
+            let source = FakeDisplays()
+            let manager = OverlayManager(displays: source, frameForDisplay: { _ in nil },
+                                         makePanel: { _, frame in FakePanel(frame: frame) }, spaces: NotificationCenter())
+            let effects = AppModeEffects(overlays: manager)
+            let mode = ModeController(effects: effects)
+            effects.mode = mode
+            let native = FakeHotkeyNative()
+            let shortcuts = ShortcutMap()
+            shortcuts.set(.focusToolbar, combo: KeyCombo(modifiers: .cmd, key: .f4))
+            let hotkeys = CarbonHotkeyService(native: native, map: shortcuts,
+                                              supportedActions: [.focusToolbar, .toolArrow])
+            effects.hotkeys = hotkeys
+            defer { hotkeys.stop(); manager.stop() }
+            hotkeys.start()
+            mode.handle(.showToolbar)
+            XCTAssertTrue(hotkeys.isRegistered(.toolArrow))
+            XCTAssertTrue(hotkeys.isRegistered(.focusToolbar))
+            effects.setToolbarFocused(true)
+            XCTAssertFalse(hotkeys.isRegistered(.toolArrow))
+            XCTAssertTrue(hotkeys.isRegistered(.focusToolbar))
+            effects.setTextEditing(true, displayID: "A")
+            effects.setToolbarFocused(false)
+            XCTAssertFalse(hotkeys.isRegistered(.toolArrow))
+            effects.setTextEditing(false, displayID: "A")
+            XCTAssertTrue(hotkeys.isRegistered(.toolArrow))
+            effects.setSettingsFocused(true)
+            XCTAssertFalse(hotkeys.isRegistered(.toolArrow))
+            effects.setToolbarFocused(true)
+            effects.setSettingsFocused(false)
+            XCTAssertFalse(hotkeys.isRegistered(.toolArrow))
+            effects.setToolbarFocused(false)
+            XCTAssertTrue(hotkeys.isRegistered(.toolArrow))
+        }
+    }
+
     func testMissingFrameClosesPanel() async throws {
         try await MainActor.run {
             let source = FakeDisplays()

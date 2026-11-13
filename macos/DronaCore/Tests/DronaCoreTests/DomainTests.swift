@@ -145,12 +145,14 @@ final class DomainTests: XCTestCase {
             XCTAssertEqual(ShortcutValidator.validate(.toolPen, combo: KeyCombo(modifiers: ModifierKeys(rawValue: 128), key: .f1),
                                                        map: map, isReserved: { _ in false }), .invalid)
             for action in AppAction.allCases {
-                let expected: HotkeyScope = action == .quickAnnotate || action == .toggleClickThrough ? .always : .drawing
+                let expected: HotkeyScope = [.quickAnnotate, .toggleClickThrough, .focusToolbar].contains(action)
+                    ? .always : .drawing
                 XCTAssertEqual(ShortcutScopes.scope(for: action), expected)
             }
             XCTAssertNil(map.get(.quickAnnotate))
             XCTAssertNil(map.get(.toggleFrozenBackground))
             XCTAssertNil(map.get(.refreshBackground))
+            XCTAssertNil(map.get(.focusToolbar))
             XCTAssertEqual(try KeyCombo.parse("Cmd+F20").description, "Cmd+F20")
         }
     }

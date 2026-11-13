@@ -33,6 +33,7 @@ final class StatusItemController: NSObject, TrayHosting {
             switch action {
             case .quickAnnotate: title = "Quick Annotate"
             case .showToolbar: title = "Show toolbar"
+            case .focusToolbar: title = "Focus toolbar"
             case .settings: title = "Settings"
             case .about: title = "About"
             case .quit: title = "Quit"

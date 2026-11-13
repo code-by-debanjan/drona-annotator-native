@@ -24,7 +24,7 @@ public final class ShortcutMap {
 public enum ShortcutScopes {
     public static func scope(for action: AppAction) -> HotkeyScope {
         switch action {
-        case .quickAnnotate, .toggleClickThrough: .always
+        case .quickAnnotate, .toggleClickThrough, .focusToolbar: .always
         default: .drawing
         }
     }
