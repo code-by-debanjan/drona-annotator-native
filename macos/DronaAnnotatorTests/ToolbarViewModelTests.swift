@@ -5,6 +5,42 @@ import Observation
 import XCTest
 
 final class ToolbarViewModelTests: XCTestCase {
+    func testStatusItemClickRouting() async {
+        await MainActor.run {
+            XCTAssertFalse(StatusItemController.opensMenu(type: .leftMouseUp, modifiers: []))
+            XCTAssertTrue(StatusItemController.opensMenu(type: .rightMouseUp, modifiers: []))
+            XCTAssertTrue(StatusItemController.opensMenu(type: .leftMouseUp, modifiers: .control))
+            XCTAssertFalse(StatusItemController.opensMenu(type: nil, modifiers: []))
+        }
+    }
+
+    @MainActor
+    func testSecondInstanceWaitsForPrimaryAndShowsToolbarOnce() async throws {
+        let identifier = "com.drona.annotator.test.\(UUID().uuidString)"
+        let first = SingleInstance.Process(pid: 40001, launchDate: Date(timeIntervalSince1970: 1))
+        let second = SingleInstance.Process(pid: 40002, launchDate: Date(timeIntervalSince1970: 2))
+        XCTAssertEqual(SingleInstance.primary(current: first, others: [second]), first)
+        XCTAssertEqual(SingleInstance.primary(current: second, others: [first]), first)
+        let reply = expectation(description: "secondary received confirmation")
+        var shows = 0
+        let primary = SingleInstance(bundleIdentifier: identifier, current: first,
+                                     showToolbar: { shows += 1 }, secondaryFinished: { _ in XCTFail("Primary exited") })
+        let secondary = SingleInstance(bundleIdentifier: identifier, current: second,
+                                       showToolbar: { XCTFail("Secondary showed toolbar") },
+                                       secondaryFinished: { success in
+                                           XCTAssertTrue(success)
+                                           reply.fulfill()
+                                       })
+        defer { primary.stop(); secondary.stop() }
+        XCTAssertTrue(primary.start(others: [second]))
+        XCTAssertFalse(secondary.start(others: [first]))
+        try await Task.sleep(nanoseconds: 600_000_000)
+        XCTAssertEqual(shows, 0)
+        primary.markReady()
+        await fulfillment(of: [reply], timeout: 3)
+        XCTAssertEqual(shows, 1)
+    }
+
     func testQuickDrawingKeepsLastToolAndStyle() async {
         await MainActor.run {
             let effects = FakeModeEffects()

@@ -18,6 +18,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastSavedShortcuts: [AppAction: KeyCombo] = [:]
     private var statusItem: StatusItemController?
     private var trayController: TrayController?
+    private var singleInstance: SingleInstance?
+    private var isPrimaryInstance = false
+    private var pendingReopen = false
     private let store = DisplayCanvasStore()
     private let history = UndoCoordinator()
     private var hotkeyErrors: [String] = []
@@ -25,7 +28,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var mustQuitForHotkeyError = false
     private var terminating = false
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        guard let identifier = Bundle.main.bundleIdentifier else {
+            NSLog("Cannot enforce single-instance behavior without a bundle identifier")
+            NSApplication.shared.terminate(nil)
+            return
+        }
+        let current = NSRunningApplication.current
+        let instance = SingleInstance(bundleIdentifier: identifier,
+                                      current: .init(pid: current.processIdentifier, launchDate: current.launchDate),
+                                      showToolbar: { [weak self] in self?.showToolbarForReopen() },
+                                      secondaryFinished: { success in
+            if !success {
+                let alert = NSAlert()
+                alert.messageText = "Could not contact the running Drona Annotator"
+                alert.informativeText = "The existing instance did not respond. Quit it before starting another instance."
+                alert.window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 3)
+                NSApplication.shared.activate(ignoringOtherApps: true)
+                alert.runModal()
+            }
+            NSApplication.shared.terminate(nil)
+        })
+        singleInstance = instance
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+            .filter { !$0.isTerminated && $0.processIdentifier != current.processIdentifier }
+            .map { SingleInstance.Process(pid: $0.processIdentifier, launchDate: $0.launchDate) }
+        isPrimaryInstance = instance.start(others: others)
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard isPrimaryInstance else { return }
         do {
             let support = try FileManager.default.url(
                 for: .applicationSupportDirectory, in: .userDomainMask,
@@ -146,6 +178,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                             quit: { NSApp.terminate(nil) })
             hotkeyService?.start()
             mode.reapply()
+            if pendingReopen { showToolbarForReopen() }
+            singleInstance?.markReady()
         } catch {
             NSLog("Drona Annotator could not initialize: %@", String(describing: error))
             NSApplication.shared.terminate(nil)
@@ -154,6 +188,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         terminating = true
+        singleInstance?.stop()
+        singleInstance = nil
         if let settingsShortcutMonitor { NSEvent.removeMonitor(settingsShortcutMonitor) }
         settingsShortcutMonitor = nil
         settingsWindow?.window?.close()
@@ -184,6 +220,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if isPrimaryInstance { showToolbarForReopen() }
+        return false
+    }
+
+    private func showToolbarForReopen() {
+        guard let modeController else {
+            pendingReopen = true
+            return
+        }
+        pendingReopen = false
+        modeController.handle(.showToolbar)
+    }
 
     @objc private func openSettings() { settingsWindow?.present() }
     @objc private func openAbout() {

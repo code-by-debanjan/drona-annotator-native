@@ -5,10 +5,25 @@ import DronaCore
 final class StatusItemController: NSObject, TrayHosting {
     var onAction: ((TrayAction) -> Void)?
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private var menu = NSMenu()
 
     override init() {
         super.init()
-        item.button?.title = "D"
+        if let button = item.button {
+            if let image = NSImage(systemSymbolName: "pencil.tip.crop.circle", accessibilityDescription: "Drona Annotator") {
+                image.isTemplate = true
+                button.image = image
+            } else {
+                NSLog("Could not load the menu-bar symbol")
+                button.title = "D"
+            }
+            button.toolTip = "Drona Annotator"
+            button.target = self
+            button.action = #selector(statusClicked(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        } else {
+            NSLog("Could not create the menu-bar button")
+        }
     }
 
     func setMenu(_ actions: [TrayAction]) {
@@ -27,12 +42,28 @@ final class StatusItemController: NSObject, TrayHosting {
             entry.target = self
             menu.addItem(entry)
         }
-        item.menu = menu
+        self.menu = menu
     }
 
     func stop() {
         onAction = nil
+        item.button?.target = nil
         NSStatusBar.system.removeStatusItem(item)
+    }
+
+    static func opensMenu(type: NSEvent.EventType?, modifiers: NSEvent.ModifierFlags) -> Bool {
+        type == .rightMouseUp || modifiers.contains(.control)
+    }
+
+    @objc private func statusClicked(_ sender: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        if Self.opensMenu(type: event?.type, modifiers: event?.modifierFlags ?? []) {
+            item.menu = menu
+            sender.performClick(nil)
+            item.menu = nil
+        } else {
+            onAction?(.quickAnnotate)
+        }
     }
 
     @objc private func selected(_ sender: NSMenuItem) {
