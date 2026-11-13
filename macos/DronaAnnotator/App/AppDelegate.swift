@@ -150,6 +150,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let screen = selectedDisplay.flatMap { displays.screen(for: $0.id) } ?? NSScreen.screens.first
             let panel = ToolbarPanel(model: model, screen: screen, placement: saved)
             toolbar = panel
+            let capture = ScreenCaptureService(permission: ScreenRecordingPermission()) { [weak displays] display in
+                guard let displays, displays.displays.contains(display),
+                      let screen = displays.screen(for: display.id),
+                      let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+                    return nil
+                }
+                return CGDirectDisplayID(number.uint32Value)
+            }
+            let exporter = ExportService(capture: capture, compositor: LayerExportCompositor(), paths: DefaultAppPaths())
+            model.onExportScreenshot = { [weak panel, weak displays, store] in
+                guard let panel, let displays,
+                      let display = displays.displays.first(where: {
+                          displays.screen(for: $0.id)?.frame.contains(panel.barAnchor) == true
+                      }) else { throw ScreenRecordingError.displayUnavailable }
+                return try await exporter.save(display: display, shapes: store.shapes(for: display.id))
+            }
             let diagnostics = DiagnosticsExporter(displays: displays, log: logger, settings: settings)
             let settingsModel = SettingsViewModel(toolbar: model, map: shortcuts, settings: settings,
                                                   hotkeys: hotkeyService, diagnostics: diagnostics)

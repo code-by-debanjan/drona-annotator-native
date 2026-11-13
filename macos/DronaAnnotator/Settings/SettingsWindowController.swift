@@ -224,6 +224,7 @@ private struct SettingsView: View {
     @Bindable var model: SettingsViewModel
     @State private var report: String?
     @State private var saveError: String?
+    @State private var settingsError = false
 
     var body: some View {
         TabView(selection: $model.section) {
@@ -253,6 +254,9 @@ private struct SettingsView: View {
         }
         .padding()
         .onChange(of: model.section) { _, _ in model.cancelRecording() }
+        .alert("Could not open Screen Recording settings", isPresented: $settingsError) {
+            Button("OK") {}
+        } message: { Text("Open System Settings > Privacy & Security > Screen & System Audio Recording manually.") }
         .sheet(isPresented: $model.showDiagnostics, onDismiss: { model.endDiagnostics() }) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Diagnostics preview").font(.headline)
@@ -287,6 +291,14 @@ private struct SettingsView: View {
                 ScrollView { Text(notices).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
             } else {
                 Text("Bundled notices are unavailable.").foregroundStyle(.red)
+            }
+            Text("Screen Recording access is used only when you request a capture; nothing is uploaded.")
+                .font(.caption)
+            Button("Open Screen Recording settings...") {
+                if !ScreenRecordingPermission.openSettings() {
+                    NSLog("Could not open Screen Recording settings")
+                    settingsError = true
+                }
             }
             Button("Export diagnostics...") {
                 if let preview = model.beginDiagnostics() {
