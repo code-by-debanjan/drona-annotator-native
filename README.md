@@ -91,9 +91,14 @@ dotnet test windows\DronaAnnotator.Windows.slnx -c Release
 
 ## macOS foundation
 
-The macOS 14+ project is an AppKit accessory app with a Foundation-only Swift package and local diagnostic logging. The overlay, status item, capture, and drawing features are not implemented yet. macOS remains `pending` in the parity kit until its shared contract tests are implemented and verified.
+The macOS 14+ project is an AppKit accessory app with a Foundation-only Swift package and local diagnostic logging. The main app does not yet implement overlays, capture, or drawing. A separate experimental feasibility spike lives in `macos/spikes/OverlaySpike`; it is not a finished or approved app. macOS remains `pending` in the parity kit until its shared contract tests are implemented and verified.
+
+The macOS app is intended for GitHub distribution, not the Mac App Store. The macOS GitHub Actions workflow is removed in this change; disable any existing GitHub workflow until this change is merged. Validate locally:
 
 ```bash
 swift test --package-path macos/DronaCore
 xcodebuild -project macos/DronaAnnotator.xcodeproj -scheme DronaAnnotator -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build test
+xcodebuild -project macos/spikes/OverlaySpike/OverlaySpike.xcodeproj -scheme OverlaySpike -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build test
+python3 macos/scripts/check-core-imports.py
+python3 shared/tools/check-contract-coverage.py --check
 ```
