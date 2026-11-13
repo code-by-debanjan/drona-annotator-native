@@ -12,6 +12,7 @@ final class OverlayManager: NSObject {
     private var drawingEnabled = false
     private var inputSuspensions: Set<UUID> = []
     private var tool: DrawingTool = .arrow
+    private var eraserMode: EraserMode = .shape
     private var style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
     var orderOtherWindows: (() -> Void)?
     var onReconciled: (() -> Void)?
@@ -73,6 +74,20 @@ final class OverlayManager: NSObject {
         panels.values.forEach { $0.setDrawingSettings(tool: tool, style: style) }
     }
 
+    func setEraserMode(_ mode: EraserMode) {
+        eraserMode = mode
+        panels.values.forEach { $0.setEraserMode(mode) }
+    }
+
+    @discardableResult
+    func cancelPixelErase() -> Bool {
+        var cancelled = false
+        for panel in panels.values {
+            if panel.cancelPixelErase() { cancelled = true }
+        }
+        return cancelled
+    }
+
     func setBackgroundPending(_ pending: Bool, displayID: String) {
         panels[displayID]?.setBackgroundPending(pending)
     }
@@ -114,6 +129,7 @@ final class OverlayManager: NSObject {
             }
             panel.updateFrame(frame)
             panel.setDrawingSettings(tool: tool, style: style)
+            panel.setEraserMode(eraserMode)
             panel.setDrawingEnabled(drawingEnabled && inputSuspensions.isEmpty)
         }
         orderAll()

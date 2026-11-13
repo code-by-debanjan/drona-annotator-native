@@ -6,6 +6,44 @@ import Observation
 import XCTest
 
 final class ToolbarViewModelTests: XCTestCase {
+    func testEraserEnableModeAndPersistence() async {
+        await MainActor.run {
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                         mode: ModeController(effects: FakeModeEffects()),
+                                         onSelectionChanged: { _, _ in }, onQuit: {})
+            model.handleShortcut(.toolSelect)
+            XCTAssertEqual(model.tool, .arrow)
+            model.setEraserEnabled(true)
+            model.handleShortcut(.toolSelect)
+            XCTAssertEqual(model.tool, .eraser)
+            model.setEraserMode(.pixel)
+            var settings = AppSettings()
+            model.savePreferences(to: &settings, changed: .eraser)
+            model.savePreferences(to: &settings, changed: .tool)
+            let restored = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                            mode: ModeController(effects: FakeModeEffects()),
+                                            onSelectionChanged: { _, _ in }, onQuit: {})
+            restored.restore(settings)
+            XCTAssertEqual(restored.tool, .eraser)
+            XCTAssertEqual(restored.eraserMode, .pixel)
+            restored.setEraserEnabled(false)
+            XCTAssertEqual(restored.tool, .arrow)
+        }
+    }
+
+    func testEraserMenuHasExactlyOneCheckedMode() async {
+        await MainActor.run {
+            let button = EraserButton.Button()
+            for mode in [EraserMode.shape, .pixel] {
+                button.mode = mode
+                let menu = button.makeModeMenu()
+                XCTAssertEqual(menu.items.map(\.title), ["Erase by Shape", "Erase by Pixel"])
+                XCTAssertEqual(menu.items.filter { $0.state == .on }.count, 1)
+                XCTAssertEqual(menu.items[mode == .shape ? 0 : 1].state, .on)
+            }
+        }
+    }
+
     func testSwatchMouseClicksSelectOnceAndOpenOnlyOnDoubleClick() async throws {
         try await MainActor.run {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 80),
@@ -254,6 +292,15 @@ final class ToolbarViewModelTests: XCTestCase {
             XCTAssertEqual(map.get(.toolSelect), KeyCombo(key: .e))
             XCTAssertEqual(map.get(.toolText), KeyCombo(key: .t))
             XCTAssertNil(map.get(.selectColor5))
+            settings.shortcuts["ToolSelect"] = "S"
+            AppDelegate.restoreShortcuts(settings, into: map)
+            XCTAssertEqual(map.get(.toolSelect), KeyCombo(key: .e))
+            settings.shortcuts["ToolSelect"] = "F3"
+            AppDelegate.restoreShortcuts(settings, into: map)
+            XCTAssertEqual(map.get(.toolSelect), KeyCombo(key: .f3))
+            settings.shortcuts.updateValue(nil, forKey: "ToolSelect")
+            AppDelegate.restoreShortcuts(settings, into: map)
+            XCTAssertNil(map.get(.toolSelect))
         }
     }
 

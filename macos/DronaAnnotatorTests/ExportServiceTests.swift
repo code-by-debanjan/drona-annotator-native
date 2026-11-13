@@ -5,6 +5,43 @@ import ImageIO
 import XCTest
 
 final class ExportServiceTests: XCTestCase {
+    @MainActor
+    func testExportRevealsCapturedBackgroundThroughPixelErase() throws {
+        let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 6, fontSize: 24)
+        let line = Shape.pen(id: UUID(), style: style, points: [Vec2(x: 10, y: 25), Vec2(x: 110, y: 25)])
+        let erased = line.addingErasedSegments([
+            ErasedSegment(start: Vec2(x: 40, y: 25), end: Vec2(x: 60, y: 25), radius: 10)
+        ])
+        for scale in [1, 2] {
+            let width = 128 * scale
+            let height = 80 * scale
+            let background = try context(width: width, height: height)
+            background.setFillColor(NSColor.blue.cgColor)
+            background.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            let capture = CapturedImage(image: try XCTUnwrap(background.makeImage()), scale: Double(scale))
+            let compositor = LayerExportCompositor()
+            let original = try compositor.compose(capture, shapes: [line])
+            let result = try compositor.compose(capture, shapes: [erased])
+            let before = try context(width: width, height: height)
+            let after = try context(width: width, height: height)
+            before.draw(original, in: CGRect(x: 0, y: 0, width: width, height: height))
+            after.draw(result, in: CGRect(x: 0, y: 0, width: width, height: height))
+            let originalBytes = try XCTUnwrap(before.data).assumingMemoryBound(to: UInt8.self)
+            let resultBytes = try XCTUnwrap(after.data).assumingMemoryBound(to: UInt8.self)
+            var revealed = 0
+            var retained = 0
+            for pixel in 0..<(width * height) {
+                let offset = pixel * 4
+                if originalBytes[offset] > 150 && originalBytes[offset + 2] < 100 {
+                    if resultBytes[offset] < 30 && resultBytes[offset + 2] > 200 { revealed += 1 }
+                    if resultBytes[offset] > 150 && resultBytes[offset + 2] < 100 { retained += 1 }
+                }
+            }
+            XCTAssertGreaterThan(revealed, 20 * scale * scale)
+            XCTAssertGreaterThan(retained, 20 * scale * scale)
+        }
+    }
+
     // contract: C-EXP-1,C-EXP-2
     @MainActor
     func testPngMatchesGoldenOnAsymmetricBackgroundAtBothScales() async throws {

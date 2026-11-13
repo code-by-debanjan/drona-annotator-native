@@ -430,6 +430,8 @@ private final class FakePanel: ManagedOverlay {
     func updateFrame(_ frame: NSRect) { self.frame = frame }
     func setDrawingEnabled(_ enabled: Bool) { drawing = enabled }
     func setDrawingSettings(tool: DrawingTool, style: Style) { self.tool = tool }
+    func setEraserMode(_ mode: EraserMode) {}
+    func cancelPixelErase() -> Bool { false }
     func setBackgroundPending(_ pending: Bool) {}
     func setFrozenBackground(_ capture: CapturedImage?) {}
     func show() { shows += 1 }

@@ -4,6 +4,40 @@ import Observation
 import XCTest
 
 final class HistoryTests: XCTestCase {
+    func testEraseCommandsRestoreOrderAndPixelGestures() async {
+        await MainActor.run {
+            let store = DisplayCanvasStore()
+            let history = UndoCoordinator()
+            let a = shape()
+            let b = shape()
+            let other = shape()
+            store.restore([a, b], for: "A")
+            store.restore([other], for: "B")
+            history.execute(DeleteShapeCommand(store: store, displayID: "A", shape: a, index: 0))
+            XCTAssertEqual(store.shapes(for: "A"), [b])
+            history.undo()
+            XCTAssertEqual(store.shapes(for: "A"), [a, b])
+            history.redo()
+            XCTAssertEqual(store.shapes(for: "A"), [b])
+            history.undo()
+            let segment = ErasedSegment(start: Vec2(x: 0, y: 0), end: Vec2(x: 2, y: 0), radius: 10)
+            let erasedA = a.addingErasedSegments([segment])
+            let erasedB = b.addingErasedSegments([segment])
+            store.replace(erasedA, in: "A")
+            store.replace(erasedB, in: "A")
+            history.record(applied: ErasePixelsCommand(store: store, displayID: "A",
+                                                       before: [a, b], after: [erasedA, erasedB]))
+            XCTAssertEqual(store.shapes(for: "A"), [erasedA, erasedB])
+            history.undo()
+            XCTAssertEqual(store.shapes(for: "A"), [a, b])
+            history.redo()
+            XCTAssertEqual(store.shapes(for: "A"), [erasedA, erasedB])
+            XCTAssertEqual(store.shapes(for: "B"), [other])
+            XCTAssertEqual(erasedA.id, a.id)
+            XCTAssertEqual(erasedA.style, a.style)
+        }
+    }
+
     // contract: C-HIST-1,C-HIST-2,C-HIST-3,C-HIST-6,C-HIST-8
     func testSharedHistorySequences() async throws {
         let data = try Data(contentsOf: SharedVectors.url("history-sequences.json"))

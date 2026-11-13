@@ -8,7 +8,7 @@ enum ToolbarLayout {
 }
 
 enum ToolbarPreference {
-    case tool, color, size, opacity, layout
+    case tool, color, size, opacity, layout, eraser
 }
 
 @MainActor @Observable
@@ -29,6 +29,9 @@ final class ToolbarViewModel {
     var onRefreshFrozen: (() -> Void)?
     var onFocusToolbar: (() -> Void)?
     var onOpenColorDialog: ((Int) -> Void)?
+    var onEraserEnabledChanged: ((Bool) -> Void)?
+    var onEraserModeChanged: ((EraserMode) -> Void)?
+    var onCancelPixelErase: (() -> Bool)?
     private(set) var tool: DrawingTool = .arrow
     private(set) var colorIndex = 0
     private(set) var customColor: String?
@@ -41,6 +44,8 @@ final class ToolbarViewModel {
     private(set) var isExporting = false
     private(set) var exportMessage = ""
     private(set) var frozen = true
+    private(set) var eraserEnabled = false
+    private(set) var eraserMode: EraserMode = .shape
     private var keyboardFocused = false
     var panelOnLeft = false
 
@@ -71,6 +76,7 @@ final class ToolbarViewModel {
     var sizeValue: Double { tool == .text ? fontSize : weight }
 
     func selectTool(_ value: DrawingTool) {
+        guard value != .eraser || eraserEnabled else { return }
         tool = value
         onSelectionChanged(tool, style)
         onPreferencesChanged?(.tool)
@@ -110,11 +116,28 @@ final class ToolbarViewModel {
         onPreferencesChanged?(.opacity)
     }
 
-    func undo() { history.undo() }
-    func redo() { history.redo() }
+    func undo() { _ = onCancelPixelErase?(); history.undo() }
+    func redo() { _ = onCancelPixelErase?(); history.redo() }
     func clear() {
+        _ = onCancelPixelErase?()
         guard store.hasAnyShapes else { return }
         history.execute(ClearAllCommand(store: store))
+    }
+
+    func setEraserEnabled(_ enabled: Bool) {
+        guard eraserEnabled != enabled else { return }
+        eraserEnabled = enabled
+        if !enabled && tool == .eraser { selectTool(.arrow) }
+        onEraserEnabledChanged?(enabled)
+        onPreferencesChanged?(.eraser)
+    }
+
+    func setEraserMode(_ mode: EraserMode) {
+        guard eraserMode != mode else { return }
+        _ = onCancelPixelErase?()
+        eraserMode = mode
+        onEraserModeChanged?(mode)
+        onPreferencesChanged?(.eraser)
     }
     func toggleClickThrough() { mode.handle(.toggleClickThrough) }
     func hide() { mode.handle(.hideToolbar) }
@@ -171,12 +194,15 @@ final class ToolbarViewModel {
     }
 
     func restore(_ settings: AppSettings) {
+        eraserEnabled = settings.shapeSelectionEnabled
+        eraserMode = EraserMode(rawValue: settings.eraserMode) ?? .shape
         switch settings.tool {
         case "Arrow": tool = .arrow
         case "Rectangle": tool = .rectangle
         case "Ellipse": tool = .ellipse
         case "Pen": tool = .pen
         case "Text": tool = .text
+        case "Select" where eraserEnabled: tool = .eraser
         default:
             NSLog("Unsupported saved tool %@; using Arrow", settings.tool)
             tool = .arrow
@@ -205,6 +231,7 @@ final class ToolbarViewModel {
         case .ellipse: toolName = "Ellipse"
         case .pen: toolName = "Pen"
         case .text: toolName = "Text"
+        case .eraser: toolName = "Select"
         }
         switch changed {
         case .tool:
@@ -223,6 +250,9 @@ final class ToolbarViewModel {
             settings.toolStyles[toolName] = ToolStyleSetting(weight: tool == .text ? fontSize : weight, opacity: opacity)
         case .layout:
             settings.toolbar.layout = layout == .vertical ? "Vertical" : "Horizontal"
+        case .eraser:
+            settings.shapeSelectionEnabled = eraserEnabled
+            settings.eraserMode = eraserMode.rawValue
         }
     }
 
@@ -287,6 +317,7 @@ final class ToolbarViewModel {
         case .toolEllipse: selectTool(.ellipse)
         case .toolPen: selectTool(.pen)
         case .toolText: selectTool(.text)
+        case .toolSelect: selectTool(.eraser)
         case .selectColor1: selectColor(0)
         case .selectColor2: selectColor(1)
         case .selectColor3: selectColor(2)
@@ -297,7 +328,8 @@ final class ToolbarViewModel {
         case .toggleLayout: toggleLayout()
         case .toggleFrozenBackground: toggleFrozen()
         case .refreshBackground: refreshFrozen()
-        case .exitDrawing: mode.handle(.escape)
+        case .exitDrawing:
+            if onCancelPixelErase?() != true { mode.handle(.escape) }
         case .toggleClickThrough: toggleClickThrough()
         case .quickAnnotate: mode.handle(.quickAnnotate)
         case .focusToolbar: onFocusToolbar?()

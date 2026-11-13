@@ -29,6 +29,10 @@ public final class UndoCoordinator {
 
     public func execute(_ command: any HistoryCommand) {
         command.apply()
+        record(applied: command)
+    }
+
+    public func record(applied command: any HistoryCommand) {
         undoStack.append(command)
         if perDisplay {
             let displayIDs = command.displayIDs

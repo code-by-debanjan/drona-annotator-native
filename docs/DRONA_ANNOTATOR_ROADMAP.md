@@ -2168,7 +2168,7 @@ private func finish(confirmed: Bool) {
 
 #### macOS (Swift)
 
-**Status:** deferred; the following is the revised port plan, not completed Mac functionality.
+**Status:** partially implemented. Shape and pixel erasing, persistence, scoped shortcuts, undo and transparent export are connected and covered by local tests. The hands-on display, input and performance checks below remain open. The following records the port plan and acceptance requirements.
 
 **Touches (proposed Mac files):** `macos/DronaCore/Sources/DronaCore/Domain/Shapes/{Shape,ErasedSegment}.swift`, `.../Domain/History/{DeleteShapeCommand,ErasePixelsCommand}.swift`, `.../Application/EraserController.swift`, `.../Application/Settings/AppSettings.swift`, `macos/DronaAnnotator/Overlay/{CanvasView,ShapeLayerFactory,EraserMaskRenderer}.swift`, `.../Toolbar/EraserButton.swift`, `.../Settings/DrawingView.swift`, `.../Platform/{CarbonHotkeyService,SettingsStore}.swift`, `.../Overlay/LayerExportCompositor.swift`, Core/history/pixel/UI tests.
 

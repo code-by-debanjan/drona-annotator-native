@@ -19,6 +19,18 @@ public final class DisplayCanvasStore {
         byDisplay[displayID, default: []].append(shape)
     }
 
+    public func insert(_ shape: Shape, at index: Int, in displayID: String) {
+        precondition(index >= 0 && index <= shapes(for: displayID).count, "Invalid shape index")
+        byDisplay[displayID, default: []].insert(shape, at: index)
+    }
+
+    public func replace(_ shape: Shape, in displayID: String) {
+        guard let index = byDisplay[displayID]?.firstIndex(where: { $0.id == shape.id }) else {
+            preconditionFailure("Cannot replace a missing shape")
+        }
+        byDisplay[displayID]?[index] = shape
+    }
+
     public func remove(id: UUID, from displayID: String) {
         byDisplay[displayID]?.removeAll { $0.id == id }
     }

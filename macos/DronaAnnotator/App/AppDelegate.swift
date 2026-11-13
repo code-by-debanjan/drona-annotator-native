@@ -118,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let hotkeyService: CarbonHotkeyService?
             do {
                 let native = try CarbonHotkeyNative()
-                let supported: Set<AppAction> = [.toolArrow, .toolRectangle, .toolEllipse, .toolPen, .toolText,
+                let supported: Set<AppAction> = [.toolArrow, .toolRectangle, .toolEllipse, .toolPen, .toolText, .toolSelect,
                     .selectColor1, .selectColor2, .selectColor3, .selectColor4, .undo, .redo, .clearAll,
                     .exitDrawing, .toggleClickThrough, .quickAnnotate, .toggleLayout,
                     .toggleFrozenBackground, .refreshBackground, .focusToolbar]
@@ -137,6 +137,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                              hotkeyService?.isRegistered($0) ?? false
                                          })
             model.restore(settings.current)
+            hotkeyService?.setAction(.toolSelect, enabled: model.eraserEnabled)
+            overlays.setEraserMode(model.eraserMode)
+            model.onEraserEnabledChanged = { [weak hotkeyService] enabled in
+                hotkeyService?.setAction(.toolSelect, enabled: enabled)
+            }
+            model.onEraserModeChanged = { [weak overlays] mode in overlays?.setEraserMode(mode) }
+            model.onCancelPixelErase = { [weak overlays] in overlays?.cancelPixelErase() ?? false }
             model.onPreferencesChanged = { [weak model, weak settings] changed in
                 guard let model, let settings else { return }
                 settings.update { model.savePreferences(to: &$0, changed: changed) }

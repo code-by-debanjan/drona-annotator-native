@@ -6,6 +6,8 @@ protocol ManagedOverlay: AnyObject {
     func updateFrame(_ frame: NSRect)
     func setDrawingEnabled(_ enabled: Bool)
     func setDrawingSettings(tool: DrawingTool, style: Style)
+    func setEraserMode(_ mode: EraserMode)
+    func cancelPixelErase() -> Bool
     func setBackgroundPending(_ pending: Bool)
     func setFrozenBackground(_ capture: CapturedImage?)
     func show()
@@ -90,6 +92,9 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
         canvas.currentTool = tool
         canvas.currentStyle = style
     }
+
+    func setEraserMode(_ mode: EraserMode) { canvas.eraserMode = mode }
+    func cancelPixelErase() -> Bool { canvas.cancelPixelErase() }
 
     func show() {
         orderFrontRegardless()

@@ -79,6 +79,12 @@ struct ToolbarView: View {
             toolButton(.ellipse, "Ellipse", "circle", .toolEllipse)
             toolButton(.pen, "Pen", "pencil.tip", .toolPen)
             toolButton(.text, "Text", "textformat", .toolText)
+            if model.eraserEnabled {
+                EraserButton(selected: model.tool == .eraser, mode: model.eraserMode,
+                             tooltip: model.tooltip("Eraser", action: .toolSelect),
+                             select: { model.selectTool(.eraser) }, setMode: { model.setEraserMode($0) })
+                    .frame(width: 32, height: 32)
+            }
             Divider().frame(width: vertical ? 24 : 1, height: vertical ? 1 : 24)
             ForEach(Swatches.all.indices, id: \.self) { index in
                 let swatch = Swatches.all[index]
@@ -156,6 +162,64 @@ struct ToolbarView: View {
 
     private func colorAction(_ index: Int) -> AppAction {
         [.selectColor1, .selectColor2, .selectColor3, .selectColor4][index]
+    }
+}
+
+struct EraserButton: NSViewRepresentable {
+    let selected: Bool
+    let mode: EraserMode
+    let tooltip: String
+    let select: () -> Void
+    let setMode: (EraserMode) -> Void
+
+    func makeNSView(context: Context) -> Button {
+        let button = Button()
+        button.isBordered = false
+        button.image = NSImage(systemSymbolName: "eraser", accessibilityDescription: "Eraser")
+        button.target = button
+        button.action = #selector(Button.selectTool)
+        button.setAccessibilityLabel("Eraser")
+        return button
+    }
+
+    func updateNSView(_ button: Button, context: Context) {
+        button.select = select
+        button.setMode = setMode
+        button.mode = mode
+        button.toolTip = tooltip
+        button.setAccessibilityValue(selected ? "Selected" : "Not selected")
+        button.contentTintColor = selected ? Tokens.color("accent") : Tokens.color("ink.primary")
+    }
+
+    final class Button: NSButton {
+        var select: (() -> Void)?
+        var setMode: ((EraserMode) -> Void)?
+        var mode: EraserMode = .shape
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        @objc func selectTool() { select?() }
+        @objc private func chooseMode(_ sender: NSMenuItem) {
+            setMode?(sender.tag == 0 ? .shape : .pixel)
+        }
+        override func rightMouseDown(with event: NSEvent) { showModeMenu(event) }
+        override func mouseDown(with event: NSEvent) {
+            if event.modifierFlags.contains(.control) { showModeMenu(event) }
+            else { super.mouseDown(with: event) }
+        }
+        private func showModeMenu(_ event: NSEvent) {
+            NSMenu.popUpContextMenu(makeModeMenu(), with: event, for: self)
+        }
+        func makeModeMenu() -> NSMenu {
+            let menu = NSMenu()
+            for (index, itemMode) in [EraserMode.shape, .pixel].enumerated() {
+                let item = NSMenuItem(title: index == 0 ? "Erase by Shape" : "Erase by Pixel",
+                                      action: #selector(chooseMode(_:)), keyEquivalent: "")
+                item.target = self
+                item.tag = index
+                item.state = mode == itemMode ? .on : .off
+                menu.addItem(item)
+            }
+            return menu
+        }
     }
 }
 

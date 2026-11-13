@@ -3,7 +3,7 @@ import DronaCore
 import Observation
 
 enum DrawingTool: CaseIterable {
-    case arrow, rectangle, ellipse, pen, text
+    case arrow, rectangle, ellipse, pen, text, eraser
 }
 
 @MainActor
@@ -24,8 +24,15 @@ final class AnnotationCanvasView: NSView {
     let committedRoot = CALayer()
     let liveRoot = CALayer()
     let cursorIndicator = CursorIndicatorLayer()
+    private let eraserCursor = CAShapeLayer()
     private var layers: [UUID: (shape: Shape, layer: CALayer)] = [:]
     private var inProgress: Gesture?
+    private struct EraseGesture {
+        let mode: EraserMode
+        var previous: Vec2
+        var before: [UUID: Shape] = [:]
+    }
+    private var eraseGesture: EraseGesture?
     private var textEntry: TextEntryField?
     private var pointerTracking: NSTrackingArea?
     private var pointerInside = false
@@ -33,7 +40,13 @@ final class AnnotationCanvasView: NSView {
     private(set) var committedLayerAdditionCount = 0
     var acceptsPointerEvents = true
     var currentTool: DrawingTool = .arrow {
-        didSet { updateIndicatorText() }
+        didSet {
+            if oldValue != currentTool { cancel() }
+            updateIndicatorText()
+        }
+    }
+    var eraserMode: EraserMode = .shape {
+        didSet { updateIndicatorVisibility() }
     }
     var currentStyle = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
     var onTextEditingChange: ((Bool) -> Void)?
@@ -52,6 +65,13 @@ final class AnnotationCanvasView: NSView {
         layer?.addSublayer(committedRoot)
         layer?.addSublayer(liveRoot)
         layer?.addSublayer(cursorIndicator)
+        eraserCursor.path = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: 20, height: 20), transform: nil)
+        eraserCursor.bounds = CGRect(x: 0, y: 0, width: 20, height: 20)
+        eraserCursor.strokeColor = NSColor.labelColor.cgColor
+        eraserCursor.fillColor = NSColor.clear.cgColor
+        eraserCursor.lineWidth = 1
+        eraserCursor.isHidden = true
+        layer?.addSublayer(eraserCursor)
         observeStore()
         observeShortcuts()
     }
@@ -120,6 +140,7 @@ final class AnnotationCanvasView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        guard currentTool != .eraser || !event.modifierFlags.contains(.control) else { return }
         let point = convert(event.locationInWindow, from: nil)
         updatePointer(at: point)
         begin(at: point)
@@ -137,6 +158,12 @@ final class AnnotationCanvasView: NSView {
 
     func begin(at point: NSPoint) {
         textEntry?.finish(commit: true)
+        if currentTool == .eraser {
+            let start = Vec2(x: point.x, y: point.y)
+            eraseGesture = EraseGesture(mode: eraserMode, previous: start)
+            erase(from: start, to: start)
+            return
+        }
         if currentTool == .text {
             beginText(at: point)
             return
@@ -147,6 +174,11 @@ final class AnnotationCanvasView: NSView {
     }
 
     func update(to point: NSPoint) {
+        if let gesture = eraseGesture {
+            let end = Vec2(x: point.x, y: point.y)
+            if end != gesture.previous { erase(from: gesture.previous, to: end) }
+            return
+        }
         guard var progress = inProgress else { return }
         let end = Vec2(x: point.x, y: point.y)
         if progress.tool == .pen, progress.points.last != end {
@@ -162,6 +194,18 @@ final class AnnotationCanvasView: NSView {
     }
 
     func end(at point: NSPoint) {
+        if let gesture = eraseGesture {
+            if gesture.mode == .pixel { update(to: point) }
+            guard let finished = eraseGesture else { return }
+            eraseGesture = nil
+            let before = store.shapes(for: displayID).compactMap { finished.before[$0.id] }
+            if !before.isEmpty {
+                let after = store.shapes(for: displayID).filter { finished.before[$0.id] != nil }
+                history.record(applied: ErasePixelsCommand(store: store, displayID: displayID,
+                                                           before: before, after: after))
+            }
+            return
+        }
         update(to: point)
         guard let progress = inProgress else { return }
         inProgress = nil
@@ -171,9 +215,20 @@ final class AnnotationCanvasView: NSView {
     }
 
     func cancel() {
+        if let gesture = eraseGesture {
+            eraseGesture = nil
+            for original in gesture.before.values { store.replace(original, in: displayID) }
+        }
         inProgress = nil
         textEntry?.finish(commit: false)
         withoutAnimation { liveRoot.sublayers?.forEach { $0.removeFromSuperlayer() } }
+    }
+
+    @discardableResult
+    func cancelPixelErase() -> Bool {
+        guard eraseGesture?.mode == .pixel else { return false }
+        cancel()
+        return true
     }
 
     func setIndicatorEnabled(_ enabled: Bool) {
@@ -194,6 +249,7 @@ final class AnnotationCanvasView: NSView {
         withoutAnimation {
             cursorIndicator.position = CGPoint(x: max(bounds.minX, point.x - 26),
                                                y: max(bounds.minY, point.y - 26))
+            eraserCursor.position = point
         }
         updateIndicatorVisibility()
     }
@@ -215,6 +271,7 @@ final class AnnotationCanvasView: NSView {
         case .ellipse: action = .toolEllipse
         case .pen: action = .toolPen
         case .text: action = .toolText
+        case .eraser: action = .toolSelect
         }
         cursorIndicator.setText(shortcuts.get(action).flatMap { $0.key.rawValue.first }.map(String.init) ?? "")
         updateIndicatorVisibility()
@@ -222,6 +279,9 @@ final class AnnotationCanvasView: NSView {
 
     private func updateIndicatorVisibility() {
         cursorIndicator.setVisible(indicatorEnabled && pointerInside && textEntry == nil && !cursorIndicator.text.isEmpty)
+        withoutAnimation {
+            eraserCursor.isHidden = !(indicatorEnabled && pointerInside && currentTool == .eraser && eraserMode == .pixel)
+        }
     }
 
     private func makeShape(_ gesture: Gesture, end: Vec2) -> Shape {
@@ -236,7 +296,32 @@ final class AnnotationCanvasView: NSView {
             return .pen(id: gesture.id, style: gesture.style, points: gesture.points)
         case .text:
             preconditionFailure("Text does not use a drag gesture")
+        case .eraser:
+            preconditionFailure("Eraser does not create shapes")
         }
+    }
+
+    private func erase(from start: Vec2, to end: Vec2) {
+        guard var gesture = eraseGesture else { return }
+        let radius = gesture.mode == .pixel ? 10.0 : 0.1
+        let segment = ErasedSegment(start: start, end: end, radius: radius)
+        let path = ShapeLayerFactory.eraserPath(segment)
+        let shapes = store.shapes(for: displayID)
+        if gesture.mode == .shape {
+            for (index, shape) in shapes.enumerated().reversed() {
+                guard ShapeLayerFactory.intersectsRemainingInk(shape, path: path, bounds: bounds, tolerance: 6) else { continue }
+                history.execute(DeleteShapeCommand(store: store, displayID: displayID, shape: shape, index: index))
+                break
+            }
+        } else {
+            for shape in shapes {
+                guard ShapeLayerFactory.intersectsRemainingInk(shape, path: path, bounds: bounds) else { continue }
+                if gesture.before[shape.id] == nil { gesture.before[shape.id] = shape }
+                store.replace(shape.addingErasedSegments([segment]), in: displayID)
+            }
+        }
+        gesture.previous = end
+        eraseGesture = gesture
     }
 
     private func beginText(at point: NSPoint) {

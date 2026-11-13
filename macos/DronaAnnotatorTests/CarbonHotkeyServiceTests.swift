@@ -4,6 +4,26 @@ import DronaCore
 import XCTest
 
 final class CarbonHotkeyServiceTests: XCTestCase {
+    func testEraserShortcutIsRegisteredOnlyWhenEnabledInDrawing() async {
+        await MainActor.run {
+            let native = FakeHotkeyNative()
+            let service = CarbonHotkeyService(native: native, map: ShortcutMap(), supportedActions: [.toolSelect])
+            defer { service.stop() }
+            service.setAction(.toolSelect, enabled: false)
+            service.start()
+            service.setScope(.drawing, active: true)
+            XCTAssertFalse(service.isRegistered(.toolSelect))
+            service.setAction(.toolSelect, enabled: true)
+            XCTAssertTrue(service.isRegistered(.toolSelect))
+            service.setScope(.drawing, active: false)
+            XCTAssertFalse(service.isRegistered(.toolSelect))
+            service.setScope(.drawing, active: true)
+            service.setAction(.toolSelect, enabled: false)
+            XCTAssertFalse(service.isRegistered(.toolSelect))
+            XCTAssertTrue(native.registrations.isEmpty)
+        }
+    }
+
     func testModeScopesSuspendAndDiscardStaleEvents() async throws {
         try await MainActor.run {
             let native = FakeHotkeyNative()

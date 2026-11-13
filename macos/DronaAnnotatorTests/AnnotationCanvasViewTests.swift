@@ -248,6 +248,159 @@ final class AnnotationCanvasViewTests: XCTestCase {
         }
     }
 
+    func testPixelMaskIsTransparentAndKeepsOtherInk() async throws {
+        try await MainActor.run {
+            let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 6, fontSize: 24)
+            let line = Shape.pen(id: UUID(), style: style, points: [Vec2(x: 10, y: 25), Vec2(x: 110, y: 25)])
+            let erased = line.addingErasedSegments([
+                ErasedSegment(start: Vec2(x: 40, y: 25), end: Vec2(x: 60, y: 25), radius: 10),
+                ErasedSegment(start: Vec2(x: 55, y: 25), end: Vec2(x: 65, y: 25), radius: 10)
+            ])
+            let original = try pixels(line)
+            let result = try pixels(erased)
+            XCTAssertGreaterThan(alpha(original, x: 50, y: 54), 200)
+            XCTAssertEqual(alpha(result, x: 50, y: 54), 0)
+            XCTAssertEqual(alpha(result, x: 60, y: 54), 0)
+            XCTAssertGreaterThan(alpha(result, x: 95, y: 54), 200)
+        }
+    }
+
+    func testPixelMasksCutAllShapeTypesAtBothScales() async throws {
+        try await MainActor.run {
+            let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 6, fontSize: 24)
+            let bounds = Rect2(x: 20, y: 15, width: 80, height: 50)
+            let shapes: [Shape] = [
+                .arrow(id: UUID(), style: style, start: Vec2(x: 20, y: 25), end: Vec2(x: 100, y: 55)),
+                .rectangle(id: UUID(), style: style, bounds: bounds),
+                .ellipse(id: UUID(), style: style, bounds: bounds),
+                .pen(id: UUID(), style: style, points: [Vec2(x: 10, y: 25), Vec2(x: 110, y: 25)]),
+                .text(id: UUID(), style: style, position: Vec2(x: 20, y: 20), text: "Drona")
+            ]
+            for shape in shapes {
+                let base = try pixels(shape)
+                let index = try XCTUnwrap((0..<(128 * 80)).first { base[$0 * 4 + 3] > 240 })
+                let x = index % 128
+                let y = index / 128
+                let center = Vec2(x: Double(x) + 0.5, y: 79.5 - Double(y))
+                let erased = shape.addingErasedSegments([ErasedSegment(start: center, end: center, radius: 10)])
+                for scale in [1, 2] {
+                    let result = try pixels(erased, scale: scale)
+                    let offset = ((y * scale) * 128 * scale + x * scale) * 4 + 3
+                    XCTAssertEqual(result[offset], 0, "\(shape.original) at \(scale)x")
+                    XCTAssertTrue(stride(from: 3, to: result.count, by: 4).contains { result[$0] > 200 })
+                }
+            }
+        }
+    }
+
+    func testEraserHitGeometryRespectsOutlinesAndExistingCutouts() async throws {
+        try await MainActor.run {
+            let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
+            let rectangle = Shape.rectangle(id: UUID(), style: style, bounds: Rect2(x: 20, y: 15, width: 80, height: 50))
+            let bounds = CGRect(x: 0, y: 0, width: 128, height: 80)
+            let interior = ShapeLayerFactory.eraserPath(ErasedSegment(start: Vec2(x: 60, y: 40),
+                                                                       end: Vec2(x: 60, y: 40), radius: 10))
+            let edge = ErasedSegment(start: Vec2(x: 20, y: 40), end: Vec2(x: 20, y: 40), radius: 10)
+            let edgePath = ShapeLayerFactory.eraserPath(edge)
+            XCTAssertFalse(ShapeLayerFactory.remainingInk(rectangle, bounds: bounds).intersects(interior))
+            XCTAssertTrue(ShapeLayerFactory.remainingInk(rectangle, bounds: bounds).intersects(edgePath))
+            let erased = rectangle.addingErasedSegments([edge])
+            XCTAssertFalse(ShapeLayerFactory.intersectsRemainingInk(erased, path: edgePath, bounds: bounds))
+            let text = Shape.text(id: UUID(), style: style, position: Vec2(x: 20, y: 20), text: "Drona")
+            let ink = ShapeLayerFactory.remainingInk(text, bounds: bounds)
+            XCTAssertFalse(ink.isEmpty)
+            let image = try pixels(text)
+            var covered = 0
+            var opaque = 0
+            for y in 0..<80 {
+                for x in 0..<128 where alpha(image, x: x, y: y) > 240 {
+                    opaque += 1
+                    if ink.contains(CGPoint(x: Double(x) + 0.5, y: 79.5 - Double(y))) { covered += 1 }
+                }
+            }
+            XCTAssertGreaterThan(opaque, 10)
+            XCTAssertGreaterThan(Double(covered) / Double(opaque), 0.7)
+        }
+    }
+
+    func testEraserGesturesUndoAndCancelOnCurrentDisplay() async {
+        await MainActor.run {
+            let store = DisplayCanvasStore()
+            let history = UndoCoordinator()
+            let canvas = AnnotationCanvasView(store: store, history: history, displayID: "A")
+            canvas.frame = NSRect(x: 0, y: 0, width: 128, height: 80)
+            let style = canvas.currentStyle
+            let lower = Shape.pen(id: UUID(), style: style, points: [Vec2(x: 10, y: 25), Vec2(x: 100, y: 25)])
+            let upper = Shape.pen(id: UUID(), style: style, points: [Vec2(x: 10, y: 25), Vec2(x: 100, y: 25)])
+            store.restore([lower, upper], for: "A")
+            store.restore([lower], for: "B")
+            canvas.currentTool = .eraser
+            canvas.begin(at: NSPoint(x: 40, y: 25))
+            canvas.end(at: NSPoint(x: 40, y: 25))
+            XCTAssertEqual(store.shapes(for: "A"), [lower])
+            history.undo()
+            XCTAssertEqual(store.shapes(for: "A"), [lower, upper])
+            canvas.eraserMode = .pixel
+            canvas.begin(at: NSPoint(x: 40, y: 25))
+            canvas.update(to: NSPoint(x: 70, y: 25))
+            XCTAssertEqual(store.shapes(for: "A").map(\.erasedSegments.count), [2, 2])
+            canvas.cancel()
+            XCTAssertEqual(store.shapes(for: "A"), [lower, upper])
+            canvas.begin(at: NSPoint(x: 40, y: 25))
+            canvas.end(at: NSPoint(x: 70, y: 25))
+            let erased = store.shapes(for: "A")
+            XCTAssertEqual(erased.map(\.erasedSegments.count), [2, 2])
+            history.undo()
+            XCTAssertEqual(store.shapes(for: "A"), [lower, upper])
+            history.redo()
+            XCTAssertEqual(store.shapes(for: "A"), erased)
+            XCTAssertEqual(store.shapes(for: "B"), [lower])
+            canvas.begin(at: NSPoint(x: 40, y: 25))
+            canvas.end(at: NSPoint(x: 40, y: 25))
+            XCTAssertEqual(store.shapes(for: "A"), erased)
+            history.undo()
+            XCTAssertEqual(store.shapes(for: "A"), [lower, upper])
+        }
+    }
+
+    func testPixelEraseInteriorIsNoOpAndToolChangeCancelsPreview() async {
+        await MainActor.run {
+            let store = DisplayCanvasStore()
+            let history = UndoCoordinator()
+            let canvas = AnnotationCanvasView(store: store, history: history, displayID: "A")
+            canvas.frame = NSRect(x: 0, y: 0, width: 128, height: 80)
+            let rectangle = Shape.rectangle(id: UUID(), style: canvas.currentStyle,
+                                            bounds: Rect2(x: 10, y: 10, width: 100, height: 60))
+            store.restore([rectangle], for: "A")
+            canvas.currentTool = .eraser
+            canvas.eraserMode = .pixel
+            canvas.begin(at: NSPoint(x: 60, y: 40))
+            canvas.end(at: NSPoint(x: 60, y: 40))
+            XCTAssertEqual(store.shapes(for: "A"), [rectangle])
+            XCTAssertFalse(history.canUndo)
+            canvas.begin(at: NSPoint(x: 10, y: 40))
+            XCTAssertFalse(store.shapes(for: "A")[0].erasedSegments.isEmpty)
+            canvas.currentTool = .pen
+            XCTAssertEqual(store.shapes(for: "A"), [rectangle])
+            XCTAssertFalse(history.canUndo)
+        }
+    }
+
+    func testEraserHitsRenderedColorGlyphs() async throws {
+        try await MainActor.run {
+            let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
+            for position in [Vec2(x: 20, y: 10), Vec2(x: 40, y: 35)] {
+                let shape = Shape.text(id: UUID(), style: style, position: position, text: "😀")
+                let image = try pixels(shape)
+                let index = try XCTUnwrap((0..<(128 * 80)).first { image[$0 * 4 + 3] > 200 })
+                let point = Vec2(x: Double(index % 128) + 0.5, y: 79.5 - Double(index / 128))
+                let segment = ErasedSegment(start: point, end: point, radius: 3)
+                XCTAssertTrue(ShapeLayerFactory.intersectsRemainingInk(shape, path: ShapeLayerFactory.eraserPath(segment),
+                                                                       bounds: CGRect(x: 0, y: 0, width: 128, height: 80)))
+            }
+        }
+    }
+
     func testSelfOverlappingPenUsesGroupOpacity() async throws {
         try await MainActor.run {
             let style = Style.make(color: Swatches.all[0], opacity: 0.5, weight: 8, fontSize: 24)
@@ -344,15 +497,16 @@ final class AnnotationCanvasViewTests: XCTestCase {
     }
 
     @MainActor
-    private func pixels(_ shape: Shape) throws -> [UInt8] {
-        let width = 128
-        let height = 80
+    private func pixels(_ shape: Shape, scale: Int = 1) throws -> [UInt8] {
+        let width = 128 * scale
+        let height = 80 * scale
         let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                               bytesPerRow: width * 4,
                                               space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        ShapeLayerFactory.makeContainer(shape, bounds: CGRect(x: 0, y: 0, width: width, height: height),
-                                        scale: 1).render(in: context)
+        context.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
+        ShapeLayerFactory.makeContainer(shape, bounds: CGRect(x: 0, y: 0, width: 128, height: 80),
+                                        scale: CGFloat(scale)).render(in: context)
         let buffer = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
         return Array(UnsafeBufferPointer(start: buffer, count: width * height * 4))
     }

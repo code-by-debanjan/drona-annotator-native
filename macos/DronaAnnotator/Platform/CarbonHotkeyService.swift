@@ -38,6 +38,7 @@ final class CarbonHotkeyService {
     private let native: any HotkeyNative
     let map: ShortcutMap
     private let supportedActions: Set<AppAction>
+    private var disabledActions: Set<AppAction> = []
     private var registrations: [AppAction: Registration] = [:]
     private var orphanedIDs: Set<UInt32> = []
     private var nextID: UInt32 = 1
@@ -102,6 +103,15 @@ final class CarbonHotkeyService {
 
     func isRegistered(_ action: AppAction) -> Bool {
         registrations[action] != nil && shouldRegister(action)
+    }
+
+    func setAction(_ action: AppAction, enabled: Bool) {
+        guard supportedActions.contains(action) else {
+            NSLog("Cannot change an unsupported hotkey action: %@", action.rawValue)
+            return
+        }
+        if enabled { disabledActions.remove(action) } else { disabledActions.insert(action) }
+        reconcile()
     }
 
     @discardableResult
@@ -247,7 +257,7 @@ final class CarbonHotkeyService {
     }
 
     private func shouldRegister(_ action: AppAction) -> Bool {
-        guard !stopped, !suspended, supportedActions.contains(action) else { return false }
+        guard !stopped, !suspended, supportedActions.contains(action), !disabledActions.contains(action) else { return false }
         switch ShortcutScopes.scope(for: action) {
         case .always: return alwaysActive
         case .drawing: return drawingActive

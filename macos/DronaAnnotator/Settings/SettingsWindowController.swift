@@ -26,7 +26,7 @@ final class SettingsViewModel {
     var frozen: Bool { toolbar.frozen }
 
     static let actions: [AppAction] = [
-        .toolArrow, .toolRectangle, .toolEllipse, .toolPen, .toolText,
+        .toolArrow, .toolRectangle, .toolEllipse, .toolPen, .toolText, .toolSelect,
         .selectColor1, .selectColor2, .selectColor3, .selectColor4,
         .undo, .redo, .clearAll, .toggleLayout, .toggleFrozenBackground, .refreshBackground,
         .exitDrawing, .toggleClickThrough, .quickAnnotate, .focusToolbar
@@ -271,6 +271,8 @@ private struct SettingsView: View {
                 .pickerStyle(.radioGroup)
             }.padding().tabItem { Text("Layout") }.tag(SettingsSection.layout)
             Form {
+                Toggle("Enable Eraser tool", isOn: Binding(get: { model.toolbar.eraserEnabled },
+                                                           set: { model.toolbar.setEraserEnabled($0) }))
                 Toggle("Freeze background while drawing", isOn: Binding(get: { model.frozen },
                                                                         set: { model.setFrozen($0) }))
                 Text("A still image is shown behind annotations while drawing. Refresh it from the toolbar.")
@@ -362,7 +364,7 @@ private struct SettingsView: View {
                 VStack {
                     ForEach(SettingsViewModel.actions, id: \.self) { action in
                         HStack {
-                            Text(action.rawValue).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(action == .toolSelect ? "Eraser" : action.rawValue).frame(maxWidth: .infinity, alignment: .leading)
                             Text(ShortcutScopes.scope(for: action) == .always ? "Always" : "Drawing")
                                 .foregroundStyle(.secondary)
                             Button(model.recording == action ? "Press keys..." : (model.map.get(action)?.description ?? "Not set")) {
@@ -370,7 +372,7 @@ private struct SettingsView: View {
                             }
                             .frame(width: 140)
                             Button("Clear") { model.clear(action) }
-                                .accessibilityLabel("Clear \(action.rawValue) shortcut")
+                                .accessibilityLabel("Clear \(action == .toolSelect ? "Eraser" : action.rawValue) shortcut")
                         }
                     }
                 }

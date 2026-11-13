@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 import DronaCore
 
 enum ShapeLayerFactory {
@@ -26,7 +27,7 @@ enum ShapeLayerFactory {
             return layer
         }
 
-        switch shape {
+        switch shape.original {
         case let .arrow(_, _, start, end):
             let geometry = ArrowGeometry.compute(start: start, end: end, weight: style.weight)
             let shaft = CGMutablePath()
@@ -73,8 +74,157 @@ enum ShapeLayerFactory {
             textLayer.string = text
             textLayer.isWrapped = false
             container.addSublayer(textLayer)
+        case .erased:
+            preconditionFailure("Unexpected nested erased shape")
+        }
+        if !shape.erasedSegments.isEmpty {
+            var remaining = CGPath(rect: container.bounds, transform: nil)
+            for segment in shape.erasedSegments {
+                remaining = remaining.subtracting(eraserPath(segment))
+            }
+            let mask = CAShapeLayer()
+            mask.frame = container.bounds
+            mask.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+            mask.contentsScale = scale
+            mask.path = remaining
+            mask.fillColor = NSColor.white.cgColor
+            container.mask = mask
         }
         return container
+    }
+
+    static func eraserPath(_ segment: ErasedSegment) -> CGPath {
+        let start = point(segment.start)
+        let end = point(segment.end)
+        if start == end {
+            return CGPath(ellipseIn: CGRect(x: start.x - segment.radius, y: start.y - segment.radius,
+                                            width: segment.radius * 2, height: segment.radius * 2), transform: nil)
+        }
+        let path = CGMutablePath()
+        path.move(to: start)
+        path.addLine(to: end)
+        return path.copy(strokingWithWidth: segment.radius * 2, lineCap: .round, lineJoin: .round, miterLimit: 10)
+    }
+
+    static func remainingInk(_ shape: Shape, bounds: CGRect, tolerance: CGFloat = 0) -> CGPath {
+        let container = makeContainer(shape.original, bounds: bounds, scale: 1)
+        var ink = CGMutablePath() as CGPath
+        for layer in container.sublayers ?? [] {
+            if let layer = layer as? CAShapeLayer, let path = layer.path {
+                let area = layer.fillColor != nil ? path :
+                    path.copy(strokingWithWidth: layer.lineWidth + tolerance * 2,
+                              lineCap: .round, lineJoin: .round, miterLimit: 10)
+                ink = ink.union(area)
+            }
+        }
+        if case let .text(_, style, position, text) = shape.original {
+            let font = NSFont.systemFont(ofSize: style.fontSize)
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+            let runs = CTLineGetGlyphRuns(line) as NSArray
+            for case let run as CTRun in runs {
+                let attributes = CTRunGetAttributes(run) as NSDictionary
+                guard let runFont = attributes[kCTFontAttributeName] as? NSFont else {
+                    NSLog("Could not resolve text glyph font for eraser hit testing")
+                    continue
+                }
+                let ctFont = runFont as CTFont
+                let count = CTRunGetGlyphCount(run)
+                var glyphs = Array(repeating: CGGlyph(), count: count)
+                var positions = Array(repeating: CGPoint.zero, count: count)
+                CTRunGetGlyphs(run, CFRange(location: 0, length: count), &glyphs)
+                CTRunGetPositions(run, CFRange(location: 0, length: count), &positions)
+                for index in 0..<count {
+                    guard let path = CTFontCreatePathForGlyph(ctFont, glyphs[index], nil) else { continue }
+                    var transform = CGAffineTransform(a: 1, b: 0, c: 0, d: -1,
+                                                      tx: position.x + positions[index].x,
+                                                      ty: position.y + font.ascender - positions[index].y)
+                    if let transformed = path.copy(using: &transform) { ink = ink.union(transformed) }
+                }
+            }
+        }
+        for segment in shape.erasedSegments { ink = ink.subtracting(eraserPath(segment)) }
+        return ink
+    }
+
+    static func intersectsRemainingInk(_ shape: Shape, path: CGPath, bounds: CGRect,
+                                       tolerance: CGFloat = 0) -> Bool {
+        guard inkBounds(shape).insetBy(dx: -tolerance, dy: -tolerance)
+            .intersects(path.boundingBoxOfPath) else { return false }
+        var candidate = path
+        for segment in shape.erasedSegments {
+            candidate = candidate.subtracting(eraserPath(segment))
+            if candidate.isEmpty { return false }
+        }
+        let ink = remainingInk(shape.original, bounds: bounds, tolerance: tolerance)
+        if ink.boundingBoxOfPath.intersects(candidate.boundingBoxOfPath) && ink.intersects(candidate) { return true }
+        if case .text = shape.original {
+            return textPixelsIntersect(shape.original, path: candidate, bounds: bounds)
+        }
+        return false
+    }
+
+    private static func textPixelsIntersect(_ shape: Shape, path: CGPath, bounds: CGRect) -> Bool {
+        let rect = inkBounds(shape).intersection(bounds).integral
+        guard !rect.isNull, !rect.isEmpty else { return false }
+        let scale = 2
+        let width = Int(rect.width) * scale
+        let height = Int(rect.height) * scale
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let buffer = context.data?.assumingMemoryBound(to: UInt8.self) else {
+            NSLog("Could not create a text eraser hit-test bitmap")
+            return false
+        }
+        context.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
+        context.translateBy(x: -rect.minX, y: -rect.minY)
+        makeContainer(shape, bounds: bounds, scale: CGFloat(scale)).render(in: context)
+        let candidateBounds = path.boundingBoxOfPath
+        for y in 0..<height {
+            let viewY = rect.maxY - (CGFloat(y) + 0.5) / CGFloat(scale)
+            guard viewY >= candidateBounds.minY, viewY <= candidateBounds.maxY else { continue }
+            for x in 0..<width {
+                let viewX = rect.minX + (CGFloat(x) + 0.5) / CGFloat(scale)
+                guard viewX >= candidateBounds.minX, viewX <= candidateBounds.maxX,
+                      buffer[(y * width + x) * 4 + 3] != 0 else { continue }
+                if path.contains(CGPoint(x: viewX, y: viewY)) { return true }
+            }
+        }
+        return false
+    }
+
+    private static func inkBounds(_ shape: Shape) -> CGRect {
+        let padding = shape.style.weight / 2 + 1
+        let rect: CGRect
+        switch shape.original {
+        case let .arrow(_, style, start, end):
+            let head = ArrowGeometry.compute(start: start, end: end, weight: style.weight)
+            rect = boundingRect([start, end, head.pointA, head.pointB])
+        case let .rectangle(_, _, bounds), let .ellipse(_, _, bounds):
+            rect = cgRect(bounds)
+        case let .pen(_, _, points):
+            rect = boundingRect(points)
+        case let .text(_, style, position, text):
+            let font = NSFont.systemFont(ofSize: style.fontSize)
+            let size = (text as NSString).size(withAttributes: [.font: font])
+            rect = CGRect(x: position.x, y: position.y, width: ceil(size.width) + 2, height: ceil(size.height) + 2)
+        case .erased:
+            preconditionFailure("Unexpected nested erased shape")
+        }
+        return rect.insetBy(dx: -padding, dy: -padding)
+    }
+
+    private static func boundingRect(_ points: [Vec2]) -> CGRect {
+        guard let first = points.first else { return .null }
+        var minX = first.x, maxX = first.x, minY = first.y, maxY = first.y
+        for point in points.dropFirst() {
+            minX = min(minX, point.x)
+            maxX = max(maxX, point.x)
+            minY = min(minY, point.y)
+            maxY = max(maxY, point.y)
+        }
+        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
     static func color(from hex: String) -> CGColor {
