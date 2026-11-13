@@ -187,7 +187,166 @@ final class ToolbarViewModelTests: XCTestCase {
             XCTAssertEqual(shapes[1].style.opacity, 0.4, accuracy: 0.001)
         }
     }
+
+    func testClickThroughIdleCollapseAndPointerActivity() async {
+        let state = await MainActor.run {
+            let timer = FakeToolbarIdleTimer()
+            let mouse = MouseState()
+            let mode = ModeController(effects: FakeModeEffects())
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(), mode: mode,
+                                         onSelectionChanged: { _, _ in }, onQuit: {},
+                                         idleTimer: timer, isMousePressed: { mouse.pressed })
+            mode.handle(.showToolbar)
+            mode.handle(.toggleClickThrough)
+            return (model, mode, timer, mouse)
+        }
+        await Task.yield()
+        await MainActor.run {
+            let (model, _, timer, mouse) = state
+            XCTAssertTrue(model.isDimmed)
+            XCTAssertTrue(timer.scheduled)
+            mouse.pressed = true
+            timer.fire()
+            XCTAssertFalse(model.isCollapsed)
+            XCTAssertTrue(timer.scheduled)
+            mouse.pressed = false
+            timer.fire()
+            XCTAssertTrue(model.isCollapsed)
+            model.pointerActivity()
+            XCTAssertFalse(model.isCollapsed)
+            XCTAssertFalse(model.isDimmed)
+            XCTAssertTrue(timer.scheduled)
+            model.pointerExited()
+            XCTAssertTrue(model.isDimmed)
+            timer.fire()
+            XCTAssertTrue(model.isCollapsed)
+            model.toggleClickThrough()
+        }
+        await Task.yield()
+        await MainActor.run {
+            XCTAssertFalse(state.0.isCollapsed)
+            XCTAssertFalse(state.0.isDimmed)
+            XCTAssertFalse(state.2.scheduled)
+        }
+    }
+
+    func testIdleTimerUsesFourSecondDelay() async {
+        let elapsed = expectation(description: "idle timer fires")
+        let start = ProcessInfo.processInfo.systemUptime
+        let timer = await MainActor.run {
+            let timer = ToolbarIdleTimer()
+            timer.restart {
+                XCTAssertGreaterThanOrEqual(ProcessInfo.processInfo.systemUptime - start, 3.95)
+                elapsed.fulfill()
+            }
+            return timer
+        }
+        await fulfillment(of: [elapsed], timeout: 7)
+        await MainActor.run { timer.stop() }
+    }
+
+    func testPanelResizesForLayoutWithoutMovingToolbarTopLeft() async {
+        let state = await MainActor.run {
+            _ = NSApplication.shared
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                         mode: ModeController(effects: FakeModeEffects()),
+                                         onSelectionChanged: { _, _ in }, onQuit: {})
+            let screen = NSScreen.screens.first
+            let panel = ToolbarPanel(model: model, screen: screen)
+            let origin = NSPoint(x: (screen?.visibleFrame.minX ?? 0) + 24,
+                                 y: (screen?.visibleFrame.maxY ?? 1000) - 90 - panel.frame.height)
+            panel.setFrameOrigin(origin)
+            return (panel, model, panel.frame)
+        }
+        await MainActor.run { state.1.handleShortcut(.toggleLayout) }
+        await Task.yield()
+        await MainActor.run {
+            let (panel, model, original) = state
+            XCTAssertEqual(model.layout, .vertical)
+            XCTAssertEqual(panel.frame.minX, original.minX, accuracy: 0.5)
+            XCTAssertEqual(panel.frame.maxY, original.maxY, accuracy: 0.5)
+            XCTAssertLessThan(panel.frame.width, original.width)
+            XCTAssertGreaterThan(panel.frame.height, original.height)
+            XCTAssertEqual(panel.contentView?.frame.size, panel.frame.size)
+            model.handleShortcut(.toggleLayout)
+        }
+        await Task.yield()
+        await MainActor.run {
+            let (panel, _, original) = state
+            defer { panel.close() }
+            XCTAssertEqual(panel.frame.minX, original.minX, accuracy: 0.5)
+            XCTAssertEqual(panel.frame.maxY, original.maxY, accuracy: 0.5)
+            XCTAssertEqual(panel.frame.width, original.width, accuracy: 1)
+            XCTAssertEqual(panel.frame.height, original.height, accuracy: 1)
+        }
+    }
+
+    func testVerticalPanelUsesLeftSideNearScreenEdgeAndCollapseKeepsBarAnchor() async throws {
+        let state = try await MainActor.run {
+            _ = NSApplication.shared
+            let screen = try XCTUnwrap(NSScreen.screens.first)
+            let timer = FakeToolbarIdleTimer()
+            let mode = ModeController(effects: FakeModeEffects())
+            mode.handle(.showToolbar)
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(), mode: mode,
+                                         onSelectionChanged: { _, _ in }, onQuit: {},
+                                         idleTimer: timer, isMousePressed: { false })
+            let panel = ToolbarPanel(model: model, screen: screen)
+            let anchor = NSPoint(x: screen.visibleFrame.maxX - 48, y: screen.visibleFrame.maxY - 90)
+            panel.setFrameOrigin(NSPoint(x: anchor.x, y: anchor.y - panel.frame.height))
+            model.toggleLayout()
+            return (panel, model, mode, timer, anchor)
+        }
+        await Task.yield()
+        await MainActor.run {
+            let (panel, model, mode, _, anchor) = state
+            XCTAssertTrue(model.panelOnLeft)
+            XCTAssertEqual(panel.frame.maxX - 48, anchor.x, accuracy: 0.5)
+            XCTAssertEqual(panel.frame.maxY, anchor.y, accuracy: 0.5)
+            mode.handle(.toggleClickThrough)
+        }
+        await Task.yield()
+        await MainActor.run {
+            XCTAssertTrue(state.3.scheduled)
+            state.3.fire()
+        }
+        await Task.yield()
+        await MainActor.run {
+            let (panel, model, _, _, anchor) = state
+            XCTAssertTrue(model.isCollapsed)
+            XCTAssertEqual(panel.frame.minX, anchor.x, accuracy: 0.5)
+            XCTAssertEqual(panel.frame.maxY, anchor.y, accuracy: 0.5)
+            XCTAssertEqual(panel.frame.size, NSSize(width: 32, height: 32))
+            XCTAssertEqual(panel.contentView?.frame.size, panel.frame.size)
+            model.pointerActivity()
+        }
+        await Task.yield()
+        await MainActor.run {
+            let (panel, model, _, _, anchor) = state
+            defer { panel.close() }
+            XCTAssertFalse(model.isCollapsed)
+            XCTAssertTrue(model.panelOnLeft)
+            XCTAssertEqual(panel.frame.maxX - 48, anchor.x, accuracy: 0.5)
+            XCTAssertEqual(panel.frame.maxY, anchor.y, accuracy: 0.5)
+        }
+    }
 }
+
+@MainActor
+private final class FakeToolbarIdleTimer: ToolbarIdleTiming {
+    private var action: (@MainActor () -> Void)?
+    var scheduled: Bool { action != nil }
+    func restart(_ action: @escaping @MainActor () -> Void) { self.action = action }
+    func stop() { action = nil }
+    func fire() {
+        let current = action
+        action = nil
+        current?()
+    }
+}
+
+@MainActor
+private final class MouseState { var pressed = false }
 
 @MainActor
 private final class FakeModeEffects: ModeEffects {

@@ -7,26 +7,58 @@ struct ToolbarView: View {
     @Bindable var model: ToolbarViewModel
 
     var body: some View {
-        VStack(spacing: 8) {
-            toolbar
-            HStack(spacing: 16) {
-                DialSlider(label: model.sizeLabel,
-                           value: Binding(get: { model.sizeValue }, set: { model.setSize($0) }),
-                           range: model.sizeRange, suffix: "")
-                DialSlider(label: "Opacity",
-                           value: Binding(get: { model.opacity * 100 }, set: { model.setOpacity($0 / 100) }),
-                           range: 10...100, suffix: "%")
+        Group {
+            if model.isCollapsed {
+                Button { model.pointerActivity() } label: {
+                    Circle()
+                        .fill(Color.accentColor.opacity(0.85))
+                        .frame(width: 24, height: 24)
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Expand toolbar")
+                .help("Move the pointer over the dot to expand the toolbar")
+            } else if model.layout == .horizontal {
+                VStack(alignment: .leading, spacing: 8) {
+                    toolbar
+                    settingsPanel
+                }
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    if model.panelOnLeft { settingsPanel }
+                    toolbar
+                    if !model.panelOnLeft { settingsPanel }
+                }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(.regularMaterial, in: Capsule())
         }
+        .opacity(model.isCollapsed || !model.isDimmed ? 1 : 0.6)
+    }
+
+    private var settingsPanel: some View {
+        let vertical = model.layout == .vertical
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 16))
+        return layout {
+            DialSlider(label: model.sizeLabel,
+                       value: Binding(get: { model.sizeValue }, set: { model.setSize($0) }),
+                       range: model.sizeRange, suffix: "", vertical: vertical)
+            Divider().frame(width: vertical ? 32 : 1, height: vertical ? 1 : 24)
+            DialSlider(label: "Opacity",
+                       value: Binding(get: { model.opacity * 100 }, set: { model.setOpacity($0 / 100) }),
+                       range: 10...100, suffix: "%", vertical: vertical)
+        }
+        .padding(.horizontal, vertical ? 6 : 12)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
     }
 
     private var toolbar: some View {
-        HStack(spacing: 4) {
+        let vertical = model.layout == .vertical
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        return layout {
             WindowDragHandle()
                 .frame(width: 24, height: 32)
+                .rotationEffect(.degrees(vertical ? 90 : 0))
+                .frame(width: vertical ? 32 : 24, height: vertical ? 24 : 32)
                 .accessibilityLabel("Move toolbar")
                 .help("Drag to move toolbar")
             toolButton(.arrow, "Arrow", "arrow.up.right", .toolArrow)
@@ -34,7 +66,7 @@ struct ToolbarView: View {
             toolButton(.ellipse, "Ellipse", "circle", .toolEllipse)
             toolButton(.pen, "Pen", "pencil.tip", .toolPen)
             toolButton(.text, "Text", "textformat", .toolText)
-            Divider().frame(height: 24)
+            Divider().frame(width: vertical ? 24 : 1, height: vertical ? 1 : 24)
             ForEach(Swatches.all.indices, id: \.self) { index in
                 let swatch = Swatches.all[index]
                 Button {
@@ -45,12 +77,12 @@ struct ToolbarView: View {
                         .frame(width: 20, height: 20)
                         .overlay(Circle().strokeBorder(model.colorIndex == index ? Color.primary : .clear, lineWidth: 2))
                 }
-                .frame(width: 24, height: 32)
+                .frame(width: vertical ? 32 : 24, height: vertical ? 24 : 32)
                 .buttonStyle(.plain)
                 .accessibilityLabel(swatch.name)
                 .help(model.tooltip(swatch.name, action: colorAction(index)))
             }
-            Divider().frame(height: 24)
+            Divider().frame(width: vertical ? 24 : 1, height: vertical ? 1 : 24)
             actionButton("Undo", "arrow.uturn.backward", .undo, disabled: !model.canUndo, action: model.undo)
             actionButton("Redo", "arrow.uturn.forward", .redo, disabled: !model.canRedo, action: model.redo)
             actionButton("Clear all", "trash", .clearAll, disabled: !model.canClear, action: model.clear)
@@ -62,8 +94,8 @@ struct ToolbarView: View {
             actionButton("Hide toolbar", "minus", nil, action: model.hide)
             actionButton("Quit", "xmark", nil, action: model.quit)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.horizontal, vertical ? 8 : 10)
+        .padding(.vertical, vertical ? 10 : 8)
         .background(.regularMaterial, in: Capsule())
     }
 
@@ -108,7 +140,10 @@ private struct WindowDragHandle: NSViewRepresentable {
 
     final class DragHandle: NSView {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+        override func mouseDown(with event: NSEvent) {
+            window?.performDrag(with: event)
+            (window as? ToolbarPanel)?.resizeToFit()
+        }
         override func draw(_ dirtyRect: NSRect) {
             NSColor.secondaryLabelColor.setFill()
             for x in [8, 14] {

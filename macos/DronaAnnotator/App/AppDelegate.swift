@@ -55,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let native = try CarbonHotkeyNative()
                 let supported: Set<AppAction> = [.toolArrow, .toolRectangle, .toolEllipse, .toolPen, .toolText,
                     .selectColor1, .selectColor2, .selectColor3, .selectColor4, .undo, .redo, .clearAll,
-                    .exitDrawing, .toggleClickThrough, .quickAnnotate]
+                    .exitDrawing, .toggleClickThrough, .quickAnnotate, .toggleLayout]
                 hotkeyService = CarbonHotkeyService(native: native, map: shortcuts, supportedActions: supported)
             } catch {
                 hotkeyService = nil

@@ -1,6 +1,11 @@
+import AppKit
 import DronaCore
 import Foundation
 import Observation
+
+enum ToolbarLayout {
+    case horizontal, vertical
+}
 
 @MainActor @Observable
 final class ToolbarViewModel {
@@ -11,15 +16,22 @@ final class ToolbarViewModel {
     private let onQuit: () -> Void
     private let shortcuts: ShortcutMap
     private let isShortcutRegistered: ((AppAction) -> Bool)?
+    private let idleTimer: any ToolbarIdleTiming
+    private let isMousePressed: () -> Bool
     private(set) var tool: DrawingTool = .arrow
     private(set) var colorIndex = 0
     private(set) var weight = 4.0
     private(set) var fontSize = 24.0
     private(set) var opacity = 1.0
+    private(set) var layout: ToolbarLayout = .horizontal
+    private(set) var isCollapsed = false
+    private(set) var isDimmed = false
+    var panelOnLeft = false
 
     init(store: DisplayCanvasStore, history: UndoCoordinator, mode: ModeController,
          onSelectionChanged: @escaping (DrawingTool, Style) -> Void, onQuit: @escaping () -> Void,
-         shortcuts: ShortcutMap? = nil, isShortcutRegistered: ((AppAction) -> Bool)? = nil) {
+         shortcuts: ShortcutMap? = nil, isShortcutRegistered: ((AppAction) -> Bool)? = nil,
+         idleTimer: (any ToolbarIdleTiming)? = nil, isMousePressed: @escaping () -> Bool = { NSEvent.pressedMouseButtons != 0 }) {
         self.store = store
         self.history = history
         self.mode = mode
@@ -27,6 +39,9 @@ final class ToolbarViewModel {
         self.onQuit = onQuit
         self.shortcuts = shortcuts ?? ShortcutMap()
         self.isShortcutRegistered = isShortcutRegistered
+        self.idleTimer = idleTimer ?? ToolbarIdleTimer()
+        self.isMousePressed = isMousePressed
+        observeMode()
     }
 
     var canUndo: Bool { history.canUndo }
@@ -73,6 +88,50 @@ final class ToolbarViewModel {
     func hide() { mode.handle(.hideToolbar) }
     func quit() { onQuit() }
 
+    func toggleLayout() {
+        layout = layout == .horizontal ? .vertical : .horizontal
+    }
+
+    func pointerActivity() {
+        guard clickThrough else { return }
+        isCollapsed = false
+        isDimmed = false
+        restartIdleTimer()
+    }
+
+    func pointerExited() {
+        guard clickThrough else { return }
+        isDimmed = true
+        restartIdleTimer()
+    }
+
+    private func restartIdleTimer() {
+        idleTimer.restart { [weak self] in
+            guard let self, clickThrough else { return }
+            if isMousePressed() {
+                restartIdleTimer()
+            } else {
+                isCollapsed = true
+            }
+        }
+    }
+
+    private func observeMode() {
+        let current = withObservationTracking {
+            mode.current
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.observeMode() }
+        }
+        if current == .clickThroughWithToolbar {
+            isDimmed = true
+            restartIdleTimer()
+        } else {
+            idleTimer.stop()
+            isDimmed = false
+            isCollapsed = false
+        }
+    }
+
     func handleShortcut(_ action: AppAction) {
         switch action {
         case .toolArrow: selectTool(.arrow)
@@ -87,6 +146,7 @@ final class ToolbarViewModel {
         case .undo: undo()
         case .redo: redo()
         case .clearAll: clear()
+        case .toggleLayout: toggleLayout()
         case .exitDrawing: mode.handle(.escape)
         case .toggleClickThrough: toggleClickThrough()
         case .quickAnnotate: mode.handle(.quickAnnotate)
