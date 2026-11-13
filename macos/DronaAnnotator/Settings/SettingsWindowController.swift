@@ -4,7 +4,7 @@ import Observation
 import SwiftUI
 
 enum SettingsSection: Hashable {
-    case shortcuts, appearance, layout, drawing, about
+    case general, shortcuts, appearance, layout, drawing, about
 }
 
 @MainActor @Observable
@@ -14,6 +14,7 @@ final class SettingsViewModel {
     let settings: SettingsStore
     let hotkeys: CarbonHotkeyService?
     let diagnostics: DiagnosticsExporter?
+    let general: GeneralSettingsViewModel
     private var monitor: Any?
     private var diagnosticsActive = false
     var section: SettingsSection = .shortcuts
@@ -32,12 +33,13 @@ final class SettingsViewModel {
     ]
 
     init(toolbar: ToolbarViewModel, map: ShortcutMap, settings: SettingsStore, hotkeys: CarbonHotkeyService?,
-         diagnostics: DiagnosticsExporter? = nil) {
+         diagnostics: DiagnosticsExporter? = nil, loginItem: (any LoginItemControlling)? = nil) {
         self.toolbar = toolbar
         self.map = map
         self.settings = settings
         self.hotkeys = hotkeys
         self.diagnostics = diagnostics
+        general = GeneralSettingsViewModel(service: loginItem ?? LoginItemService())
         theme = ThemeMode(rawValue: settings.current.theme) ?? .light
     }
 
@@ -196,6 +198,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func present() {
         guard let window else { return }
+        model.general.refresh()
         if !window.isVisible {
             let front = NSWorkspace.shared.frontmostApplication
             previousApplication = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
@@ -232,6 +235,24 @@ private struct SettingsView: View {
 
     var body: some View {
         TabView(selection: $model.section) {
+            Form {
+                Toggle("Launch at login", isOn: Binding(get: { model.general.state == .enabled },
+                                                        set: { model.general.setEnabled($0) }))
+                    .disabled(model.general.error != nil || (model.general.state != .enabled && model.general.state != .disabled))
+                Text("Start Drona Annotator quietly when you sign in. Only its icon appears; nothing opens.")
+                    .foregroundStyle(.secondary)
+                if model.general.state == .disabledByUser {
+                    Text("Approve Drona Annotator in System Settings > General > Login Items.")
+                    Button("Open Login Items settings") { model.general.openSystemSettings() }
+                } else if model.general.state == .disabledByPolicy {
+                    Text("Launch at login is disabled by policy.").foregroundStyle(.secondary)
+                } else if model.general.state == .unavailable {
+                    Text("Launch at login is unavailable for this app.").foregroundStyle(.secondary)
+                }
+                if let error = model.general.error {
+                    Text("Could not change launch at login: \(error)").foregroundStyle(.red)
+                }
+            }.padding().tabItem { Text("General") }.tag(SettingsSection.general)
             shortcuts.tabItem { Text("Shortcuts") }.tag(SettingsSection.shortcuts)
             Form {
                 Picker("Theme", selection: Binding(get: { model.theme }, set: { model.setTheme($0) })) {
@@ -258,7 +279,10 @@ private struct SettingsView: View {
             about.tabItem { Text("About") }.tag(SettingsSection.about)
         }
         .padding()
-        .onChange(of: model.section) { _, _ in model.cancelRecording() }
+        .onChange(of: model.section) { _, section in
+            model.cancelRecording()
+            if section == .general { model.general.refresh() }
+        }
         .alert("Could not open Screen Recording settings", isPresented: $settingsError) {
             Button("OK") {}
         } message: { Text("Open System Settings > Privacy & Security > Screen & System Audio Recording manually.") }

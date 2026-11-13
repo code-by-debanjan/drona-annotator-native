@@ -1,10 +1,20 @@
 import AppKit
 import DronaCore
+import ServiceManagement
 import Observation
 @testable import DronaAnnotator
 import XCTest
 
 final class ToolbarViewModelTests: XCTestCase {
+    func testLoginItemStatusMapping() async {
+        await MainActor.run {
+            XCTAssertEqual(LoginItemService.map(.enabled), .enabled)
+            XCTAssertEqual(LoginItemService.map(.notRegistered), .disabled)
+            XCTAssertEqual(LoginItemService.map(.requiresApproval), .disabledByUser)
+            XCTAssertEqual(LoginItemService.map(.notFound), .unavailable)
+        }
+    }
+
     func testToolbarRecoveryKeepsVisibleFrameAndMovesLostFrameToPrimary() async throws {
         try await MainActor.run {
             let primary = NSRect(x: 0, y: 0, width: 1000, height: 800)
@@ -384,6 +394,8 @@ final class ToolbarViewModelTests: XCTestCase {
     }
 
     func testToolbarCanTemporarilyBecomeKeyAndReleaseFocus() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["DRONA_TEST_NATIVE_FOCUS"] == "1",
+                          "Native focus requires an unlocked interactive desktop.")
         let (panel, changes) = await MainActor.run {
             _ = NSApplication.shared
             let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
