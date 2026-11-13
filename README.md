@@ -89,6 +89,20 @@ dotnet run --project windows\src\Drona.Wpf\Drona.Wpf.csproj -c Release
 dotnet test windows\DronaAnnotator.Windows.slnx -c Release
 ```
 
+### Cross-platform scripts
+
+Install [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) first, then run these from the repository root on Windows or macOS:
+
+```powershell
+pwsh -File ./prerequisites.ps1
+pwsh -File ./run-app.ps1
+pwsh -File ./build-app.ps1
+```
+
+On Windows, prerequisites uses winget to install the .NET SDK and Inno Setup if missing, and installs WiX 5.0.2 as a global .NET tool. On macOS, install full Xcode from the Mac App Store, open it to complete setup and accept its license, and select it with `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`; the script checks Xcode but cannot install it automatically.
+
+The build script prompts for a three-part version and updates both Windows and macOS project versions, including when building only one platform. It produces x64 EXE and MSI installers on Windows or a universal DMG on macOS under `artifacts/Drona_Annotator_<version>`. Existing output directories are never overwritten; move or remove an old output directory to rebuild the same version. A failed build can leave partial output and the updated version files. Packages are unsigned; macOS builds are also unnotarized and may be blocked by Gatekeeper. These local packages are not release-ready.
+
 ## macOS foundation
 
 The macOS 14+ project is an AppKit accessory app with a Foundation-only Swift package and local diagnostic logging. The main app does not yet implement overlays, capture, or drawing. A separate experimental feasibility spike lives in `macos/spikes/OverlaySpike`; it is not a finished or approved app. macOS remains `pending` in the parity kit until its shared contract tests are implemented and verified.
