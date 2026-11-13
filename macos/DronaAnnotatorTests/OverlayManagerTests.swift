@@ -183,6 +183,50 @@ final class OverlayManagerTests: XCTestCase {
         }
     }
 
+    func testTextEditingSuspendsDrawingHotkeysWithoutResumingInClickThrough() async throws {
+        try await MainActor.run {
+            _ = NSApplication.shared
+            let source = FakeDisplays()
+            source.displays = [display("A")]
+            let holder = EditingHarness()
+            let manager = OverlayManager(displays: source,
+                                         frameForDisplay: { _ in NSRect(x: 0, y: 0, width: 200, height: 100) },
+                                         makePanel: { [weak holder] id, frame in
+                                             let canvas = AnnotationCanvasView(store: DisplayCanvasStore(),
+                                                                               history: UndoCoordinator(), displayID: id)
+                                             canvas.currentTool = .text
+                                             holder?.canvas = canvas
+                                             return OverlayPanel(frame: frame, canvas: canvas,
+                                                                 onTextEditingChange: { [weak holder] editing in
+                                                                     holder?.effects?.setTextEditing(editing, displayID: id)
+                                                                 })
+                                         }, spaces: NotificationCenter())
+            let effects = AppModeEffects(overlays: manager)
+            holder.effects = effects
+            let mode = ModeController(effects: effects)
+            effects.mode = mode
+            let native = FakeHotkeyNative()
+            let hotkeys = CarbonHotkeyService(native: native, map: ShortcutMap(),
+                                              supportedActions: [.toggleClickThrough, .toolArrow, .undo])
+            effects.hotkeys = hotkeys
+            defer { hotkeys.stop(); manager.stop() }
+            hotkeys.start()
+            mode.handle(.showToolbar)
+            XCTAssertEqual(native.registrations.count, 3)
+            let canvas = try XCTUnwrap(holder.canvas)
+            canvas.currentTool = .text
+            canvas.begin(at: NSPoint(x: 10, y: 10))
+            XCTAssertEqual(native.registrations.count, 1)
+            XCTAssertTrue(hotkeys.isRegistered(.toggleClickThrough))
+            mode.handle(.toggleClickThrough)
+            XCTAssertEqual(mode.current, .clickThroughWithToolbar)
+            XCTAssertTrue(canvas.subviews.isEmpty)
+            XCTAssertEqual(native.registrations.count, 1)
+            mode.handle(.toggleClickThrough)
+            XCTAssertEqual(native.registrations.count, 3)
+        }
+    }
+
     private func display(_ id: String) -> DisplayInfo {
         DisplayInfo(id: id, name: id, bounds: Rect2(x: 0, y: 0, width: 100, height: 100),
                     scale: 1, isPrimary: false)
@@ -204,6 +248,12 @@ private final class FakeDisplays: DisplayProviding {
 
 @MainActor
 private final class Frames { var values: [String: NSRect] = [:] }
+
+@MainActor
+private final class EditingHarness {
+    weak var effects: AppModeEffects?
+    var canvas: AnnotationCanvasView?
+}
 
 @MainActor
 private final class PanelFactory {

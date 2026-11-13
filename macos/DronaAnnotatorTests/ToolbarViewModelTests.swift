@@ -70,6 +70,27 @@ final class ToolbarViewModelTests: XCTestCase {
         }
     }
 
+    func testShortcutDispatchUsesToolbarActionsAndCurrentMode() async {
+        await MainActor.run {
+            let effects = FakeModeEffects()
+            let mode = ModeController(effects: effects)
+            mode.handle(.showToolbar)
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(), mode: mode,
+                                         onSelectionChanged: { _, _ in }, onQuit: {})
+            model.handleShortcut(.toolPen)
+            XCTAssertEqual(model.tool, .pen)
+            model.handleShortcut(.selectColor4)
+            XCTAssertEqual(model.colorIndex, 3)
+            model.handleShortcut(.toggleClickThrough)
+            XCTAssertEqual(mode.current, .clickThroughWithToolbar)
+            model.handleShortcut(.toggleClickThrough)
+            model.handleShortcut(.exitDrawing)
+            XCTAssertEqual(mode.current, .background)
+            model.handleShortcut(.quickAnnotate)
+            XCTAssertEqual(mode.current, .quickDrawing)
+        }
+    }
+
     func testToolbarPanelStaysInteractiveAboveOverlays() async {
         await MainActor.run {
             _ = NSApplication.shared

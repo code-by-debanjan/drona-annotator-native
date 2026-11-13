@@ -1,4 +1,5 @@
 import DronaCore
+import Foundation
 import Observation
 
 @MainActor @Observable
@@ -8,6 +9,8 @@ final class ToolbarViewModel {
     private let mode: ModeController
     private let onSelectionChanged: (DrawingTool, Style) -> Void
     private let onQuit: () -> Void
+    private let shortcuts: ShortcutMap
+    private let isShortcutRegistered: ((AppAction) -> Bool)?
     private(set) var tool: DrawingTool = .arrow
     private(set) var colorIndex = 0
     private(set) var weight = 4.0
@@ -15,12 +18,15 @@ final class ToolbarViewModel {
     private(set) var opacity = 1.0
 
     init(store: DisplayCanvasStore, history: UndoCoordinator, mode: ModeController,
-         onSelectionChanged: @escaping (DrawingTool, Style) -> Void, onQuit: @escaping () -> Void) {
+         onSelectionChanged: @escaping (DrawingTool, Style) -> Void, onQuit: @escaping () -> Void,
+         shortcuts: ShortcutMap? = nil, isShortcutRegistered: ((AppAction) -> Bool)? = nil) {
         self.store = store
         self.history = history
         self.mode = mode
         self.onSelectionChanged = onSelectionChanged
         self.onQuit = onQuit
+        self.shortcuts = shortcuts ?? ShortcutMap()
+        self.isShortcutRegistered = isShortcutRegistered
     }
 
     var canUndo: Bool { history.canUndo }
@@ -67,10 +73,33 @@ final class ToolbarViewModel {
     func hide() { mode.handle(.hideToolbar) }
     func quit() { onQuit() }
 
+    func handleShortcut(_ action: AppAction) {
+        switch action {
+        case .toolArrow: selectTool(.arrow)
+        case .toolRectangle: selectTool(.rectangle)
+        case .toolEllipse: selectTool(.ellipse)
+        case .toolPen: selectTool(.pen)
+        case .toolText: selectTool(.text)
+        case .selectColor1: selectColor(0)
+        case .selectColor2: selectColor(1)
+        case .selectColor3: selectColor(2)
+        case .selectColor4: selectColor(3)
+        case .undo: undo()
+        case .redo: redo()
+        case .clearAll: clear()
+        case .exitDrawing: mode.handle(.escape)
+        case .toggleClickThrough: toggleClickThrough()
+        case .quickAnnotate: mode.handle(.quickAnnotate)
+        default: NSLog("Unsupported shortcut action: %@", action.rawValue)
+        }
+    }
+
     func tooltip(_ label: String, action: AppAction?) -> String {
-        guard let action, let combo = DefaultShortcuts.macOS[action] else {
+        guard let action, let combo = shortcuts.get(action) else {
             return "\(label) (no shortcut)"
         }
-        return "\(label) (\(combo.description); shortcut registration pending)"
+        guard let isShortcutRegistered else { return "\(label) (\(combo.description); shortcut registration pending)" }
+        return isShortcutRegistered(action) ? "\(label) (\(combo.description))" :
+            "\(label) (\(combo.description); shortcut inactive or unavailable)"
     }
 }

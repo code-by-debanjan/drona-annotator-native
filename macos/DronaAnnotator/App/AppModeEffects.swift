@@ -5,6 +5,9 @@ import DronaCore
 final class AppModeEffects: ModeEffects {
     private let overlays: OverlayManager
     weak var toolbar: ToolbarPanel?
+    weak var hotkeys: CarbonHotkeyService?
+    weak var mode: ModeController?
+    private var editingDisplays: Set<String> = []
 
     init(overlays: OverlayManager) {
         self.overlays = overlays
@@ -27,7 +30,14 @@ final class AppModeEffects: ModeEffects {
     }
 
     func setHotkeyScopeActive(_ scope: HotkeyScope, active: Bool) {
-        if active { NSLog("Drawing shortcut registration is not yet available") }
+        hotkeys?.setScope(scope, active: active && (scope != .drawing || editingDisplays.isEmpty))
+    }
+
+    func setTextEditing(_ editing: Bool, displayID: String) {
+        if editing { editingDisplays.insert(displayID) } else { editingDisplays.remove(displayID) }
+        guard let mode else { return }
+        let drawing = mode.current == .drawing || mode.current == .quickDrawing
+        setHotkeyScopeActive(.drawing, active: drawing)
     }
 
     func beginFrozenBackgroundCapture() {

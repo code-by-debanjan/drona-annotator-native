@@ -16,7 +16,7 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
     private var allowsKey = false
     private var previousApplication: NSRunningApplication?
 
-    init(frame: NSRect, canvas: AnnotationCanvasView) {
+    init(frame: NSRect, canvas: AnnotationCanvasView, onTextEditingChange: @escaping (Bool) -> Void = { _ in }) {
         self.canvas = canvas
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
@@ -34,6 +34,7 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
         canvas.onTextEditingChange = { [weak self] editing in
             guard let self else { return }
             if editing {
+                onTextEditingChange(true)
                 let frontmost = NSWorkspace.shared.frontmostApplication
                 previousApplication = frontmost?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : frontmost
                 allowsKey = true
@@ -46,6 +47,7 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
                     NSLog("Could not restore the previous application after editing annotation text")
                 }
                 previousApplication = nil
+                onTextEditingChange(false)
             }
         }
     }
