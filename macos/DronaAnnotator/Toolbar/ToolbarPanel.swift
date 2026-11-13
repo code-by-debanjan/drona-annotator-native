@@ -49,6 +49,7 @@ final class ToolbarPanel: NSPanel {
         withObservationTracking {
             _ = model.layout
             _ = model.isCollapsed
+            _ = model.exportMessage
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 self?.resizeToFit()

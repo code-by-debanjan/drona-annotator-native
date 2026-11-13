@@ -1,0 +1,128 @@
+import AppKit
+import DronaCore
+import ImageIO
+@testable import DronaAnnotator
+import XCTest
+
+final class ExportServiceTests: XCTestCase {
+    // contract: C-EXP-1,C-EXP-2
+    @MainActor
+    func testPngMatchesGoldenOnAsymmetricBackgroundAtBothScales() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
+        let shape = Shape.arrow(id: UUID(), style: style, start: Vec2(x: 20, y: 20), end: Vec2(x: 100, y: 55))
+        for scale in [1, 2] {
+            let width = 128 * scale
+            let height = 80 * scale
+            let background = try context(width: width, height: height)
+            background.setFillColor(NSColor.white.cgColor)
+            background.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            background.setFillColor(NSColor.blue.cgColor)
+            background.fill(CGRect(x: 0, y: 0, width: width, height: height / 3))
+            let capture = CapturedImage(image: try XCTUnwrap(background.makeImage()), scale: Double(scale))
+            let display = DisplayInfo(id: "A", name: "Monitor / \(scale)x", bounds: Rect2(x: 0, y: 0, width: 128, height: 80),
+                                      scale: Double(scale), isPrimary: true)
+            let service = ExportService(capture: FakeCapture(capture), compositor: LayerExportCompositor(),
+                                        paths: TestPaths(directory: directory), clock: { Date(timeIntervalSince1970: 0) })
+            let output = try await service.save(display: display, shapes: [shape])
+            XCTAssertNotNil(output.lastPathComponent.range(of: "^Drona_[0-9]{8}_[0-9]{6}_Monitor___\(scale)x\\.png$",
+                                                            options: .regularExpression))
+            let source = try XCTUnwrap(CGImageSourceCreateWithURL(output as CFURL, nil))
+            let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            XCTAssertEqual(image.width, width)
+            XCTAssertEqual(image.height, height)
+            let actual = try context(width: width, height: height)
+            actual.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            let expected = try context(width: width, height: height)
+            expected.draw(capture.image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            let goldenURL = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "arrow-\(scale)x", withExtension: "png"))
+            let golden = try XCTUnwrap(NSImage(contentsOf: goldenURL)?.cgImage(forProposedRect: nil, context: nil, hints: nil))
+            expected.draw(golden, in: CGRect(x: 0, y: 0, width: width, height: height))
+            let actualBytes = try XCTUnwrap(actual.data).assumingMemoryBound(to: UInt8.self)
+            let expectedBytes = try XCTUnwrap(expected.data).assumingMemoryBound(to: UInt8.self)
+            var different = 0
+            for pixel in 0..<(width * height) {
+                if (0..<4).contains(where: { abs(Int(actualBytes[pixel * 4 + $0]) - Int(expectedBytes[pixel * 4 + $0])) > 20 }) {
+                    different += 1
+                }
+            }
+            XCTAssertLessThanOrEqual(different, width * height / 200, "Scale \(scale)x")
+        }
+    }
+
+    @MainActor
+    func testExportFailureAndExistingFileAreNotHidden() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let image = try XCTUnwrap(context(width: 128, height: 80).makeImage())
+        let capture = CapturedImage(image: image, scale: 1)
+        let display = DisplayInfo(id: "A", name: "Screen", bounds: Rect2(x: 0, y: 0, width: 128, height: 80),
+                                  scale: 1, isPrimary: true)
+        let blocker = directory.appendingPathComponent("not-a-directory")
+        try Data().write(to: blocker)
+        let failure = ExportService(capture: FakeCapture(capture), compositor: LayerExportCompositor(),
+                                    paths: TestPaths(directory: blocker), clock: { Date(timeIntervalSince1970: 0) })
+        do {
+            _ = try await failure.save(display: display, shapes: [])
+            XCTFail("Expected a file-system error")
+        } catch { XCTAssertFalse(error is CancellationError) }
+
+        let service = ExportService(capture: FakeCapture(capture), compositor: LayerExportCompositor(),
+                                    paths: TestPaths(directory: directory), clock: { Date(timeIntervalSince1970: 0) })
+        let original = try await service.save(display: display, shapes: [])
+        let bytes = try Data(contentsOf: original)
+        do {
+            _ = try await service.save(display: display, shapes: [])
+            XCTFail("Expected an existing-file error")
+        } catch { XCTAssertEqual(try Data(contentsOf: original), bytes) }
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        XCTAssertFalse(files.contains { $0.hasSuffix(".tmp") })
+    }
+
+    @MainActor
+    func testMismatchedCaptureAndCancellationDoNotWrite() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let image = try XCTUnwrap(context(width: 10, height: 10).makeImage())
+        let service = ExportService(capture: FakeCapture(CapturedImage(image: image, scale: 1)),
+                                    compositor: LayerExportCompositor(), paths: TestPaths(directory: directory))
+        let display = DisplayInfo(id: "A", name: "Screen", bounds: Rect2(x: 0, y: 0, width: 128, height: 80),
+                                  scale: 1, isPrimary: true)
+        do {
+            _ = try await service.save(display: display, shapes: [])
+            XCTFail("Expected mismatched capture")
+        } catch ExportError.invalidCapture {
+        } catch { XCTFail("Unexpected error: \(error)") }
+        let task = Task { try await service.save(display: display, shapes: []) }
+        task.cancel()
+        do {
+            _ = try await task.value
+            XCTFail("Expected cancellation")
+        } catch is CancellationError {
+        } catch { XCTFail("Unexpected error: \(error)") }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+    }
+
+    private func context(width: Int, height: Int) throws -> CGContext {
+        try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    }
+}
+
+@MainActor
+private struct FakeCapture: ScreenCapturing {
+    let captured: CapturedImage
+    init(_ captured: CapturedImage) { self.captured = captured }
+    func capture(_ display: DisplayInfo) async throws -> CapturedImage { captured }
+}
+
+private struct TestPaths: AppPathsProviding {
+    let directory: URL
+    func exportsDirectory() throws -> URL {
+        if Thread.isMainThread { throw CocoaError(.fileWriteUnknown) }
+        return directory
+    }
+}

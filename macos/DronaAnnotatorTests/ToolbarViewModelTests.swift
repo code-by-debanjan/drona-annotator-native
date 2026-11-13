@@ -5,6 +5,23 @@ import Observation
 import XCTest
 
 final class ToolbarViewModelTests: XCTestCase {
+    @MainActor
+    func testScreenshotFeedbackShowsSuccessAndFailure() async throws {
+        let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                     mode: ModeController(effects: FakeModeEffects()),
+                                     onSelectionChanged: { _, _ in }, onQuit: {})
+        model.onExportScreenshot = { URL(fileURLWithPath: "/tmp/example.png") }
+        model.saveScreenshot()
+        for _ in 0..<100 where model.isExporting { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertFalse(model.isExporting)
+        XCTAssertEqual(model.exportMessage, "Screenshot saved: /tmp/example.png")
+        model.onExportScreenshot = { throw CocoaError(.fileWriteNoPermission) }
+        model.saveScreenshot()
+        for _ in 0..<100 where model.isExporting { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertFalse(model.isExporting)
+        XCTAssertTrue(model.exportMessage.hasPrefix("Could not save screenshot:"))
+    }
+
     func testStatusItemClickRouting() async {
         await MainActor.run {
             XCTAssertFalse(StatusItemController.opensMenu(type: .leftMouseUp, modifiers: []))

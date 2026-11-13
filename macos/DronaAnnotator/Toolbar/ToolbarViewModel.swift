@@ -24,6 +24,7 @@ final class ToolbarViewModel {
     private let isMousePressed: () -> Bool
     var onPreferencesChanged: ((ToolbarPreference) -> Void)?
     var onOpenSettings: (() -> Void)?
+    var onExportScreenshot: (@MainActor () async throws -> URL)?
     private(set) var tool: DrawingTool = .arrow
     private(set) var colorIndex = 0
     private(set) var weight = 4.0
@@ -32,6 +33,8 @@ final class ToolbarViewModel {
     private(set) var layout: ToolbarLayout = .horizontal
     private(set) var isCollapsed = false
     private(set) var isDimmed = false
+    private(set) var isExporting = false
+    private(set) var exportMessage = ""
     var panelOnLeft = false
 
     init(store: DisplayCanvasStore, history: UndoCoordinator, mode: ModeController,
@@ -97,6 +100,27 @@ final class ToolbarViewModel {
     func toggleClickThrough() { mode.handle(.toggleClickThrough) }
     func hide() { mode.handle(.hideToolbar) }
     func quit() { onQuit() }
+
+    func saveScreenshot() {
+        guard !isExporting else { return }
+        guard let export = onExportScreenshot else {
+            exportMessage = "Screen capture is not available yet."
+            return
+        }
+        isExporting = true
+        exportMessage = "Saving screenshot..."
+        Task { [weak self] in
+            do {
+                let url = try await export()
+                self?.exportMessage = "Screenshot saved: \(url.path)"
+            } catch is CancellationError {
+                self?.exportMessage = "Screenshot export cancelled."
+            } catch {
+                self?.exportMessage = "Could not save screenshot: \(error.localizedDescription)"
+            }
+            self?.isExporting = false
+        }
+    }
 
     func toggleLayout() {
         layout = layout == .horizontal ? .vertical : .horizontal

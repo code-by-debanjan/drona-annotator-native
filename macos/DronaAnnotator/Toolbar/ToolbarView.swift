@@ -7,28 +7,38 @@ struct ToolbarView: View {
     @Bindable var model: ToolbarViewModel
 
     var body: some View {
-        Group {
-            if model.isCollapsed {
-                Button { model.pointerActivity() } label: {
-                    Circle()
-                        .fill(Color(nsColor: Tokens.color("accent")).opacity(0.85))
-                        .frame(width: 24, height: 24)
-                        .frame(width: 32, height: 32)
+        VStack(alignment: .leading, spacing: 4) {
+            Group {
+                if model.isCollapsed {
+                    Button { model.pointerActivity() } label: {
+                        Circle()
+                            .fill(Color(nsColor: Tokens.color("accent")).opacity(0.85))
+                            .frame(width: 24, height: 24)
+                            .frame(width: 32, height: 32)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Expand toolbar")
+                    .help("Move the pointer over the dot to expand the toolbar")
+                } else if model.layout == .horizontal {
+                    VStack(alignment: .leading, spacing: 8) {
+                        toolbar
+                        settingsPanel
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 8) {
+                        if model.panelOnLeft { settingsPanel }
+                        toolbar
+                        if !model.panelOnLeft { settingsPanel }
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Expand toolbar")
-                .help("Move the pointer over the dot to expand the toolbar")
-            } else if model.layout == .horizontal {
-                VStack(alignment: .leading, spacing: 8) {
-                    toolbar
-                    settingsPanel
-                }
-            } else {
-                HStack(alignment: .top, spacing: 8) {
-                    if model.panelOnLeft { settingsPanel }
-                    toolbar
-                    if !model.panelOnLeft { settingsPanel }
-                }
+            }
+            if !model.isCollapsed && !model.exportMessage.isEmpty {
+                Text(model.exportMessage)
+                    .font(.caption)
+                    .padding(6)
+                    .frame(maxWidth: 450, alignment: .leading)
+                    .background(Color(nsColor: Tokens.color("surface.glass")), in: RoundedRectangle(cornerRadius: 6))
+                    .accessibilityLabel(model.exportMessage)
             }
         }
         .opacity(model.isCollapsed || !model.isDimmed ? 1 : 0.6)
@@ -89,7 +99,11 @@ struct ToolbarView: View {
             actionButton("Undo", "arrow.uturn.backward", .undo, disabled: !model.canUndo, action: model.undo)
             actionButton("Redo", "arrow.uturn.forward", .redo, disabled: !model.canRedo, action: model.redo)
             actionButton("Clear all", "trash", .clearAll, disabled: !model.canClear, action: model.clear)
-            unavailableButton("Save screenshot", "camera", nil)
+            if model.onExportScreenshot == nil {
+                unavailableButton("Save screenshot", "camera", nil)
+            } else {
+                actionButton("Save screenshot", "camera", nil, disabled: model.isExporting, action: model.saveScreenshot)
+            }
             actionButton(model.clickThrough ? "Resume drawing" : "Click through", model.clickThrough ? "eye.slash" : "eye",
                          .toggleClickThrough, action: model.toggleClickThrough)
             unavailableButton("Frozen background", "snowflake", .toggleFrozenBackground)
