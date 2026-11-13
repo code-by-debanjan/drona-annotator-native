@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var modeEffects: AppModeEffects?
     private var hotkeys: CarbonHotkeyService?
     private var toolbar: ToolbarPanel?
+    private weak var toolbarModel: ToolbarViewModel?
     private var settingsWindow: SettingsWindowController?
     private var settingsShortcutMonitor: Any?
     private var settingsStore: SettingsStore?
@@ -136,6 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                          isShortcutRegistered: { [weak hotkeyService] in
                                              hotkeyService?.isRegistered($0) ?? false
                                          })
+            toolbarModel = model
             model.restore(settings.current)
             hotkeyService?.setAction(.toolSelect, enabled: model.eraserEnabled)
             overlays.setEraserMode(model.eraserMode)
@@ -159,6 +161,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let selectedDisplay = ToolbarPanel.resolveDisplay(savedID: saved.displayId, displays: displays.displays)
             let screen = selectedDisplay.flatMap { displays.screen(for: $0.id) } ?? NSScreen.screens.first
             let panel = ToolbarPanel(model: model, screen: screen, placement: saved)
+            model.setToolbarDisplayID(selectedDisplay?.id)
+            model.shortcutDisplayID = { [weak displays] in displays?.displayID(at: NSEvent.mouseLocation) }
             let colorDialog = NativeColorDialogCoordinator(overlays: overlays, hotkeys: hotkeyService, toolbar: panel,
                                                             report: { [weak model] message in
                                                                 NSLog("%@", message)
@@ -176,11 +180,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 panel?.beginKeyboardFocus()
             }
             var toolbarDisplayID = selectedDisplay?.id
-            panel.onDragEnded = { [weak panel, weak displays] in
+            panel.onDragEnded = { [weak panel, weak displays, weak model] in
                 guard let panel, let displays else { return }
-                toolbarDisplayID = displays.displays.first(where: {
-                    displays.screen(for: $0.id)?.frame.contains(panel.barAnchor) == true
-                })?.id
+                toolbarDisplayID = displays.displayID(at: panel.barAnchor)
+                    ?? displays.displays.first(where: \.isPrimary)?.id
+                model?.setToolbarDisplayID(toolbarDisplayID)
             }
             toolbar = panel
             let permission = ScreenRecordingPermission()
@@ -217,13 +221,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             frozenBackground = frozen
             effects.frozenBackground = frozen
-            overlays.onReconciled = { [weak frozen, weak panel, weak displays] in
+            overlays.onReconciled = { [weak frozen, weak panel, weak displays, weak model] in
                 guard let displays else { return }
                 let lostDisplay = toolbarDisplayID.map { id in !displays.displays.contains(where: { $0.id == id }) } ?? false
                 panel?.ensureVisible(forcePrimary: lostDisplay)
                 if lostDisplay, let primary = displays.displays.first(where: \.isPrimary) {
                     toolbarDisplayID = primary.id
                 }
+                if let panel, let actual = displays.displayID(at: panel.barAnchor) { toolbarDisplayID = actual }
+                model?.setToolbarDisplayID(toolbarDisplayID)
                 frozen?.reconcile()
             }
             model.onFrozenChanged = { [weak frozen, weak settings] enabled in
@@ -355,6 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSLog("Could not determine the toolbar display for settings")
             return
         }
+        toolbarModel?.setToolbarDisplayID(display.id)
         settings.update {
             $0.toolbar.displayId = display.id
             $0.toolbar.x = anchor.x - screen.visibleFrame.minX

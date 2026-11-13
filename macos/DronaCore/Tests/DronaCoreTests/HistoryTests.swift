@@ -38,6 +38,31 @@ final class HistoryTests: XCTestCase {
         }
     }
 
+    func testPerDisplayEraseHistoryDoesNotChangeOtherDisplay() async {
+        await MainActor.run {
+            let store = DisplayCanvasStore()
+            let history = UndoCoordinator()
+            history.setPerDisplay(true)
+            let a = shape()
+            let b = shape()
+            history.execute(CommitShapeCommand(store: store, displayID: "A", shape: a))
+            history.execute(CommitShapeCommand(store: store, displayID: "B", shape: b))
+            let cut = ErasedSegment(start: Vec2(x: 0, y: 0), end: Vec2(x: 1, y: 0), radius: 10)
+            let erased = a.addingErasedSegments([cut])
+            store.replace(erased, in: "A")
+            history.record(applied: ErasePixelsCommand(store: store, displayID: "A", before: [a], after: [erased]))
+            history.undo(displayID: "A")
+            XCTAssertEqual(store.shapes(for: "A"), [a])
+            XCTAssertEqual(store.shapes(for: "B"), [b])
+            history.redo(displayID: "A")
+            XCTAssertEqual(store.shapes(for: "A"), [erased])
+            history.execute(DeleteShapeCommand(store: store, displayID: "B", shape: b, index: 0))
+            history.undo(displayID: "B")
+            XCTAssertEqual(store.shapes(for: "B"), [b])
+            XCTAssertEqual(store.shapes(for: "A"), [erased])
+        }
+    }
+
     // contract: C-HIST-1,C-HIST-2,C-HIST-3,C-HIST-6,C-HIST-8
     func testSharedHistorySequences() async throws {
         let data = try Data(contentsOf: SharedVectors.url("history-sequences.json"))

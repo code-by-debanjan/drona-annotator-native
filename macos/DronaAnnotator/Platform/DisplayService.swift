@@ -80,6 +80,14 @@ final class DisplayService: NSObject, DisplayProviding {
         screensByID[id]
     }
 
+    func displayID(at point: NSPoint) -> String? {
+        Self.displayID(at: point, displays: displays) { [screensByID] in screensByID[$0]?.frame }
+    }
+
+    static func displayID(at point: NSPoint, displays: [DisplayInfo], frame: (String) -> NSRect?) -> String? {
+        displays.first { frame($0.id)?.contains(point) == true }?.id
+    }
+
     @objc private func screenParametersChanged() {
         debounceTask?.cancel()
         debounceTask = Task { @MainActor [weak self] in

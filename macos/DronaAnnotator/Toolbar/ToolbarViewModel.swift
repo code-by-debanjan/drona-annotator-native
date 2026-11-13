@@ -8,7 +8,7 @@ enum ToolbarLayout {
 }
 
 enum ToolbarPreference {
-    case tool, color, size, opacity, layout, eraser
+    case tool, color, size, opacity, layout, eraser, history
 }
 
 @MainActor @Observable
@@ -32,6 +32,8 @@ final class ToolbarViewModel {
     var onEraserEnabledChanged: ((Bool) -> Void)?
     var onEraserModeChanged: ((EraserMode) -> Void)?
     var onCancelPixelErase: (() -> Bool)?
+    var shortcutDisplayID: (() -> String?)?
+    private(set) var toolbarDisplayID: String?
     private(set) var tool: DrawingTool = .arrow
     private(set) var colorIndex = 0
     private(set) var customColor: String?
@@ -46,6 +48,7 @@ final class ToolbarViewModel {
     private(set) var frozen = true
     private(set) var eraserEnabled = false
     private(set) var eraserMode: EraserMode = .shape
+    private(set) var historyMessage = ""
     private var keyboardFocused = false
     var panelOnLeft = false
 
@@ -65,9 +68,19 @@ final class ToolbarViewModel {
         observeMode()
     }
 
-    var canUndo: Bool { history.canUndo }
-    var canRedo: Bool { history.canRedo }
-    var canClear: Bool { store.hasAnyShapes }
+    var perDisplayUndo: Bool { history.perDisplay }
+    var canUndo: Bool {
+        guard history.perDisplay else { return history.canUndo }
+        return toolbarDisplayID.map { history.canUndo(for: $0) } ?? false
+    }
+    var canRedo: Bool {
+        guard history.perDisplay else { return history.canRedo }
+        return toolbarDisplayID.map { history.canRedo(for: $0) } ?? false
+    }
+    var canClear: Bool {
+        guard history.perDisplay else { return store.hasAnyShapes }
+        return toolbarDisplayID.map { !store.shapes(for: $0).isEmpty } ?? false
+    }
     var clickThrough: Bool { mode.current == .clickThroughWithToolbar }
     var style: Style { Style.make(color: Swatches.resolve(index: colorIndex, customColor: customColor),
                                   opacity: opacity, weight: weight, fontSize: fontSize) }
@@ -116,12 +129,43 @@ final class ToolbarViewModel {
         onPreferencesChanged?(.opacity)
     }
 
-    func undo() { _ = onCancelPixelErase?(); history.undo() }
-    func redo() { _ = onCancelPixelErase?(); history.redo() }
-    func clear() {
+    func setToolbarDisplayID(_ id: String?) { toolbarDisplayID = id }
+
+    func setPerDisplayUndo(_ enabled: Bool) {
+        guard history.perDisplay != enabled else { return }
         _ = onCancelPixelErase?()
-        guard store.hasAnyShapes else { return }
-        history.execute(ClearAllCommand(store: store))
+        history.setPerDisplay(enabled)
+        onPreferencesChanged?(.history)
+        historyMessage = "Undo and redo history was reset on all displays."
+        showStatus(historyMessage)
+    }
+
+    func undo() { undo(displayID: toolbarDisplayID) }
+    func redo() { redo(displayID: toolbarDisplayID) }
+    func clear() { clear(displayID: toolbarDisplayID) }
+
+    private func undo(displayID: String?) {
+        _ = onCancelPixelErase?()
+        guard !history.perDisplay || displayID != nil else { showStatus("No display is available for Undo."); return }
+        history.undo(displayID: displayID)
+    }
+
+    private func redo(displayID: String?) {
+        _ = onCancelPixelErase?()
+        guard !history.perDisplay || displayID != nil else { showStatus("No display is available for Redo."); return }
+        history.redo(displayID: displayID)
+    }
+
+    private func clear(displayID: String?) {
+        _ = onCancelPixelErase?()
+        if history.perDisplay {
+            guard let displayID else { showStatus("No display is available to clear."); return }
+            guard !store.shapes(for: displayID).isEmpty else { return }
+            history.execute(ClearDisplayCommand(store: store, displayID: displayID))
+        } else {
+            guard store.hasAnyShapes else { return }
+            history.execute(ClearAllCommand(store: store))
+        }
     }
 
     func setEraserEnabled(_ enabled: Bool) {
@@ -194,6 +238,7 @@ final class ToolbarViewModel {
     }
 
     func restore(_ settings: AppSettings) {
+        history.setPerDisplay(settings.perDisplayUndo)
         eraserEnabled = settings.shapeSelectionEnabled
         eraserMode = EraserMode(rawValue: settings.eraserMode) ?? .shape
         switch settings.tool {
@@ -253,6 +298,8 @@ final class ToolbarViewModel {
         case .eraser:
             settings.shapeSelectionEnabled = eraserEnabled
             settings.eraserMode = eraserMode.rawValue
+        case .history:
+            settings.perDisplayUndo = history.perDisplay
         }
     }
 
@@ -322,9 +369,9 @@ final class ToolbarViewModel {
         case .selectColor2: selectColor(1)
         case .selectColor3: selectColor(2)
         case .selectColor4: selectColor(3)
-        case .undo: undo()
-        case .redo: redo()
-        case .clearAll: clear()
+        case .undo: undo(displayID: shortcutDisplayID?() ?? toolbarDisplayID)
+        case .redo: redo(displayID: shortcutDisplayID?() ?? toolbarDisplayID)
+        case .clearAll: clear(displayID: shortcutDisplayID?() ?? toolbarDisplayID)
         case .toggleLayout: toggleLayout()
         case .toggleFrozenBackground: toggleFrozen()
         case .refreshBackground: refreshFrozen()

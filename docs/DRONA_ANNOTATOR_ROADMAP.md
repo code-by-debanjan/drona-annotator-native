@@ -2321,6 +2321,8 @@ func capsule(_ s: ErasedSegment) -> CGPath {
 
 **Touches:** `DronaCore/.../Domain/History`, `.../Application/UndoTargetResolver.swift`, `DronaAnnotator/Platform` (pointer to display), `DronaAnnotator/Toolbar`, `DronaAnnotator/Settings/DrawingView.swift`.
 
+**Status:** partially implemented. Per-display routing, persistence and history reset are connected and covered by local tests; physical multi-monitor and reconnect checks remain open.
+
 **Implementation plan:**
 
 1. Same `displayIds` on `HistoryCommand`, same `UndoCoordinator` rules and `ClearDisplayCommand`; same vectors.

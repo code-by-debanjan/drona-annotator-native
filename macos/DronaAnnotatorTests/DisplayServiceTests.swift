@@ -4,6 +4,20 @@ import DronaCore
 import XCTest
 
 final class DisplayServiceTests: XCTestCase {
+    func testPointerDisplayResolutionUsesGlobalScreenFrames() async {
+        await MainActor.run {
+            let a = DisplayInfo(id: "A", name: "A", bounds: Rect2(x: 0, y: 0, width: 100, height: 100),
+                                scale: 2, isPrimary: true)
+            let b = DisplayInfo(id: "B", name: "B", bounds: Rect2(x: -100, y: 0, width: 100, height: 100),
+                                scale: 1, isPrimary: false)
+            let frames = ["A": NSRect(x: 0, y: 0, width: 100, height: 100),
+                          "B": NSRect(x: -100, y: 40, width: 100, height: 100)]
+            XCTAssertEqual(DisplayService.displayID(at: NSPoint(x: -50, y: 80), displays: [a, b]) { frames[$0] }, "B")
+            XCTAssertEqual(DisplayService.displayID(at: NSPoint(x: 50, y: 50), displays: [a, b]) { frames[$0] }, "A")
+            XCTAssertNil(DisplayService.displayID(at: NSPoint(x: 200, y: 200), displays: [a, b]) { frames[$0] })
+        }
+    }
+
     // contract: C-DISP-4
     func testOrderingCoordinatesAndFallbackIdentifiers() async {
         await MainActor.run {

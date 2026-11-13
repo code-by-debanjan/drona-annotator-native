@@ -6,6 +6,52 @@ import Observation
 import XCTest
 
 final class ToolbarViewModelTests: XCTestCase {
+    func testPerDisplayHistoryRoutesButtonsAndShortcuts() async {
+        await MainActor.run {
+            let store = DisplayCanvasStore()
+            let history = UndoCoordinator()
+            let model = ToolbarViewModel(store: store, history: history,
+                                         mode: ModeController(effects: FakeModeEffects()),
+                                         onSelectionChanged: { _, _ in }, onQuit: {})
+            model.setToolbarDisplayID("A")
+            model.setPerDisplayUndo(true)
+            let style = model.style
+            let a = Shape.rectangle(id: UUID(), style: style, bounds: Rect2(x: 0, y: 0, width: 10, height: 10))
+            let b = Shape.rectangle(id: UUID(), style: style, bounds: Rect2(x: 0, y: 0, width: 10, height: 10))
+            history.execute(CommitShapeCommand(store: store, displayID: "A", shape: a))
+            history.execute(CommitShapeCommand(store: store, displayID: "B", shape: b))
+            model.shortcutDisplayID = { "B" }
+            model.handleShortcut(.undo)
+            XCTAssertEqual(store.shapes(for: "A"), [a])
+            XCTAssertTrue(store.shapes(for: "B").isEmpty)
+            XCTAssertTrue(model.canUndo)
+            XCTAssertFalse(model.canRedo)
+            model.undo()
+            XCTAssertTrue(store.shapes(for: "A").isEmpty)
+            model.redo()
+            XCTAssertEqual(store.shapes(for: "A"), [a])
+            model.handleShortcut(.redo)
+            XCTAssertEqual(store.shapes(for: "B"), [b])
+            model.clear()
+            XCTAssertTrue(store.shapes(for: "A").isEmpty)
+            XCTAssertEqual(store.shapes(for: "B"), [b])
+            model.undo()
+            XCTAssertEqual(store.shapes(for: "A"), [a])
+            model.shortcutDisplayID = { nil }
+            model.handleShortcut(.clearAll)
+            XCTAssertTrue(store.shapes(for: "A").isEmpty)
+            XCTAssertEqual(store.shapes(for: "B"), [b])
+            model.setPerDisplayUndo(false)
+            XCTAssertFalse(history.canUndo)
+            XCTAssertFalse(history.canRedo)
+            XCTAssertFalse(model.historyMessage.isEmpty)
+            var settings = AppSettings()
+            model.setPerDisplayUndo(true)
+            model.savePreferences(to: &settings, changed: .history)
+            XCTAssertTrue(settings.perDisplayUndo)
+        }
+    }
+
     func testEraserEnableModeAndPersistence() async {
         await MainActor.run {
             let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
@@ -340,6 +386,7 @@ final class ToolbarViewModelTests: XCTestCase {
             model.setSize(38)
             model.setOpacity(0.6)
             model.toggleLayout()
+            model.setPerDisplayUndo(true)
             try store.flush()
             let restoredStore = try SettingsStore(url: file) { _ in XCTFail("Unexpected settings warning") }
             let restored = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
@@ -352,6 +399,7 @@ final class ToolbarViewModelTests: XCTestCase {
             XCTAssertEqual(restored.fontSize, 38)
             XCTAssertEqual(restored.opacity, 0.6)
             XCTAssertEqual(restored.layout, .vertical)
+            XCTAssertTrue(restored.perDisplayUndo)
 
             model.selectCustomColor("#12AB34")
             try store.flush()

@@ -97,7 +97,8 @@ struct ToolbarView: View {
             Divider().frame(width: vertical ? 24 : 1, height: vertical ? 1 : 24)
             actionButton("Undo", "arrow.uturn.backward", .undo, disabled: !model.canUndo, action: model.undo)
             actionButton("Redo", "arrow.uturn.forward", .redo, disabled: !model.canRedo, action: model.redo)
-            actionButton("Clear all", "trash", .clearAll, disabled: !model.canClear, action: model.clear)
+            actionButton(model.perDisplayUndo ? "Clear this display" : "Clear all", "trash",
+                         .clearAll, disabled: !model.canClear, action: model.clear)
             if model.onExportScreenshot == nil {
                 unavailableButton("Save screenshot", "camera", nil)
             } else {

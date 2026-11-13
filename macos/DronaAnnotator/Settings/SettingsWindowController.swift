@@ -273,6 +273,11 @@ private struct SettingsView: View {
             Form {
                 Toggle("Enable Eraser tool", isOn: Binding(get: { model.toolbar.eraserEnabled },
                                                            set: { model.toolbar.setEraserEnabled($0) }))
+                Toggle("Undo each display separately", isOn: Binding(get: { model.toolbar.perDisplayUndo },
+                                                                      set: { model.toolbar.setPerDisplayUndo($0) }))
+                if !model.toolbar.historyMessage.isEmpty {
+                    Text(model.toolbar.historyMessage).foregroundStyle(.secondary)
+                }
                 Toggle("Freeze background while drawing", isOn: Binding(get: { model.frozen },
                                                                         set: { model.setFrozen($0) }))
                 Text("A still image is shown behind annotations while drawing. Refresh it from the toolbar.")
