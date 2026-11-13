@@ -91,7 +91,16 @@ dotnet test windows\DronaAnnotator.Windows.slnx -c Release
 
 ### Cross-platform scripts
 
-Install [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) first, then run these from the repository root on Windows or macOS:
+Install PowerShell 7 first. On macOS, if [Homebrew](https://brew.sh/) is installed, run:
+
+```sh
+brew install powershell
+pwsh --version
+```
+
+Alternatively, install the [macOS package from Microsoft](https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-macos). For Windows, see [PowerShell installation](https://learn.microsoft.com/powershell/scripting/install/installing-powershell).
+
+Then run these from the repository root on Windows or macOS:
 
 ```powershell
 pwsh -File ./prerequisites.ps1
