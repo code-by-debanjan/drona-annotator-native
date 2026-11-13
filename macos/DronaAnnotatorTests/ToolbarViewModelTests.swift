@@ -44,6 +44,21 @@ final class ToolbarViewModelTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testToolbarResizesWhenEraserIsEnabled() async throws {
+        let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                     mode: ModeController(effects: FakeModeEffects()),
+                                     onSelectionChanged: { _, _ in }, onQuit: {})
+        let panel = ToolbarPanel(model: model, screen: nil)
+        defer { panel.close() }
+        let originalWidth = panel.frame.width
+        model.setEraserEnabled(true)
+        for _ in 0..<100 where panel.frame.width <= originalWidth {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertGreaterThan(panel.frame.width, originalWidth)
+    }
+
     func testSwatchMouseClicksSelectOnceAndOpenOnlyOnDoubleClick() async throws {
         try await MainActor.run {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 80),

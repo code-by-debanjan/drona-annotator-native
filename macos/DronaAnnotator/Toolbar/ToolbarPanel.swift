@@ -151,6 +151,7 @@ final class ToolbarPanel: NSPanel {
             _ = model.layout
             _ = model.isCollapsed
             _ = model.exportMessage
+            _ = model.eraserEnabled
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 self?.resizeToFit()
