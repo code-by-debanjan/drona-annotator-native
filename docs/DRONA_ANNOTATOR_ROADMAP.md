@@ -2600,7 +2600,7 @@ The file also has `open` of an unknown display (nothing happens), `commit`/`undo
 
 **ID:** `WBD-2` · **Module:** WBD · **Size:** W: M / M: M · **Builds on:** Scenarios 3, 4, 23, 31, 32, 33, 34
 
-**Status (2026-10-13):** product-owner addition after the earlier scope freeze; the freeze now closes after this scenario (section 8). Windows is built from this text; macOS is deferred. This section was written **before** the implementation.
+**Status:** product-owner addition after the earlier scope freeze; the freeze now closes after this scenario (section 8). Windows is built; macOS implementation is in progress and its acceptance gates remain open.
 
 **Goal:** While a whiteboard is shown (Scenario 34), the user can add pictures to it (PNG, JPEG, BMP, GIF, TIFF, ICO and SVG files), then **select, move and resize** them, so the board can hold a picture to explain or annotate (Spec 3.17, rules `C-IMG-1` to `C-IMG-6`). Pictures are board objects only; they are never added to the screen layer.
 
@@ -2701,7 +2701,7 @@ The file also has `open` of an unknown display (nothing happens), `commit`/`undo
 
 #### macOS (Swift)
 
-**Status:** deferred, no Mac code exists.
+**Status:** in progress. The board image model, editing, asynchronous loaders, SVG safety scan, rendering, toolbar/Settings controls and screenshot integration are implemented and covered by local tests. On this Mac, 39 Core tests passed and the 134-test app suite had two skips and no failures; an unsigned universal Release build contains both architectures. Tests verify decoded assets remain available through undo/redo and are released when no longer referenced; whole-process memory recovery is not measured. Unclipped SVG moves reuse their rendered contents; clipping, resizing and backing-scale changes redraw as needed. The test host logged AppIntents service connection errors. Shared token and Windows contract checks passed, but the Windows parity hash remains stale and was not updated without Windows verification. The SVG scan conservatively rejects some valid CSS and other SVG constructs; native SVG decoding has not been verified on macOS 14. For extreme aspect ratios macOS permits a side larger than 8000 DIP to retain the required 24-DIP minimum, unlike the current Windows limit. Heavy-SVG responsiveness and the physical acceptance checks below remain unverified. These results do not close this scenario or the release gate.
 
 **Touches:** same Core files; `DronaAnnotator/Overlay` (picture layers and a selection layer), `DronaAnnotator/Settings` (Whiteboard section), `DronaAnnotator/Toolbar`, `ExportService`.
 

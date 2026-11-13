@@ -1,6 +1,7 @@
 import AppKit
 import DronaCore
 import Observation
+import UniformTypeIdentifiers
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var trayController: TrayController?
     private var drawingBackground: DrawingBackgroundService?
     private var whiteboard: WhiteboardController?
+    private var boardImageService: BoardImageService?
     private var colorDialog: NativeColorDialogCoordinator?
     private var singleInstance: SingleInstance?
     private var isPrimaryInstance = false
@@ -167,6 +169,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             model.onEraserModeChanged = { [weak overlays] mode in overlays?.setEraserMode(mode) }
             model.onCancelPixelErase = { [weak overlays] in overlays?.cancelPixelErase() ?? false }
+            model.onCancelImageGesture = { [weak overlays] in overlays?.cancelImageGesture() ?? false }
+            model.onImageEditingChanged = { [weak overlays] enabled in overlays?.setImageEditing(enabled) }
+            overlays.onInputSuspended = { [weak model] in model?.setImageEditing(false) }
+            boardImageService = BoardImageService(
+                board: board,
+                display: { [weak displays] id in displays?.displays.first { $0.id == id } },
+                onAdded: { [weak model, weak overlays] id, imageID in
+                    model?.setImageEditing(true)
+                    overlays?.selectBoardImage(imageID, displayID: id)
+                },
+                report: { [weak model] message in model?.showStatus(message) }
+            )
+            model.onOpenAddImage = { [weak self] in self?.presentBoardImagePicker() }
             model.onPreferencesChanged = { [weak model, weak settings] changed in
                 guard let model, let settings else { return }
                 settings.update { model.savePreferences(to: &$0, changed: changed) }
@@ -277,8 +292,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let fallback = model?.frozen == true && canRetryCapture ? " Using the frozen screen instead." : ""
                 model?.showStatus("Live background isn't available on this display. Drawing still works.\(fallback)")
             }
-            board.onChanged = { [weak board, weak overlays, weak background, weak settings] in
+            var previousBoardID: String?
+            board.onChanged = { [weak board, weak overlays, weak background, weak settings, weak model] in
                 guard let board else { return }
+                if !board.isVisible || previousBoardID != board.displayID { model?.setImageEditing(false) }
+                previousBoardID = board.displayID
                 overlays?.setWhiteboard(displayID: board.displayID, visible: board.isVisible, color: board.color)
                 background?.reconcile()
                 if let settings, settings.current.boardColor != board.color {
@@ -317,6 +335,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsModel.availableDisplays = connectedDisplays
             settingsModel.onChooseBoardColor = chooseBoardColor
             let settingsWindow = SettingsWindowController(model: settingsModel, toolbar: panel)
+            settingsModel.onAddImage = { [weak settingsWindow, weak model] in
+                settingsWindow?.window?.close()
+                model?.addImage()
+            }
             settingsModel.onBoardOpened = { [weak settingsWindow, weak settingsModel, weak board,
                                              weak displays, weak panel, weak model] id in
                 guard let screen = displays?.screen(for: id), let panel else {
@@ -366,6 +388,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func presentBoardImagePicker() {
+        guard whiteboard?.isVisible == true, let overlays = overlayManager, let service = boardImageService else {
+            toolbarModel?.showStatus("Couldn't add the image: no whiteboard is visible.")
+            return
+        }
+        let front = NSWorkspace.shared.frontmostApplication
+        let previousApplication = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
+        let previousWindow = NSApp.keyWindow
+        let overlayToken = overlays.suspendInput()
+        let hotkeyToken = hotkeys?.suspend()
+        defer {
+            overlays.resumeInput(overlayToken)
+            if let hotkeyToken { hotkeys?.resume(hotkeyToken) }
+            if let previousWindow, previousWindow.isVisible {
+                previousWindow.makeKeyAndOrderFront(nil)
+            } else if NSApp.isActive, let previousApplication, !previousApplication.isTerminated,
+                      !previousApplication.activate(options: []) {
+                NSLog("Could not restore the previous application after choosing images")
+            }
+        }
+        if let hotkeys, !hotkeys.isSafelySuspended {
+            toolbarModel?.showStatus("Couldn't add the image: shortcuts could not be suspended.")
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.title = "Add images to the whiteboard"
+        panel.allowedContentTypes = [.png, .jpeg, .bmp, .gif, .tiff, .ico, .svg]
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 3)
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK else { return }
+        let urls = panel.urls
+        Task { await service.add(urls) }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         terminating = true
         singleInstance?.stop()
@@ -374,6 +434,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         colorDialog = nil
         drawingBackground?.end()
         drawingBackground = nil
+        boardImageService = nil
         whiteboard = nil
         if let settingsShortcutMonitor { NSEvent.removeMonitor(settingsShortcutMonitor) }
         settingsShortcutMonitor = nil

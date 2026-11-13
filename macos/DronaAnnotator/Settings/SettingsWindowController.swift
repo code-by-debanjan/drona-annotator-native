@@ -28,6 +28,7 @@ final class SettingsViewModel {
     var availableDisplays: () -> [DisplayInfo] = { [] }
     var onBoardOpened: ((String) -> Void)?
     var onChooseBoardColor: (() -> Void)?
+    var onAddImage: (() -> Void)?
     private(set) var boardDisplays: [DisplayInfo] = []
     var selectedBoardDisplayID = ""
     private(set) var boardMessage = ""
@@ -335,6 +336,8 @@ private struct SettingsView: View {
                         Button("Close board") { model.whiteboard?.close() }
                     }
                 }
+                Button("Add image...") { model.onAddImage?() }
+                    .disabled(model.whiteboard?.isVisible != true || model.onAddImage == nil)
                 if !model.boardMessage.isEmpty { Text(model.boardMessage).foregroundStyle(.red) }
                 HStack {
                     Text("Board color")

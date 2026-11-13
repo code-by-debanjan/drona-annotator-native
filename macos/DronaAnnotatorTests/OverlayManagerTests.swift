@@ -4,6 +4,23 @@ import DronaCore
 import XCTest
 
 final class OverlayManagerTests: XCTestCase {
+    @MainActor
+    func testApplicationActivationCancelsImageGesturesOnEveryPanel() throws {
+        let source = FakeDisplays()
+        source.displays = [display("A"), display("B")]
+        let factory = PanelFactory()
+        let notifications = NotificationCenter()
+        let manager = OverlayManager(displays: source,
+                                     frameForDisplay: { _ in NSRect(x: 0, y: 0, width: 100, height: 100) },
+                                     makePanel: { factory.make($0, $1) }, spaces: notifications)
+        defer { manager.stop() }
+        let first = try XCTUnwrap(factory.byID["A"]?.first)
+        let second = try XCTUnwrap(factory.byID["B"]?.first)
+        notifications.post(name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        XCTAssertEqual(first.imageGestureCancellations, 1)
+        XCTAssertEqual(second.imageGestureCancellations, 1)
+    }
+
     func testWhiteboardMovesBetweenPanelsAndExcludesCaptureTarget() async throws {
         try await MainActor.run {
             let source = FakeDisplays()
@@ -512,12 +529,16 @@ private final class FakePanel: ManagedOverlay {
     var closes = 0
     var tool: DrawingTool = .arrow
     var boardColor: String?
+    var imageGestureCancellations = 0
     init(frame: NSRect) { self.frame = frame }
     func updateFrame(_ frame: NSRect) { self.frame = frame }
     func setDrawingEnabled(_ enabled: Bool) { drawing = enabled }
     func setDrawingSettings(tool: DrawingTool, style: Style) { self.tool = tool }
     func setEraserMode(_ mode: EraserMode) {}
     func cancelPixelErase() -> Bool { false }
+    func setImageEditing(_ enabled: Bool) {}
+    func selectBoardImage(_ id: UUID) {}
+    func cancelImageGesture() -> Bool { imageGestureCancellations += 1; return false }
     func setBackgroundPending(_ pending: Bool) {}
     func setFrozenBackground(_ capture: CapturedImage?) {}
     func setLiveBackground(_ frame: LiveFrame?) {}

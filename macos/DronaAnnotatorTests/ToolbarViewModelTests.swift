@@ -6,6 +6,172 @@ import Observation
 import XCTest
 
 final class ToolbarViewModelTests: XCTestCase {
+    @MainActor
+    func testBoardImageLoadingToCanvasEditingAndUndo() async throws {
+        let mode = ModeController(effects: FakeModeEffects())
+        let board = WhiteboardController(mode: mode, connectedDisplays: { ["A"] })
+        let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(), mode: mode,
+                                     onSelectionChanged: { _, _ in }, onQuit: {})
+        model.whiteboard = board
+        let boardCanvas = AnnotationCanvasView(store: board.store, history: board.history, displayID: "A")
+        let screenCanvas = AnnotationCanvasView(store: DisplayCanvasStore(), history: UndoCoordinator(), displayID: "A")
+        let panel = OverlayPanel(frame: NSRect(x: 0, y: 0, width: 1000, height: 800),
+                                 canvas: screenCanvas, boardCanvas: boardCanvas)
+        defer { panel.close() }
+        board.onChanged = { panel.setWhiteboard(color: board.isVisible ? board.color : nil) }
+        model.onImageEditingChanged = { panel.setImageEditing($0) }
+        model.onCancelImageGesture = { panel.cancelImageGesture() }
+        let display = DisplayInfo(id: "A", name: "Board", bounds: Rect2(x: 0, y: 0, width: 1000, height: 800),
+                                  scale: 1, isPrimary: true)
+        let service = BoardImageService(board: board, display: { _ in display }, onAdded: { _, id in
+            model.setImageEditing(true)
+            panel.selectBoardImage(id)
+        }, report: { XCTFail($0) })
+        XCTAssertTrue(board.open(displayID: "A"))
+        panel.setDrawingEnabled(true)
+        let fixture = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "arrow-1x", withExtension: "png"))
+        await service.add([fixture])
+        guard case .image(let initial) = board.store.shapes(for: "A").first else {
+            XCTFail("Expected image")
+            return
+        }
+        XCTAssertTrue(model.imageEditing)
+        let center = NSPoint(x: initial.bounds.x + initial.bounds.width / 2,
+                             y: initial.bounds.y + initial.bounds.height / 2)
+        boardCanvas.begin(at: center)
+        boardCanvas.end(at: NSPoint(x: center.x + 20, y: center.y + 15))
+        guard case .image(let moved) = board.store.shapes(for: "A").first else {
+            XCTFail("Expected image")
+            return
+        }
+        XCTAssertEqual(moved.bounds.x, initial.bounds.x + 20)
+        XCTAssertEqual(moved.bounds.y, initial.bounds.y + 15)
+        model.undo()
+        XCTAssertEqual(board.store.shapes(for: "A"), [.image(initial)])
+        model.undo()
+        XCTAssertTrue(board.store.shapes(for: "A").isEmpty)
+    }
+
+    @MainActor
+    func testBoardImageServicePlacementLimitsUndoAndSelection() async throws {
+        let mode = ModeController(effects: FakeModeEffects())
+        let board = WhiteboardController(mode: mode, connectedDisplays: { ["A"] })
+        let display = DisplayInfo(id: "A", name: "Board", bounds: Rect2(x: 0, y: 0, width: 1000, height: 800),
+                                  scale: 2, isPrimary: true)
+        let bitmapContext = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+                                                     bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let bitmap = try XCTUnwrap(bitmapContext.makeImage())
+        var selected: [UUID] = []
+        var messages: [String] = []
+        let service = BoardImageService(board: board, display: { $0 == "A" ? display : nil },
+                                        onAdded: { _, id in selected.append(id) },
+                                        report: { messages.append($0) },
+                                        load: { url in
+            let asset = ImageAsset(fileName: url.lastPathComponent, kind: .raster, data: Data([1]), width: 100, height: 50)
+            return BoardImageService.Loaded(asset: asset, content: .raster(bitmap))
+        })
+        let files = [URL(fileURLWithPath: "/one.png"), URL(fileURLWithPath: "/two.png")]
+        await service.add(files)
+        XCTAssertTrue(board.store.shapes(for: "A").isEmpty)
+        XCTAssertTrue(messages.last?.contains("no whiteboard") == true)
+        XCTAssertTrue(board.open(displayID: "A"))
+        await service.add(files)
+        let shapes = board.store.shapes(for: "A")
+        guard case .image(let first) = shapes.first, case .image(let second) = shapes.last else {
+            XCTFail("Expected added images")
+            return
+        }
+        XCTAssertEqual(first.bounds, Rect2(x: 450, y: 375, width: 100, height: 50))
+        XCTAssertEqual(second.bounds, Rect2(x: 474, y: 399, width: 100, height: 50))
+        XCTAssertEqual(selected, [first.id, second.id])
+        board.history.undo(displayID: "A")
+        XCTAssertEqual(board.store.shapes(for: "A"), [.image(first)])
+        board.history.redo(displayID: "A")
+        for _ in 0..<18 {
+            board.store.add(.image(BoardImage(asset: first.asset, bounds: first.bounds)), to: "A")
+        }
+        await service.add([files[0]])
+        XCTAssertEqual(board.store.shapes(for: "A").count, 20)
+        XCTAssertTrue(messages.last?.contains("20 images") == true)
+    }
+
+    @MainActor
+    func testBoardImageLoadIsDiscardedWhenBoardCloses() async throws {
+        let mode = ModeController(effects: FakeModeEffects())
+        let board = WhiteboardController(mode: mode, connectedDisplays: { ["A"] })
+        let display = DisplayInfo(id: "A", name: "Board", bounds: Rect2(x: 0, y: 0, width: 100, height: 100),
+                                  scale: 1, isPrimary: true)
+        let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+                                               bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let bitmap = try XCTUnwrap(context.makeImage())
+        var message = ""
+        let service = BoardImageService(board: board, display: { _ in display },
+                                        onAdded: { _, _ in XCTFail("Added to a closed board") },
+                                        report: { message = $0 }, load: { _ in
+            board.close()
+            return BoardImageService.Loaded(asset: ImageAsset(fileName: "test.png", kind: .raster,
+                                                              data: Data([1]), width: 1, height: 1),
+                                            content: .raster(bitmap))
+        })
+        XCTAssertTrue(board.open(displayID: "A"))
+        await service.add([URL(fileURLWithPath: "/test.png")])
+        XCTAssertTrue(board.store.shapes(for: "A").isEmpty)
+        XCTAssertTrue(message.contains("no longer visible"))
+    }
+
+    @MainActor
+    func testBoardImageLoadIsDiscardedAfterBoardReopensOrReturnsFromClickThrough() async throws {
+        let display = DisplayInfo(id: "A", name: "Board", bounds: Rect2(x: 0, y: 0, width: 100, height: 100),
+                                  scale: 1, isPrimary: true)
+        let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+                                               bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let bitmap = try XCTUnwrap(context.makeImage())
+        for hideInClickThrough in [false, true] {
+            let mode = ModeController(effects: FakeModeEffects())
+            let board = WhiteboardController(mode: mode, connectedDisplays: { ["A"] })
+            var message = ""
+            let service = BoardImageService(board: board, display: { _ in display },
+                                            onAdded: { _, _ in XCTFail("Added after hiding") },
+                                            report: { message = $0 }, load: { _ in
+                if hideInClickThrough {
+                    mode.handle(.toggleClickThrough)
+                    mode.handle(.toggleClickThrough)
+                } else {
+                    board.close()
+                    XCTAssertTrue(board.open(displayID: "A"))
+                }
+                return BoardImageService.Loaded(asset: ImageAsset(fileName: "test.png", kind: .raster,
+                                                                  data: Data([1]), width: 1, height: 1),
+                                                content: .raster(bitmap))
+            })
+            XCTAssertTrue(board.open(displayID: "A"))
+            await service.add([URL(fileURLWithPath: "/test.png")])
+            XCTAssertTrue(board.store.shapes(for: "A").isEmpty)
+            XCTAssertTrue(message.contains("no longer visible"))
+        }
+    }
+
+    @MainActor
+    func testImageEditingTurnsOffForDrawingSelections() {
+        let mode = ModeController(effects: FakeModeEffects())
+        let board = WhiteboardController(mode: mode, connectedDisplays: { ["A"] })
+        let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(), mode: mode,
+                                     onSelectionChanged: { _, _ in }, onQuit: {})
+        model.whiteboard = board
+        model.setImageEditing(true)
+        XCTAssertFalse(model.imageEditing)
+        XCTAssertTrue(board.open(displayID: "A"))
+        model.setImageEditing(true)
+        model.selectTool(.arrow)
+        XCTAssertFalse(model.imageEditing)
+        model.setImageEditing(true)
+        model.selectColor(0)
+        XCTAssertFalse(model.imageEditing)
+    }
+
     func testLivePreferencePreservesFreezeAndDisablesFreezeShortcuts() async {
         await MainActor.run {
             let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),

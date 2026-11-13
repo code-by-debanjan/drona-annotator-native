@@ -4,6 +4,29 @@ import Observation
 import XCTest
 
 final class HistoryTests: XCTestCase {
+    func testReplacementUndoRedoPreservesOrderAndOtherDisplays() async {
+        await MainActor.run {
+            let store = DisplayCanvasStore()
+            let history = UndoCoordinator()
+            let first = shape()
+            let before = shape()
+            let last = shape()
+            let other = shape()
+            let after = before.addingErasedSegments([
+                ErasedSegment(start: Vec2(x: 0, y: 0), end: Vec2(x: 1, y: 1), radius: 2)
+            ])
+            store.restore([first, before, last], for: "A")
+            store.restore([other], for: "B")
+            store.replace(after, in: "A")
+            history.record(applied: ReplaceShapeCommand(store: store, displayID: "A", before: before, after: after))
+            history.undo()
+            XCTAssertEqual(store.shapes(for: "A"), [first, before, last])
+            history.redo()
+            XCTAssertEqual(store.shapes(for: "A"), [first, after, last])
+            XCTAssertEqual(store.shapes(for: "B"), [other])
+        }
+    }
+
     func testEraseCommandsRestoreOrderAndPixelGestures() async {
         await MainActor.run {
             let store = DisplayCanvasStore()

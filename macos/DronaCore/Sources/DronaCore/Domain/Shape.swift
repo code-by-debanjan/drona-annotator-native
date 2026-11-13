@@ -24,6 +24,7 @@ public indirect enum Shape: Codable, Equatable, Sendable {
     case ellipse(id: UUID, style: Style, bounds: Rect2)
     case pen(id: UUID, style: Style, points: [Vec2])
     case text(id: UUID, style: Style, position: Vec2, text: String)
+    case image(BoardImage)
     case erased(original: Shape, segments: [ErasedSegment])
 
     public var id: UUID {
@@ -33,6 +34,8 @@ public indirect enum Shape: Codable, Equatable, Sendable {
             return id
         case .erased(let original, _):
             return original.id
+        case .image(let image):
+            return image.id
         }
     }
 
@@ -43,6 +46,8 @@ public indirect enum Shape: Codable, Equatable, Sendable {
             return style
         case .erased(let original, _):
             return original.style
+        case .image:
+            return Style.make(color: Swatches.all[0], opacity: 1, weight: 1, fontSize: 14)
         }
     }
 

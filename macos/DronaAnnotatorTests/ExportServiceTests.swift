@@ -5,6 +5,129 @@ import ImageIO
 import XCTest
 
 final class ExportServiceTests: XCTestCase {
+    @MainActor
+    func testSVGImageAppearsInBoardCompositionAtDisplayScale() throws {
+        let data = Data(#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>"#.utf8)
+        let svg = try XCTUnwrap(NSImage(data: data))
+        let asset = ImageAsset(fileName: "red.svg", kind: .svg, data: data, width: 10, height: 10)
+        BoardImageCache.shared.insert(asset, content: .svg(svg))
+        let shape = Shape.image(BoardImage(asset: asset, bounds: Rect2(x: 20, y: 10, width: 40, height: 40)))
+        let background = try context(width: 256, height: 160)
+        background.setFillColor(NSColor.white.cgColor)
+        background.fill(CGRect(x: 0, y: 0, width: 256, height: 160))
+        let capture = CapturedImage(image: try XCTUnwrap(background.makeImage()), scale: 2)
+        let output = try LayerExportCompositor().compose(capture, shapes: [shape])
+        let bitmap = try context(width: 256, height: 160)
+        bitmap.draw(output, in: CGRect(x: 0, y: 0, width: 256, height: 160))
+        let bytes = try XCTUnwrap(bitmap.data).assumingMemoryBound(to: UInt8.self)
+        var red = 0
+        for pixel in 0..<(256 * 160) where bytes[pixel * 4] > 200 && bytes[pixel * 4 + 1] < 30 {
+            red += 1
+        }
+        XCTAssertGreaterThan(red, 6000)
+    }
+
+    @MainActor
+    func testBoardImagesExportWithCorrectTopAndBottomOrientation() throws {
+        let source = try context(width: 10, height: 10)
+        source.setFillColor(NSColor.blue.cgColor)
+        source.fill(CGRect(x: 0, y: 0, width: 10, height: 5))
+        source.setFillColor(NSColor.red.cgColor)
+        source.fill(CGRect(x: 0, y: 5, width: 10, height: 5))
+        let raster = ImageAsset(fileName: "test.png", kind: .raster, data: Data([1]), width: 10, height: 10)
+        BoardImageCache.shared.insert(raster, content: .raster(try XCTUnwrap(source.makeImage())))
+        let data = Data(#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="5" fill="red"/><rect y="5" width="10" height="5" fill="blue"/></svg>"#.utf8)
+        let svg = ImageAsset(fileName: "test.svg", kind: .svg, data: data, width: 10, height: 10)
+        BoardImageCache.shared.insert(svg, content: .svg(try XCTUnwrap(NSImage(data: data))))
+        let shapes: [Shape] = [
+            .image(BoardImage(asset: raster, bounds: Rect2(x: 10, y: 10, width: 40, height: 40))),
+            .image(BoardImage(asset: svg, bounds: Rect2(x: 70, y: 10, width: 40, height: 40)))
+        ]
+        let background = try context(width: 256, height: 160)
+        background.setFillColor(NSColor.white.cgColor)
+        background.fill(CGRect(x: 0, y: 0, width: 256, height: 160))
+        let output = try LayerExportCompositor().compose(
+            CapturedImage(image: try XCTUnwrap(background.makeImage()), scale: 2), shapes: shapes
+        )
+        let bitmap = NSBitmapImageRep(cgImage: output)
+        for x in [60, 180] {
+            let top = try XCTUnwrap(bitmap.colorAt(x: x, y: 130)?.usingColorSpace(.deviceRGB))
+            let bottom = try XCTUnwrap(bitmap.colorAt(x: x, y: 80)?.usingColorSpace(.deviceRGB))
+            XCTAssertGreaterThan(top.redComponent, 0.9, "top at \(x)")
+            XCTAssertLessThan(top.blueComponent, 0.1, "top at \(x)")
+            XCTAssertGreaterThan(bottom.blueComponent, 0.9, "bottom at \(x)")
+            XCTAssertLessThan(bottom.redComponent, 0.1, "bottom at \(x)")
+        }
+        let cropped: [Shape] = [
+            .image(BoardImage(asset: raster, bounds: Rect2(x: 10, y: -20, width: 40, height: 40))),
+            .image(BoardImage(asset: svg, bounds: Rect2(x: 70, y: -20, width: 40, height: 40)))
+        ]
+        let croppedOutput = try LayerExportCompositor().compose(
+            CapturedImage(image: try XCTUnwrap(background.makeImage()), scale: 2), shapes: cropped
+        )
+        let croppedBitmap = NSBitmapImageRep(cgImage: croppedOutput)
+        for x in [60, 180] {
+            let visible = try XCTUnwrap(croppedBitmap.colorAt(x: x, y: 140)?.usingColorSpace(.deviceRGB))
+            XCTAssertGreaterThan(visible.blueComponent, 0.9, "cropped at \(x)")
+            XCTAssertLessThan(visible.redComponent, 0.1, "cropped at \(x)")
+        }
+        for shape in cropped {
+            let layer = ShapeLayerFactory.makeContainer(shape, bounds: CGRect(x: 0, y: 0, width: 128, height: 80), scale: 2)
+            XCTAssertEqual(layer.sublayers?.first?.frame.height, 20)
+        }
+    }
+
+    @MainActor
+    func testBoardImagesExportCorrectlyWhenClippedOnEveryEdge() throws {
+        let source = try context(width: 10, height: 10)
+        for (color, rect) in [
+            (NSColor.red, CGRect(x: 0, y: 5, width: 5, height: 5)),
+            (NSColor.green, CGRect(x: 5, y: 5, width: 5, height: 5)),
+            (NSColor.blue, CGRect(x: 0, y: 0, width: 5, height: 5)),
+            (NSColor.yellow, CGRect(x: 5, y: 0, width: 5, height: 5))
+        ] {
+            source.setFillColor(color.cgColor)
+            source.fill(rect)
+        }
+        let raster = ImageAsset(fileName: "test.png", kind: .raster, data: Data([1]), width: 10, height: 10)
+        BoardImageCache.shared.insert(raster, content: .raster(try XCTUnwrap(source.makeImage())))
+        let data = Data(##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="5" height="5" fill="#ff0000"/><rect x="5" width="5" height="5" fill="#00ff00"/><rect y="5" width="5" height="5" fill="#0000ff"/><rect x="5" y="5" width="5" height="5" fill="#ffff00"/></svg>"##.utf8)
+        let svg = ImageAsset(fileName: "test.svg", kind: .svg, data: data, width: 10, height: 10)
+        BoardImageCache.shared.insert(svg, content: .svg(try XCTUnwrap(NSImage(data: data))))
+        let background = try context(width: 256, height: 160)
+        background.setFillColor(NSColor.white.cgColor)
+        background.fill(CGRect(x: 0, y: 0, width: 256, height: 160))
+        let capture = CapturedImage(image: try XCTUnwrap(background.makeImage()), scale: 2)
+        let rectangles = [
+            Rect2(x: -20, y: 10, width: 40, height: 40),
+            Rect2(x: 108, y: 10, width: 40, height: 40),
+            Rect2(x: 10, y: -20, width: 40, height: 40),
+            Rect2(x: 70, y: 60, width: 40, height: 40)
+        ]
+        let samples = [
+            (10, 130, 130, 110), (10, 90, 130, 70),
+            (236, 130, 100, 110), (236, 90, 100, 70),
+            (30, 150, 90, 70), (70, 150, 130, 70),
+            (150, 10, 90, 90), (190, 10, 130, 90)
+        ]
+        for asset in [raster, svg] {
+            let shapes = rectangles.map { Shape.image(BoardImage(asset: asset, bounds: $0)) }
+            let output = try LayerExportCompositor().compose(capture, shapes: shapes)
+            let bitmap = NSBitmapImageRep(cgImage: output)
+            let reference = Shape.image(BoardImage(asset: asset, bounds: Rect2(x: 40, y: 20, width: 40, height: 40)))
+            let referenceBitmap = NSBitmapImageRep(cgImage: try LayerExportCompositor().compose(capture, shapes: [reference]))
+            for (x, y, referenceX, referenceY) in samples {
+                let color = try XCTUnwrap(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                let expected = try XCTUnwrap(referenceBitmap.colorAt(x: referenceX, y: referenceY)?.usingColorSpace(.sRGB))
+                let components = [expected.redComponent, expected.greenComponent, expected.blueComponent]
+                XCTAssertGreaterThan((components.max() ?? 0) - (components.min() ?? 0), 0.5)
+                XCTAssertEqual(color.redComponent, expected.redComponent, accuracy: 0.05, "\(asset.kind) at \(x),\(y)")
+                XCTAssertEqual(color.greenComponent, expected.greenComponent, accuracy: 0.05, "\(asset.kind) at \(x),\(y)")
+                XCTAssertEqual(color.blueComponent, expected.blueComponent, accuracy: 0.05, "\(asset.kind) at \(x),\(y)")
+            }
+        }
+    }
+
     // contract: C-WB-6
     @MainActor
     func testBoardExportSkipsCaptureAndIncludesColorAndMarks() async throws {

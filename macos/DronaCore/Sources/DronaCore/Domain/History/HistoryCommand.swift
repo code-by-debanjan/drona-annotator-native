@@ -64,6 +64,26 @@ public final class ErasePixelsCommand: HistoryCommand {
 }
 
 @MainActor
+public final class ReplaceShapeCommand: HistoryCommand {
+    private let store: DisplayCanvasStore
+    private let displayID: String
+    private let before: Shape
+    private let after: Shape
+
+    public init(store: DisplayCanvasStore, displayID: String, before: Shape, after: Shape) {
+        precondition(before.id == after.id, "Replacement must retain the shape identity")
+        self.store = store
+        self.displayID = displayID
+        self.before = before
+        self.after = after
+    }
+
+    public var displayIDs: Set<String> { [displayID] }
+    public func apply() { store.replace(after, in: displayID) }
+    public func revert() { store.replace(before, in: displayID) }
+}
+
+@MainActor
 public final class ClearAllCommand: HistoryCommand {
     private let store: DisplayCanvasStore
     private var snapshot: [String: [Shape]]?

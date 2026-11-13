@@ -15,10 +15,12 @@ final class OverlayManager: NSObject {
     private var eraserMode: EraserMode = .shape
     private var boardDisplayID: String?
     private var boardVisible = false
+    private var imageEditing = false
     private var boardColor = "#FFFFFF"
     private var style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
     var orderOtherWindows: (() -> Void)?
     var onReconciled: (() -> Void)?
+    var onInputSuspended: (() -> Void)?
     var captureDisplays: [DisplayInfo] {
         displays.displays.filter { panels[$0.id] != nil && $0.id != boardDisplayID }
     }
@@ -57,6 +59,7 @@ final class OverlayManager: NSObject {
     func suspendInput() -> UUID {
         let token = UUID()
         inputSuspensions.insert(token)
+        onInputSuspended?()
         updateInput()
         return token
     }
@@ -111,7 +114,28 @@ final class OverlayManager: NSObject {
         boardColor = color
         for (id, panel) in panels {
             panel.setWhiteboard(color: visible && id == displayID ? color : nil)
+            panel.setImageEditing(imageEditing && visible && id == displayID)
         }
+    }
+
+    func setImageEditing(_ enabled: Bool) {
+        imageEditing = enabled
+        for (id, panel) in panels {
+            panel.setImageEditing(enabled && boardVisible && id == boardDisplayID)
+        }
+    }
+
+    func selectBoardImage(_ id: UUID, displayID: String) {
+        panels[displayID]?.selectBoardImage(id)
+    }
+
+    @discardableResult
+    func cancelImageGesture() -> Bool {
+        var cancelled = false
+        for panel in panels.values {
+            if panel.cancelImageGesture() { cancelled = true }
+        }
+        return cancelled
     }
 
     @objc private func spaceChanged() {
@@ -119,6 +143,7 @@ final class OverlayManager: NSObject {
     }
 
     @objc private func applicationActivated() {
+        _ = cancelImageGesture()
         orderAll()
     }
 
@@ -149,6 +174,7 @@ final class OverlayManager: NSObject {
             panel.setDrawingSettings(tool: tool, style: style)
             panel.setEraserMode(eraserMode)
             panel.setWhiteboard(color: boardVisible && display.id == boardDisplayID ? boardColor : nil)
+            panel.setImageEditing(imageEditing && boardVisible && display.id == boardDisplayID)
             panel.setDrawingEnabled(drawingEnabled && inputSuspensions.isEmpty)
         }
         orderAll()

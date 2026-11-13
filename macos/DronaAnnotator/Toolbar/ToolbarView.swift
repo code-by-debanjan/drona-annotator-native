@@ -109,6 +109,17 @@ struct ToolbarView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Board color")
                 .help("Board color")
+                actionButton("Add image", "photo.badge.plus", nil, action: model.addImage)
+                Button { model.setImageEditing(!model.imageEditing) } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .frame(width: 32, height: 32)
+                        .background(model.imageEditing ? Color(nsColor: Tokens.color("accent.soft")) : .clear,
+                                    in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Move and resize images")
+                .accessibilityValue(model.imageEditing ? "On" : "Off")
+                .help("Move and resize images")
             }
             if model.onExportScreenshot == nil {
                 unavailableButton("Save screenshot", "camera", nil)

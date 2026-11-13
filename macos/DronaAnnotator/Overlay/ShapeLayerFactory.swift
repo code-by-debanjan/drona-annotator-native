@@ -1,7 +1,9 @@
 import AppKit
 import CoreText
 import DronaCore
+import ObjectiveC
 
+@MainActor
 enum ShapeLayerFactory {
     static func makeContainer(_ shape: Shape, bounds: CGRect, scale: CGFloat) -> CALayer {
         let style = shape.style
@@ -74,6 +76,25 @@ enum ShapeLayerFactory {
             textLayer.string = text
             textLayer.isWrapped = false
             container.addSublayer(textLayer)
+        case .image(let image):
+            guard let content = BoardImageCache.shared.content(for: image.asset) else {
+                NSLog("Decoded board image is unavailable for rendering")
+                break
+            }
+            let imageLayer: CALayer
+            switch content {
+            case .raster(let bitmap):
+                let layer = CALayer()
+                layer.contents = bitmap
+                layer.contentsGravity = .resize
+                layer.setAffineTransform(CGAffineTransform(scaleX: 1, y: -1))
+                imageLayer = layer
+            case .svg(let svg):
+                imageLayer = SVGBoardImageLayer(image: svg)
+            }
+            imageLayer.contentsScale = scale
+            updateImageLayer(imageLayer, image: image, boardBounds: bounds)
+            container.addSublayer(imageLayer)
         case .erased:
             preconditionFailure("Unexpected nested erased shape")
         }
@@ -91,6 +112,30 @@ enum ShapeLayerFactory {
             container.mask = mask
         }
         return container
+    }
+
+    static func updateImageLayer(_ layer: CALayer, image: BoardImage, boardBounds: CGRect) {
+        let imageRect = cgRect(image.bounds)
+        let visible = imageRect.intersection(boardBounds)
+        guard !visible.isNull, !visible.isEmpty else {
+            layer.isHidden = true
+            return
+        }
+        layer.isHidden = false
+        layer.frame = visible
+        if let svg = layer as? SVGBoardImageLayer {
+            let rect = CGRect(x: imageRect.minX - visible.minX, y: imageRect.minY - visible.minY,
+                              width: imageRect.width, height: imageRect.height)
+            if svg.imageRect != rect {
+                svg.imageRect = rect
+                svg.setNeedsDisplay()
+            }
+            svg.displayIfNeeded()
+        } else {
+            layer.contentsRect = CGRect(x: (visible.minX - imageRect.minX) / imageRect.width,
+                                        y: (imageRect.maxY - visible.maxY) / imageRect.height,
+                                        width: visible.width / imageRect.width, height: visible.height / imageRect.height)
+        }
     }
 
     static func eraserPath(_ segment: ErasedSegment) -> CGPath {
@@ -148,6 +193,10 @@ enum ShapeLayerFactory {
 
     static func intersectsRemainingInk(_ shape: Shape, path: CGPath, bounds: CGRect,
                                        tolerance: CGFloat = 0) -> Bool {
+        if case .image(let image) = shape.original {
+            let rect = cgRect(image.bounds).insetBy(dx: -tolerance, dy: -tolerance)
+            return CGPath(rect: rect, transform: nil).intersects(path)
+        }
         guard inkBounds(shape).insetBy(dx: -tolerance, dy: -tolerance)
             .intersects(path.boundingBoxOfPath) else { return false }
         var candidate = path
@@ -209,6 +258,8 @@ enum ShapeLayerFactory {
             let font = NSFont.systemFont(ofSize: style.fontSize)
             let size = (text as NSString).size(withAttributes: [.font: font])
             rect = CGRect(x: position.x, y: position.y, width: ceil(size.width) + 2, height: ceil(size.height) + 2)
+        case .image(let image):
+            rect = cgRect(image.bounds)
         case .erased:
             preconditionFailure("Unexpected nested erased shape")
         }
@@ -243,5 +294,67 @@ enum ShapeLayerFactory {
 
     private static func cgRect(_ rect: Rect2) -> CGRect {
         CGRect(x: rect.x, y: rect.y, width: rect.width, height: rect.height)
+    }
+}
+
+@MainActor
+final class BoardImageCache {
+    enum Content {
+        case raster(CGImage)
+        case svg(NSImage)
+    }
+
+    private final class Entry {
+        let content: Content
+
+        init(content: Content) {
+            self.content = content
+        }
+    }
+
+    static let shared = BoardImageCache()
+    private init() {}
+
+    func insert(_ asset: ImageAsset, content: Content) {
+        // Tie the decoded image to the asset's lifetime, including references held by history.
+        objc_setAssociatedObject(asset, Unmanaged.passUnretained(self).toOpaque(),
+                                 Entry(content: content), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+
+    func content(for asset: ImageAsset) -> Content? {
+        (objc_getAssociatedObject(asset, Unmanaged.passUnretained(self).toOpaque()) as? Entry)?.content
+    }
+}
+
+@MainActor
+private final class SVGBoardImageLayer: CALayer {
+    private let image: NSImage
+    var imageRect = CGRect.zero
+
+    init(image: NSImage) {
+        self.image = image
+        super.init()
+        needsDisplayOnBoundsChange = true
+    }
+
+    override init(layer: Any) {
+        guard let layer = layer as? SVGBoardImageLayer else {
+            preconditionFailure("Cannot copy an unrelated layer as an SVG layer")
+        }
+        image = layer.image
+        imageRect = layer.imageRect
+        super.init(layer: layer)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("SVGBoardImageLayer requires an image")
+    }
+
+    override func draw(in context: CGContext) {
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        image.draw(in: imageRect, from: .zero, operation: .sourceOver, fraction: 1,
+                   respectFlipped: true, hints: nil)
+        NSGraphicsContext.restoreGraphicsState()
     }
 }

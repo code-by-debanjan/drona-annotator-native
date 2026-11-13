@@ -4,6 +4,208 @@ import DronaCore
 import XCTest
 
 final class AnnotationCanvasViewTests: XCTestCase {
+    @MainActor
+    func testMovingAnUnclippedSVGReusesItsRenderedContents() throws {
+        let data = Data(#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="red"/></svg>"#.utf8)
+        let asset = ImageAsset(fileName: "test.svg", kind: .svg, data: data, width: 100, height: 100)
+        let imageContent = CountingSVGImage(size: NSSize(width: 100, height: 100))
+        BoardImageCache.shared.insert(asset, content: .svg(imageContent))
+        let image = BoardImage(asset: asset, bounds: Rect2(x: 20, y: 20, width: 100, height: 100))
+        let bounds = CGRect(x: 0, y: 0, width: 500, height: 400)
+        let container = ShapeLayerFactory.makeContainer(.image(image), bounds: bounds, scale: 2)
+        let layer = try XCTUnwrap(container.sublayers?.first)
+        XCTAssertEqual(imageContent.drawCount, 1)
+        let moved = image.replacingBounds(Rect2(x: 60, y: 80, width: 100, height: 100))
+        ShapeLayerFactory.updateImageLayer(layer, image: moved, boardBounds: bounds)
+        XCTAssertEqual(imageContent.drawCount, 1)
+        let clipped = image.replacingBounds(Rect2(x: -20, y: 80, width: 100, height: 100))
+        ShapeLayerFactory.updateImageLayer(layer, image: clipped, boardBounds: bounds)
+        XCTAssertEqual(imageContent.drawCount, 2)
+        let moreClipped = image.replacingBounds(Rect2(x: -40, y: 80, width: 100, height: 100))
+        ShapeLayerFactory.updateImageLayer(layer, image: moreClipped, boardBounds: bounds)
+        XCTAssertEqual(imageContent.drawCount, 3)
+        let resized = image.replacingBounds(Rect2(x: 60, y: 80, width: 150, height: 150))
+        ShapeLayerFactory.updateImageLayer(layer, image: resized, boardBounds: bounds)
+        XCTAssertEqual(imageContent.drawCount, 4)
+        let clippedRight = image.replacingBounds(Rect2(x: 450, y: 80, width: 100, height: 100))
+        ShapeLayerFactory.updateImageLayer(layer, image: clippedRight, boardBounds: bounds)
+        XCTAssertEqual(imageContent.drawCount, 5)
+        let moreClippedRight = image.replacingBounds(Rect2(x: 470, y: 80, width: 100, height: 100))
+        ShapeLayerFactory.updateImageLayer(layer, image: moreClippedRight, boardBounds: bounds)
+        XCTAssertEqual(imageContent.drawCount, 6)
+    }
+
+    @MainActor
+    func testSVGRedrawsWhenBackingScaleChanges() throws {
+        let data = Data(#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"/>"#.utf8)
+        let asset = ImageAsset(fileName: "test.svg", kind: .svg, data: data, width: 100, height: 100)
+        let imageContent = CountingSVGImage(size: NSSize(width: 100, height: 100))
+        BoardImageCache.shared.insert(asset, content: .svg(imageContent))
+        let image = BoardImage(asset: asset, bounds: Rect2(x: 10, y: 10, width: 100, height: 100))
+        let store = DisplayCanvasStore()
+        store.add(.image(image), to: "A")
+        let canvas = AnnotationCanvasView(store: store, history: UndoCoordinator(), displayID: "A")
+        let window = TestBackingScaleWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 200),
+                                            styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = canvas
+        canvas.layout()
+        let layer = try XCTUnwrap(canvas.committedRoot.sublayers?.first?.sublayers?.first)
+        let before = imageContent.drawCount
+        XCTAssertGreaterThan(before, 0)
+        window.testScale = 2
+        canvas.viewDidChangeBackingProperties()
+        XCTAssertEqual(layer.contentsScale, 2)
+        XCTAssertEqual(imageContent.drawCount, before + 1)
+        canvas.viewDidChangeBackingProperties()
+        XCTAssertEqual(imageContent.drawCount, before + 1)
+    }
+
+    private final class CountingSVGImage: NSImage {
+        var drawCount = 0
+
+        override func draw(in dstRect: NSRect, from srcRect: NSRect, operation: NSCompositingOperation,
+                           fraction: CGFloat, respectFlipped: Bool, hints: [NSImageRep.HintKey: Any]? = nil) {
+            drawCount += 1
+        }
+    }
+
+    private final class TestBackingScaleWindow: NSWindow {
+        var testScale: CGFloat = 1
+        override var backingScaleFactor: CGFloat { testScale }
+    }
+
+    @MainActor
+    func testDecodedImageIsReleasedWithItsAssetWithoutAnotherCacheAccess() {
+        var asset: ImageAsset? = ImageAsset(fileName: "test.svg", kind: .svg, data: Data([1]), width: 1, height: 1)
+        weak var weakAsset = asset
+        weak var weakImage: NSImage?
+        autoreleasepool {
+            let image = NSImage(size: NSSize(width: 1, height: 1))
+            weakImage = image
+            BoardImageCache.shared.insert(asset!, content: .svg(image))
+        }
+        XCTAssertNotNil(weakImage)
+        asset = nil
+        XCTAssertNil(weakAsset)
+        XCTAssertNil(weakImage)
+    }
+
+    @MainActor
+    func testDecodedImageSurvivesUndoAndIsReleasedWhenRedoIsDiscarded() {
+        let store = DisplayCanvasStore()
+        let history = UndoCoordinator()
+        weak var weakImage: NSImage?
+        autoreleasepool {
+            let asset = ImageAsset(fileName: "test.svg", kind: .svg, data: Data([1]), width: 1, height: 1)
+            let image = NSImage(size: NSSize(width: 1, height: 1))
+            weakImage = image
+            BoardImageCache.shared.insert(asset, content: .svg(image))
+            let shape = Shape.image(BoardImage(asset: asset, bounds: Rect2(x: 0, y: 0, width: 10, height: 10)))
+            history.execute(CommitShapeCommand(store: store, displayID: "A", shape: shape))
+        }
+        history.undo()
+        XCTAssertNotNil(weakImage)
+        autoreleasepool {
+            history.redo()
+            guard case .image(let image) = store.shapes(for: "A").first else {
+                XCTFail("Expected image after redo")
+                return
+            }
+            XCTAssertNotNil(BoardImageCache.shared.content(for: image.asset))
+            history.undo()
+        }
+        let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
+        let mark = Shape.arrow(id: UUID(), style: style, start: Vec2(x: 0, y: 0), end: Vec2(x: 1, y: 1))
+        history.execute(CommitShapeCommand(store: store, displayID: "A", shape: mark))
+        XCTAssertNil(weakImage)
+    }
+
+    @MainActor
+    func testBoardImageMoveResizeUndoAndInterruptedGesture() throws {
+        let store = DisplayCanvasStore()
+        let history = UndoCoordinator()
+        let asset = ImageAsset(fileName: "test.png", kind: .raster, data: Data([1]), width: 100, height: 100)
+        let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+                                               bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        BoardImageCache.shared.insert(asset, content: .raster(try XCTUnwrap(context.makeImage())))
+        let image = BoardImage(asset: asset, bounds: Rect2(x: 50, y: 40, width: 100, height: 100))
+        store.add(.image(image), to: "A")
+        let canvas = AnnotationCanvasView(store: store, history: history, displayID: "A")
+        canvas.frame = NSRect(x: 0, y: 0, width: 400, height: 300)
+        canvas.imageEditing = true
+        canvas.begin(at: NSPoint(x: 80, y: 80))
+        canvas.update(to: NSPoint(x: 100, y: 95))
+        guard case .image(let preview) = store.shapes(for: "A").first else {
+            XCTFail("Expected image")
+            return
+        }
+        XCTAssertEqual(preview.bounds, Rect2(x: 70, y: 55, width: 100, height: 100))
+        canvas.end(at: NSPoint(x: 100, y: 95))
+        history.undo()
+        XCTAssertEqual(store.shapes(for: "A"), [.image(image)])
+        history.redo()
+        canvas.begin(at: NSPoint(x: 170, y: 155))
+        canvas.update(to: NSPoint(x: 220, y: 205))
+        canvas.imageEditing = false
+        XCTAssertEqual(store.shapes(for: "A"), [.image(preview)])
+        history.undo()
+        XCTAssertEqual(store.shapes(for: "A"), [.image(image)])
+        XCTAssertFalse(history.canUndo)
+        canvas.imageEditing = true
+        canvas.begin(at: NSPoint(x: 300, y: 250))
+        canvas.end(at: NSPoint(x: 330, y: 260))
+        XCTAssertEqual(store.shapes(for: "A"), [.image(image)])
+        XCTAssertFalse(history.canUndo)
+        let screenCanvas = AnnotationCanvasView(store: DisplayCanvasStore(), history: UndoCoordinator(), displayID: "A")
+        let panel = OverlayPanel(frame: NSRect(x: 0, y: 0, width: 400, height: 300),
+                                 canvas: screenCanvas, boardCanvas: canvas)
+        defer { panel.close() }
+        panel.setWhiteboard(color: "#FFFFFF")
+        panel.setDrawingEnabled(true)
+        canvas.begin(at: NSPoint(x: 80, y: 80))
+        canvas.update(to: NSPoint(x: 100, y: 95))
+        XCTAssertNotEqual(store.shapes(for: "A"), [.image(image)])
+        panel.setDrawingEnabled(false)
+        XCTAssertEqual(store.shapes(for: "A"), [.image(image)])
+        XCTAssertFalse(history.canUndo)
+    }
+
+    @MainActor
+    func testBoardImageDrawsAtBoundsAndEraserModesDiffer() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8,
+                                               bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(NSColor.red.cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        let asset = ImageAsset(fileName: "red.png", kind: .raster, data: Data([1]), width: 4, height: 4)
+        BoardImageCache.shared.insert(asset, content: .raster(try XCTUnwrap(context.makeImage())))
+        let image = BoardImage(asset: asset, bounds: Rect2(x: 30, y: 20, width: 40, height: 40))
+        let shape = Shape.image(image)
+        let drawn = try pixels(shape)
+        XCTAssertEqual(alpha(drawn, x: 50, y: 40), 255)
+        XCTAssertEqual(alpha(drawn, x: 10, y: 10), 0)
+        let store = DisplayCanvasStore()
+        let history = UndoCoordinator()
+        let canvas = AnnotationCanvasView(store: store, history: history, displayID: "A")
+        canvas.frame = NSRect(x: 0, y: 0, width: 128, height: 80)
+        store.add(shape, to: "A")
+        canvas.currentTool = .eraser
+        canvas.eraserMode = .pixel
+        canvas.begin(at: NSPoint(x: 50, y: 40))
+        canvas.end(at: NSPoint(x: 50, y: 40))
+        XCTAssertEqual(store.shapes(for: "A"), [shape])
+        XCTAssertFalse(history.canUndo)
+        canvas.eraserMode = .shape
+        canvas.begin(at: NSPoint(x: 50, y: 40))
+        canvas.end(at: NSPoint(x: 50, y: 40))
+        XCTAssertTrue(store.shapes(for: "A").isEmpty)
+        history.undo()
+        XCTAssertEqual(store.shapes(for: "A"), [shape])
+    }
+
     func testLiveDragDoesNotRebuildCommittedLayersAndReleasePositionIsStored() async throws {
         let (store, history, canvas, before) = await MainActor.run {
             let store = DisplayCanvasStore()

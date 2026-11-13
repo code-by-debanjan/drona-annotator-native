@@ -8,6 +8,9 @@ protocol ManagedOverlay: AnyObject {
     func setDrawingSettings(tool: DrawingTool, style: Style)
     func setEraserMode(_ mode: EraserMode)
     func cancelPixelErase() -> Bool
+    func setImageEditing(_ enabled: Bool)
+    func selectBoardImage(_ id: UUID)
+    func cancelImageGesture() -> Bool
     func setBackgroundPending(_ pending: Bool)
     func setFrozenBackground(_ capture: CapturedImage?)
     func setLiveBackground(_ frame: LiveFrame?)
@@ -135,6 +138,9 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
     }
 
     func setEraserMode(_ mode: EraserMode) { canvas.eraserMode = mode; boardCanvas?.eraserMode = mode }
+    func setImageEditing(_ enabled: Bool) { boardCanvas?.imageEditing = enabled }
+    func selectBoardImage(_ id: UUID) { boardCanvas?.selectImage(id) }
+    func cancelImageGesture() -> Bool { boardCanvas?.cancelImageGesture() ?? false }
     func cancelPixelErase() -> Bool {
         let screen = canvas.cancelPixelErase()
         let board = boardCanvas?.cancelPixelErase() ?? false

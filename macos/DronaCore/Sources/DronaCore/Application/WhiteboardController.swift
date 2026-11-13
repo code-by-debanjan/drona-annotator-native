@@ -7,6 +7,7 @@ public final class WhiteboardController {
     public let store: DisplayCanvasStore
     public let history: UndoCoordinator
     public private(set) var displayID: String?
+    public private(set) var presentationGeneration: UInt64 = 0
     public private(set) var color: String
     public var onChanged: (() -> Void)?
     public var onRemovedDisplay: (() -> Void)?
@@ -23,6 +24,9 @@ public final class WhiteboardController {
         self.history.setPerDisplay(true)
         mode.onModeChanged = { [weak self] next in
             guard let self else { return }
+            if self.displayID != nil && next != .drawing {
+                self.presentationGeneration &+= 1
+            }
             if next == .background || next == .quickDrawing {
                 self.displayID = nil
             }
@@ -33,6 +37,7 @@ public final class WhiteboardController {
     @discardableResult
     public func open(displayID: String) -> Bool {
         guard connectedDisplays().contains(displayID) else { return false }
+        presentationGeneration &+= 1
         self.displayID = displayID
         onChanged?()
         switch mode.current {
@@ -45,6 +50,7 @@ public final class WhiteboardController {
 
     public func close() {
         guard displayID != nil else { return }
+        presentationGeneration &+= 1
         displayID = nil
         onChanged?()
     }

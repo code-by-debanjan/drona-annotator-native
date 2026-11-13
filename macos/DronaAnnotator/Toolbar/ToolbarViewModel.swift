@@ -32,6 +32,9 @@ final class ToolbarViewModel {
     var onFocusToolbar: (() -> Void)?
     var onOpenColorDialog: ((Int) -> Void)?
     var onOpenBoardColorDialog: (() -> Void)?
+    var onOpenAddImage: (() -> Void)?
+    var onImageEditingChanged: ((Bool) -> Void)?
+    var onCancelImageGesture: (() -> Bool)?
     var whiteboard: WhiteboardController?
     var onEraserEnabledChanged: ((Bool) -> Void)?
     var onEraserModeChanged: ((EraserMode) -> Void)?
@@ -54,6 +57,7 @@ final class ToolbarViewModel {
     private(set) var eraserEnabled = false
     private(set) var eraserMode: EraserMode = .shape
     private(set) var historyMessage = ""
+    private(set) var imageEditing = false
     private var keyboardFocused = false
     var panelOnLeft = false
 
@@ -101,6 +105,7 @@ final class ToolbarViewModel {
 
     func selectTool(_ value: DrawingTool) {
         guard value != .eraser || eraserEnabled else { return }
+        setImageEditing(false)
         tool = value
         onSelectionChanged(tool, style)
         onPreferencesChanged?(.tool)
@@ -108,6 +113,7 @@ final class ToolbarViewModel {
 
     func selectColor(_ index: Int) {
         precondition(Swatches.all.indices.contains(index), "Invalid swatch index")
+        setImageEditing(false)
         colorIndex = index
         onSelectionChanged(tool, style)
         onPreferencesChanged?(.color)
@@ -118,6 +124,7 @@ final class ToolbarViewModel {
             NSLog("Invalid custom annotation color")
             return
         }
+        setImageEditing(false)
         customColor = normalized
         colorIndex = 8
         onSelectionChanged(tool, style)
@@ -142,6 +149,22 @@ final class ToolbarViewModel {
 
     func setToolbarDisplayID(_ id: String?) { toolbarDisplayID = id }
 
+    func setImageEditing(_ enabled: Bool) {
+        guard !enabled || boardVisible else {
+            showStatus("Open a whiteboard to edit images.")
+            return
+        }
+        guard imageEditing != enabled else { return }
+        imageEditing = enabled
+        onImageEditingChanged?(enabled)
+    }
+
+    func addImage() {
+        guard boardVisible else { showStatus("Open a whiteboard to add images."); return }
+        guard let onOpenAddImage else { showStatus("Adding images is unavailable."); return }
+        onOpenAddImage()
+    }
+
     func setPerDisplayUndo(_ enabled: Bool) {
         guard history.perDisplay != enabled else { return }
         _ = onCancelPixelErase?()
@@ -157,6 +180,7 @@ final class ToolbarViewModel {
 
     private func undo(displayID: String?) {
         _ = onCancelPixelErase?()
+        _ = onCancelImageGesture?()
         if let board = whiteboard, board.isVisible, let id = board.displayID {
             board.history.undo(displayID: id)
             return
@@ -167,6 +191,7 @@ final class ToolbarViewModel {
 
     private func redo(displayID: String?) {
         _ = onCancelPixelErase?()
+        _ = onCancelImageGesture?()
         if let board = whiteboard, board.isVisible, let id = board.displayID {
             board.history.redo(displayID: id)
             return
@@ -177,6 +202,7 @@ final class ToolbarViewModel {
 
     private func clear(displayID: String?) {
         _ = onCancelPixelErase?()
+        _ = onCancelImageGesture?()
         if let board = whiteboard, board.isVisible, let id = board.displayID {
             guard !board.store.shapes(for: id).isEmpty else { return }
             board.history.execute(ClearDisplayCommand(store: board.store, displayID: id))

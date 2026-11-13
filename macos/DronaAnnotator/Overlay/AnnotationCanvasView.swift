@@ -24,6 +24,10 @@ final class AnnotationCanvasView: NSView {
     private var liveFrame: LiveFrame?
     let committedRoot = CALayer()
     let liveRoot = CALayer()
+    private let imageSelectionRoot = CALayer()
+    private let imageOutline = CAShapeLayer()
+    private let imageHandles = CAShapeLayer()
+    private let imageEditor = ImageEditController()
     let cursorIndicator = CursorIndicatorLayer()
     private let eraserCursor = CAShapeLayer()
     private var layers: [UUID: (shape: Shape, layer: CALayer)] = [:]
@@ -40,6 +44,14 @@ final class AnnotationCanvasView: NSView {
     private var indicatorEnabled = false
     private(set) var committedLayerAdditionCount = 0
     var acceptsPointerEvents = true
+    var imageEditing = false {
+        didSet {
+            guard oldValue != imageEditing else { return }
+            cancel()
+            if !imageEditing { imageEditor.clear() }
+            updateImageSelection()
+        }
+    }
     var currentTool: DrawingTool = .arrow {
         didSet {
             if oldValue != currentTool { cancel() }
@@ -65,6 +77,16 @@ final class AnnotationCanvasView: NSView {
         layer?.addSublayer(frozenRoot)
         layer?.addSublayer(committedRoot)
         layer?.addSublayer(liveRoot)
+        imageSelectionRoot.isGeometryFlipped = true
+        imageOutline.fillColor = nil
+        imageOutline.strokeColor = NSColor.controlAccentColor.cgColor
+        imageOutline.lineWidth = 2
+        imageHandles.fillColor = NSColor.white.cgColor
+        imageHandles.strokeColor = NSColor.controlAccentColor.cgColor
+        imageHandles.lineWidth = 1
+        imageSelectionRoot.addSublayer(imageOutline)
+        imageSelectionRoot.addSublayer(imageHandles)
+        layer?.addSublayer(imageSelectionRoot)
         layer?.addSublayer(cursorIndicator)
         eraserCursor.path = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: 20, height: 20), transform: nil)
         eraserCursor.bounds = CGRect(x: 0, y: 0, width: 20, height: 20)
@@ -94,6 +116,14 @@ final class AnnotationCanvasView: NSView {
             frozenRoot.frame = bounds
             committedRoot.frame = bounds
             liveRoot.frame = bounds
+            imageSelectionRoot.frame = bounds
+            imageOutline.frame = bounds
+            imageHandles.frame = bounds
+            for entry in layers.values {
+                if case .image(let image) = entry.shape, let imageLayer = entry.layer.sublayers?.first {
+                    ShapeLayerFactory.updateImageLayer(imageLayer, image: image, boardBounds: committedRoot.bounds)
+                }
+            }
         }
     }
 
@@ -101,7 +131,16 @@ final class AnnotationCanvasView: NSView {
         super.viewDidChangeBackingProperties()
         let scale = window?.backingScaleFactor ?? 1
         for entry in layers.values {
-            entry.layer.sublayers?.forEach { $0.contentsScale = scale }
+            entry.layer.sublayers?.forEach {
+                let changed = $0.contentsScale != scale
+                $0.contentsScale = scale
+                if changed, case .image(let image) = entry.shape, image.asset.kind == .svg {
+                    $0.setNeedsDisplay()
+                }
+            }
+            if case .image(let image) = entry.shape, let imageLayer = entry.layer.sublayers?.first {
+                ShapeLayerFactory.updateImageLayer(imageLayer, image: image, boardBounds: committedRoot.bounds)
+            }
         }
         liveRoot.sublayers?.forEach { $0.sublayers?.forEach { $0.contentsScale = scale } }
         cursorIndicator.updateScale(scale)
@@ -132,6 +171,9 @@ final class AnnotationCanvasView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
+        if imageEditor.isDragging && NSEvent.pressedMouseButtons & 1 == 0 {
+            cancel()
+        }
         updatePointer(at: convert(event.locationInWindow, from: nil))
     }
 
@@ -159,6 +201,11 @@ final class AnnotationCanvasView: NSView {
 
     func begin(at point: NSPoint) {
         textEntry?.finish(commit: true)
+        if imageEditing {
+            _ = imageEditor.pointerDown(images: boardImages(), point: Vec2(x: point.x, y: point.y))
+            updateImageSelection()
+            return
+        }
         if currentTool == .eraser {
             let start = Vec2(x: point.x, y: point.y)
             eraseGesture = EraseGesture(mode: eraserMode, previous: start)
@@ -175,6 +222,14 @@ final class AnnotationCanvasView: NSView {
     }
 
     func update(to point: NSPoint) {
+        if imageEditing {
+            guard bounds.width > 0, bounds.height > 0,
+                  let preview = imageEditor.pointerMove(Vec2(x: point.x, y: point.y),
+                                                        boardWidth: bounds.width, boardHeight: bounds.height) else { return }
+            store.replace(.image(preview), in: displayID)
+            sync(store.shapes(for: displayID))
+            return
+        }
         if let gesture = eraseGesture {
             let end = Vec2(x: point.x, y: point.y)
             if end != gesture.previous { erase(from: gesture.previous, to: end) }
@@ -195,6 +250,18 @@ final class AnnotationCanvasView: NSView {
     }
 
     func end(at point: NSPoint) {
+        if imageEditing {
+            guard bounds.width > 0, bounds.height > 0,
+                  let change = imageEditor.pointerUp(Vec2(x: point.x, y: point.y),
+                                                      boardWidth: bounds.width, boardHeight: bounds.height) else { return }
+            store.replace(.image(change.after), in: displayID)
+            if change.before != change.after {
+                history.record(applied: ReplaceShapeCommand(store: store, displayID: displayID,
+                                                           before: .image(change.before), after: .image(change.after)))
+            }
+            sync(store.shapes(for: displayID))
+            return
+        }
         if let gesture = eraseGesture {
             if gesture.mode == .pixel { update(to: point) }
             guard let finished = eraseGesture else { return }
@@ -216,6 +283,10 @@ final class AnnotationCanvasView: NSView {
     }
 
     func cancel() {
+        if let original = imageEditor.cancel(), store.shapes(for: displayID).contains(where: { $0.id == original.id }) {
+            store.replace(.image(original), in: displayID)
+            sync(store.shapes(for: displayID))
+        }
         if let gesture = eraseGesture {
             eraseGesture = nil
             for original in gesture.before.values { store.replace(original, in: displayID) }
@@ -223,6 +294,19 @@ final class AnnotationCanvasView: NSView {
         inProgress = nil
         textEntry?.finish(commit: false)
         withoutAnimation { liveRoot.sublayers?.forEach { $0.removeFromSuperlayer() } }
+    }
+
+    @discardableResult
+    func cancelImageGesture() -> Bool {
+        guard imageEditor.isDragging else { return false }
+        cancel()
+        return true
+    }
+
+    func selectImage(_ id: UUID) {
+        cancel()
+        imageEditor.select(id)
+        updateImageSelection()
     }
 
     @discardableResult
@@ -325,6 +409,7 @@ final class AnnotationCanvasView: NSView {
             }
         } else {
             for shape in shapes {
+                if case .image = shape.original { continue }
                 guard ShapeLayerFactory.intersectsRemainingInk(shape, path: path, bounds: bounds) else { continue }
                 if gesture.before[shape.id] == nil { gesture.before[shape.id] = shape }
                 store.replace(shape.addingErasedSegments([segment]), in: displayID)
@@ -380,8 +465,14 @@ final class AnnotationCanvasView: NSView {
             }
             for (index, shape) in shapes.enumerated() {
                 if let existing = layers[shape.id], existing.shape != shape {
-                    existing.layer.removeFromSuperlayer()
-                    layers.removeValue(forKey: shape.id)
+                    if case .image(let before) = existing.shape, case .image(let after) = shape,
+                       before.asset === after.asset, let imageLayer = existing.layer.sublayers?.first {
+                        ShapeLayerFactory.updateImageLayer(imageLayer, image: after, boardBounds: committedRoot.bounds)
+                        layers[shape.id] = (shape, existing.layer)
+                    } else {
+                        existing.layer.removeFromSuperlayer()
+                        layers.removeValue(forKey: shape.id)
+                    }
                 }
                 if layers[shape.id] == nil {
                     let node = ShapeLayerFactory.makeContainer(shape, bounds: committedRoot.bounds,
@@ -391,7 +482,35 @@ final class AnnotationCanvasView: NSView {
                     committedLayerAdditionCount += 1
                 }
             }
+            updateImageSelection()
         }
+    }
+
+    private func boardImages() -> [BoardImage] {
+        store.shapes(for: displayID).compactMap {
+            if case .image(let image) = $0 { return image }
+            return nil
+        }
+    }
+
+    private func updateImageSelection() {
+        let selected = boardImages().first { $0.id == imageEditor.selectedID }
+        if selected == nil, !imageEditor.isDragging { imageEditor.clear() }
+        guard imageEditing, let rect = selected?.bounds else {
+            imageOutline.path = nil
+            imageHandles.path = nil
+            return
+        }
+        let bounds = CGRect(x: rect.x, y: rect.y, width: rect.width, height: rect.height)
+        imageOutline.path = CGPath(rect: bounds, transform: nil)
+        let handles = CGMutablePath()
+        let half = ImageGeometry.handleSize / 2
+        for point in [CGPoint(x: bounds.minX, y: bounds.minY), CGPoint(x: bounds.maxX, y: bounds.minY),
+                      CGPoint(x: bounds.minX, y: bounds.maxY), CGPoint(x: bounds.maxX, y: bounds.maxY)] {
+            handles.addRect(CGRect(x: point.x - half, y: point.y - half,
+                                   width: ImageGeometry.handleSize, height: ImageGeometry.handleSize))
+        }
+        imageHandles.path = handles
     }
 
     private func withoutAnimation(_ changes: () -> Void) {
