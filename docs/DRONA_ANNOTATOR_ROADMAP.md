@@ -53,7 +53,7 @@ S: 1 to 3 days. M: 4 to 7 days. L: 1 to 2 weeks. XL: 2+ weeks. Planning guesses,
 
 ### 1.4 Working agreements
 
-- **One scenario = one branch = one pull request per platform.** Name branches `win-<id>` and `mac-<id>` (for example `win-ovl-1-overlay-per-display`).
+- **macOS:** use the single `mac-implementation` branch for all scenarios and identify each scenario in its commit message. Windows keeps its existing scenario-branch convention.
 - **Follow the numbered steps in order** and commit after each step so a failed step is easy to undo.
 - **Write the tests named in the plan before or with the code.**
 - **Code samples are sketches.** They show the shape of the solution and the traps to avoid. Verify API names against the SDK and library versions you pin.
