@@ -1,12 +1,13 @@
 # Drona Annotator (Native, Windows)
 
-Always-on-top desktop annotation overlay. This repository currently targets **Windows only** (C# + WPF); macOS development is deferred (see [the roadmap](docs/DRONA_ANNOTATOR_ROADMAP.md), Phase 0).
+Always-on-top desktop annotation overlay. The Windows app uses C# + WPF. A macOS project foundation is being prepared for the Phase 0 feasibility spike; it is not yet a functional annotator (see [the roadmap](docs/DRONA_ANNOTATOR_ROADMAP.md)).
 
 - [Technical specification](docs/DRONA_ANNOTATOR_TECH_SPEC.md) - behavior contract and architecture
-- [Roadmap](docs/DRONA_ANNOTATOR_ROADMAP.md) - the 28-scenario build plan
+- [Roadmap](docs/DRONA_ANNOTATOR_ROADMAP.md) - the 36-scenario build plan
 - [Design specification](docs/DRONA_ANNOTATOR_DESIGN.md) - UI design
 - `shared/` - the parity kit (test vectors, schemas, design tokens) read by the app's own tests
 - `windows/` - the Windows app (C# + WPF)
+- `macos/` - the macOS project foundation (Swift + AppKit)
 - `docs/` - decisions, parity tracking, QA records
 
 ## Background and Quick Annotate
@@ -86,4 +87,13 @@ Requires the .NET SDK specified in [windows/global.json](windows/global.json). R
 dotnet build windows\DronaAnnotator.Windows.slnx -c Release
 dotnet run --project windows\src\Drona.Wpf\Drona.Wpf.csproj -c Release
 dotnet test windows\DronaAnnotator.Windows.slnx -c Release
+```
+
+## macOS foundation
+
+The macOS 14+ project is an AppKit accessory app with a Foundation-only Swift package and local diagnostic logging. The overlay, status item, capture, and drawing features are not implemented yet. macOS remains `pending` in the parity kit until its shared contract tests are implemented and verified.
+
+```bash
+swift test --package-path macos/DronaCore
+xcodebuild -project macos/DronaAnnotator.xcodeproj -scheme DronaAnnotator -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build test
 ```
