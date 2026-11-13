@@ -70,7 +70,7 @@ final class AnnotationCanvasViewTests: XCTestCase {
             for scale in [1, 2] {
                 let width = 128 * scale
                 let height = 80 * scale
-                let node = ShapeLayerFactory.makeArrow(shape, bounds: CGRect(x: 0, y: 0, width: 128, height: 80),
+                let node = ShapeLayerFactory.makeContainer(shape, bounds: CGRect(x: 0, y: 0, width: 128, height: 80),
                                                        scale: CGFloat(scale))
                 let colorSpace = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
                 let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
@@ -127,7 +127,7 @@ final class AnnotationCanvasViewTests: XCTestCase {
         await MainActor.run {
             let style = Style.make(color: Swatches.all[0], opacity: 0.5, weight: 4, fontSize: 24)
             let shape = Shape.arrow(id: UUID(), style: style, start: Vec2(x: 20, y: 20), end: Vec2(x: 100, y: 55))
-            let node = ShapeLayerFactory.makeArrow(shape, bounds: CGRect(x: 0, y: 0, width: 128, height: 80), scale: 1)
+            let node = ShapeLayerFactory.makeContainer(shape, bounds: CGRect(x: 0, y: 0, width: 128, height: 80), scale: 1)
             XCTAssertEqual(node.opacity, 0.5)
             XCTAssertTrue(node.allowsGroupOpacity)
             let shaft = node.sublayers?.first as? CAShapeLayer
@@ -135,6 +135,172 @@ final class AnnotationCanvasViewTests: XCTestCase {
             XCTAssertEqual(shaft?.strokeColor?.alpha, 1)
             XCTAssertEqual(head?.fillColor?.alpha, 1)
         }
+    }
+
+    // contract: C-TOOL-2,C-TOOL-3,C-TOOL-5
+    func testOtherDragToolsCommitGeometryAndPreserveStyle() async {
+        await MainActor.run {
+            let store = DisplayCanvasStore()
+            let history = UndoCoordinator()
+            let canvas = AnnotationCanvasView(store: store, history: history, displayID: "A")
+            let original = canvas.currentStyle
+            for tool in [DrawingTool.rectangle, .ellipse, .pen] {
+                canvas.currentTool = tool
+                canvas.begin(at: NSPoint(x: 80, y: 70))
+                canvas.currentStyle = Style.make(color: Swatches.all[1], opacity: 1, weight: 8, fontSize: 24)
+                canvas.update(to: NSPoint(x: 60, y: 40))
+                canvas.end(at: NSPoint(x: 20, y: 10))
+                canvas.currentStyle = original
+            }
+            let shapes = store.shapes(for: "A")
+            XCTAssertEqual(shapes.count, 3)
+            XCTAssertTrue(shapes.allSatisfy { $0.style == original })
+            if case let .rectangle(_, _, bounds) = shapes[0] {
+                XCTAssertEqual(bounds, Rect2(x: 20, y: 10, width: 60, height: 60))
+            } else { XCTFail("Expected rectangle") }
+            if case let .ellipse(_, _, bounds) = shapes[1] {
+                XCTAssertEqual(bounds, Rect2(x: 20, y: 10, width: 60, height: 60))
+            } else { XCTFail("Expected ellipse") }
+            if case let .pen(_, _, points) = shapes[2] {
+                XCTAssertEqual(points, [Vec2(x: 80, y: 70), Vec2(x: 60, y: 40), Vec2(x: 20, y: 10)])
+            } else { XCTFail("Expected pen") }
+            history.undo()
+            XCTAssertEqual(store.shapes(for: "A").count, 2)
+        }
+    }
+
+    // contract: C-TOOL-2,C-TOOL-3
+    func testRectangleEllipsePenAndTextRenderPixels() async throws {
+        try await MainActor.run {
+            let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
+            let bounds = Rect2(x: 20, y: 15, width: 80, height: 50)
+            let rectangle = Shape.rectangle(id: UUID(), style: style, bounds: bounds)
+            let ellipse = Shape.ellipse(id: UUID(), style: style, bounds: bounds)
+            let dot = Shape.pen(id: UUID(), style: style, points: [Vec2(x: 40, y: 40)])
+            let text = Shape.text(id: UUID(), style: style, position: Vec2(x: 20, y: 20), text: "Drona")
+            let rectPixels = try pixels(rectangle)
+            XCTAssertGreaterThan(alpha(rectPixels, x: 20, y: 40), 240)
+            XCTAssertEqual(alpha(rectPixels, x: 60, y: 40), 0)
+            let ellipsePixels = try pixels(ellipse)
+            XCTAssertGreaterThan(alpha(ellipsePixels, x: 60, y: 15), 200)
+            XCTAssertEqual(alpha(ellipsePixels, x: 60, y: 40), 0)
+            XCTAssertGreaterThan(alpha(try pixels(dot), x: 40, y: 40), 200)
+            let textPixels = try pixels(text)
+            XCTAssertGreaterThan(stride(from: 3, to: textPixels.count, by: 4).filter { textPixels[$0] > 0 }.count, 20)
+        }
+    }
+
+    func testSelfOverlappingPenUsesGroupOpacity() async throws {
+        try await MainActor.run {
+            let style = Style.make(color: Swatches.all[0], opacity: 0.5, weight: 8, fontSize: 24)
+            let first = (0...44).map { Vec2(x: 20 + Double($0) * 2, y: 20 + Double($0) * 40 / 44) }
+            let middle = (1...44).map { Vec2(x: 108 - Double($0) * 2, y: 60) }
+            let last = (1...44).map { Vec2(x: 20 + Double($0) * 2, y: 60 - Double($0) * 40 / 44) }
+            let shape = Shape.pen(id: UUID(), style: style, points: first + middle + last)
+            let image = try pixels(shape)
+            let single = alpha(image, x: 40, y: 29)
+            let overlap = alpha(image, x: 64, y: 40)
+            XCTAssertTrue((120...135).contains(single), "Single stroke alpha \(single)")
+            XCTAssertLessThanOrEqual(abs(single - overlap), 2)
+        }
+    }
+
+    func testUndoAmongTwoThousandMixedShapesKeepsOtherLayers() async throws {
+        let (history, canvas, before) = await MainActor.run {
+            let store = DisplayCanvasStore()
+            let history = UndoCoordinator()
+            let canvas = AnnotationCanvasView(store: store, history: history, displayID: "A")
+            let style = canvas.currentStyle
+            let bounds = Rect2(x: 20, y: 10, width: 60, height: 40)
+            for index in 0..<2000 {
+                let shape: Shape
+                switch index % 4 {
+                case 0: shape = .rectangle(id: UUID(), style: style, bounds: bounds)
+                case 1: shape = .ellipse(id: UUID(), style: style, bounds: bounds)
+                case 2: shape = .pen(id: UUID(), style: style, points: [Vec2(x: 10, y: 10), Vec2(x: 50, y: 50)])
+                default: shape = .text(id: UUID(), style: style, position: Vec2(x: 20, y: 20), text: "A")
+                }
+                history.execute(CommitShapeCommand(store: store, displayID: "A", shape: shape))
+            }
+            return (history, canvas, 2000)
+        }
+        try await waitForLayerCount(canvas, before)
+        let original = await MainActor.run {
+            (canvas.layer?.sublayers?.first?.sublayers ?? []).dropLast().map(ObjectIdentifier.init)
+        }
+        await MainActor.run { history.undo() }
+        try await waitForLayerCount(canvas, before - 1)
+        await MainActor.run {
+            let remaining = (canvas.layer?.sublayers?.first?.sublayers ?? []).map(ObjectIdentifier.init)
+            XCTAssertEqual(original, remaining)
+            XCTAssertEqual(canvas.committedLayerAdditionCount, 2000)
+        }
+    }
+
+    func testTextCommitCancelAndFocusLoss() async throws {
+        try await MainActor.run {
+            _ = NSApplication.shared
+            let store = DisplayCanvasStore()
+            let history = UndoCoordinator()
+            let canvas = AnnotationCanvasView(store: store, history: history, displayID: "A")
+            canvas.currentTool = .text
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+                                  styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = canvas
+            var editing: [Bool] = []
+            canvas.onTextEditingChange = { editing.append($0) }
+
+            canvas.begin(at: NSPoint(x: 10, y: 12))
+            var field = try XCTUnwrap(canvas.subviews.first as? TextEntryField)
+            let editor = try XCTUnwrap(field.currentEditor())
+            editor.string = "Hello"
+            XCTAssertTrue(field.control(field, textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:))))
+            guard case let .text(_, _, position, text) = store.shapes(for: "A").first else {
+                return XCTFail("Expected committed text")
+            }
+            XCTAssertEqual(position, Vec2(x: 10, y: 12))
+            XCTAssertEqual(text, "Hello")
+            XCTAssertEqual(editing, [true, false])
+
+            canvas.begin(at: NSPoint(x: 20, y: 20))
+            field = try XCTUnwrap(canvas.subviews.first as? TextEntryField)
+            field.finish(commit: true)
+            XCTAssertEqual(store.shapes(for: "A").count, 1)
+
+            canvas.begin(at: NSPoint(x: 30, y: 30))
+            field = try XCTUnwrap(canvas.subviews.first as? TextEntryField)
+            try XCTUnwrap(field.currentEditor()).string = "discard"
+            XCTAssertTrue(field.control(field, textView: NSTextView(), doCommandBy: #selector(NSResponder.cancelOperation(_:))))
+            XCTAssertEqual(store.shapes(for: "A").count, 1)
+
+            canvas.begin(at: NSPoint(x: 40, y: 40))
+            field = try XCTUnwrap(canvas.subviews.first as? TextEntryField)
+            try XCTUnwrap(field.currentEditor()).string = "focus loss"
+            field.controlTextDidEndEditing(Notification(name: NSControl.textDidEndEditingNotification))
+            XCTAssertEqual(store.shapes(for: "A").count, 2)
+            history.undo()
+            XCTAssertEqual(store.shapes(for: "A").count, 1)
+        }
+    }
+
+    @MainActor
+    private func pixels(_ shape: Shape) throws -> [UInt8] {
+        let width = 128
+        let height = 80
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                              bytesPerRow: width * 4,
+                                              space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ShapeLayerFactory.makeContainer(shape, bounds: CGRect(x: 0, y: 0, width: width, height: height),
+                                        scale: 1).render(in: context)
+        let buffer = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        return Array(UnsafeBufferPointer(start: buffer, count: width * height * 4))
+    }
+
+    private func alpha(_ pixels: [UInt8], x: Int, y: Int) -> Int {
+        Int(pixels[(y * 128 + x) * 4 + 3])
     }
 
     private func waitForLayerCount(_ canvas: AnnotationCanvasView, _ count: Int) async throws {

@@ -15,6 +15,7 @@
 		A00000000000000000000009 = {isa = PBXBuildFile; fileRef = B00000000000000000000009; };
 		A00000000000000000000010 = {isa = PBXBuildFile; fileRef = B00000000000000000000010; };
 		A00000000000000000000011 = {isa = PBXBuildFile; fileRef = B00000000000000000000011; };
+		A00000000000000000000012 = {isa = PBXBuildFile; fileRef = B00000000000000000000012; };
 		B00000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		B00000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		B00000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RollingFileDiagnosticLog.swift; sourceTree = "<group>"; };
@@ -26,12 +27,13 @@
 		B00000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationCanvasViewTests.swift; sourceTree = "<group>"; };
 		B00000000000000000000010 = {isa = PBXFileReference; lastKnownFileType = image.png; path = Fixtures/arrow-1x.png; sourceTree = "<group>"; };
 		B00000000000000000000011 = {isa = PBXFileReference; lastKnownFileType = image.png; path = Fixtures/arrow-2x.png; sourceTree = "<group>"; };
+		B00000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextEntryField.swift; sourceTree = "<group>"; };
 		C00000000000000000000001 = {isa = PBXGroup; children = (C00000000000000000000002, C00000000000000000000005, C00000000000000000000003, C00000000000000000000004); sourceTree = "<group>"; };
 		C00000000000000000000002 = {isa = PBXGroup; path = DronaAnnotator/App; sourceTree = "<group>"; children = (B00000000000000000000001, B00000000000000000000002, B00000000000000000000003); };
 		C00000000000000000000003 = {isa = PBXGroup; path = DronaAnnotatorTests; sourceTree = "<group>"; children = (B00000000000000000000004, B00000000000000000000009, B00000000000000000000010, B00000000000000000000011); };
 		C00000000000000000000004 = {isa = PBXGroup; name = Products; sourceTree = "<group>"; children = (B00000000000000000000005, B00000000000000000000006); };
-		C00000000000000000000005 = {isa = PBXGroup; path = DronaAnnotator/Overlay; sourceTree = "<group>"; children = (B00000000000000000000007, B00000000000000000000008); };
-		D00000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000001, A00000000000000000000002, A00000000000000000000003, A00000000000000000000007, A00000000000000000000008); runOnlyForDeploymentPostprocessing = 0; };
+		C00000000000000000000005 = {isa = PBXGroup; path = DronaAnnotator/Overlay; sourceTree = "<group>"; children = (B00000000000000000000007, B00000000000000000000008, B00000000000000000000012); };
+		D00000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000001, A00000000000000000000002, A00000000000000000000003, A00000000000000000000007, A00000000000000000000008, A00000000000000000000012); runOnlyForDeploymentPostprocessing = 0; };
 		D00000000000000000000002 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000005); runOnlyForDeploymentPostprocessing = 0; };
 		D00000000000000000000003 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		D00000000000000000000004 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000004, A00000000000000000000009); runOnlyForDeploymentPostprocessing = 0; };
