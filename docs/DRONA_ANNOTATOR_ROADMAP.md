@@ -2369,6 +2369,8 @@ func capsule(_ s: ErasedSegment) -> CGPath {
 
 **Touches:** `DronaCore/.../Abstractions/ClipboardWriting.swift`, `DronaAnnotator/Platform/PasteboardService.swift`, `DronaAnnotator/Toolbar`.
 
+**Status:** partially implemented. Copy shares Save's capture/composition path and publishes PNG and TIFF with retries; local fake-clipboard tests pass. Actual paste, permission, sandbox and 4K checks remain open.
+
 **Implementation plan:**
 
 1. Same `ExportService` split.

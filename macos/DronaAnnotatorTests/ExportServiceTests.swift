@@ -5,6 +5,51 @@ import ImageIO
 import XCTest
 
 final class ExportServiceTests: XCTestCase {
+    // contract: C-EXP-3
+    @MainActor
+    func testCopyUsesComposedImageRetriesAndDoesNotWriteFile() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let background = try context(width: 256, height: 160)
+        background.setFillColor(NSColor.blue.cgColor)
+        background.fill(CGRect(x: 0, y: 0, width: 256, height: 160))
+        let capture = CapturedImage(image: try XCTUnwrap(background.makeImage()), scale: 2)
+        let display = DisplayInfo(id: "A", name: "Screen", bounds: Rect2(x: 0, y: 0, width: 128, height: 80),
+                                  scale: 2, isPrimary: true)
+        let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
+        let shape = Shape.rectangle(id: UUID(), style: style, bounds: Rect2(x: 20, y: 10, width: 60, height: 40))
+        let compositor = LayerExportCompositor()
+        let exporter = ExportService(capture: FakeCapture(capture), compositor: compositor, paths: TestPaths(directory: directory))
+        let clipboard = FakeClipboard(failures: 2)
+        try await exporter.copy(display: display, shapes: [shape], clipboard: clipboard)
+        XCTAssertEqual(clipboard.calls, 3)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+        let expected = try compositor.compose(capture, shapes: [shape])
+        let expectedContext = try context(width: 256, height: 160)
+        expectedContext.draw(expected, in: CGRect(x: 0, y: 0, width: 256, height: 160))
+        let expectedBytes = try XCTUnwrap(expectedContext.data).assumingMemoryBound(to: UInt8.self)
+        for data in [try XCTUnwrap(clipboard.png), try XCTUnwrap(clipboard.tiff)] {
+            let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+            let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            XCTAssertEqual(image.width, 256)
+            XCTAssertEqual(image.height, 160)
+            let decoded = try context(width: 256, height: 160)
+            decoded.draw(image, in: CGRect(x: 0, y: 0, width: 256, height: 160))
+            let bytes = try XCTUnwrap(decoded.data).assumingMemoryBound(to: UInt8.self)
+            XCTAssertTrue(UnsafeBufferPointer(start: bytes, count: 256 * 160 * 4)
+                .elementsEqual(UnsafeBufferPointer(start: expectedBytes, count: 256 * 160 * 4)))
+        }
+        let failing = FakeClipboard(failures: 3)
+        do {
+            try await exporter.copy(display: display, shapes: [], clipboard: failing)
+            XCTFail("Expected clipboard failure")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, ExportError.clipboardUnavailable.localizedDescription)
+        }
+        XCTAssertEqual(failing.calls, 3)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+    }
+
     @MainActor
     func testExportRevealsCapturedBackgroundThroughPixelErase() throws {
         let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 6, fontSize: 24)
@@ -161,5 +206,22 @@ private struct TestPaths: AppPathsProviding {
     func exportsDirectory() throws -> URL {
         if Thread.isMainThread { throw CocoaError(.fileWriteUnknown) }
         return directory
+    }
+
+}
+
+@MainActor
+private final class FakeClipboard: ClipboardWriting {
+    private var failures: Int
+    private(set) var calls = 0
+    private(set) var png: Data?
+    private(set) var tiff: Data?
+    init(failures: Int) { self.failures = failures }
+    func write(png: Data, tiff: Data) -> Bool {
+        calls += 1
+        if failures > 0 { failures -= 1; return false }
+        self.png = png
+        self.tiff = tiff
+        return true
     }
 }

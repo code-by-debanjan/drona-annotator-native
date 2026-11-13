@@ -95,6 +95,12 @@ final class ScreenCaptureServiceTests: XCTestCase {
             _ = try await exporter.save(display: display, shapes: [])
             XCTFail("Expected permission failure")
         } catch { XCTAssertEqual(error.localizedDescription, ScreenRecordingError.permissionDenied.localizedDescription) }
+        let clipboard = UnusedClipboard()
+        do {
+            try await exporter.copy(display: display, shapes: [], clipboard: clipboard)
+            XCTFail("Expected permission failure")
+        } catch { XCTAssertEqual(error.localizedDescription, ScreenRecordingError.permissionDenied.localizedDescription) }
+        XCTAssertFalse(clipboard.called)
         XCTAssertEqual(backend.calls, 0)
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
     }
@@ -105,6 +111,12 @@ final class ScreenCaptureServiceTests: XCTestCase {
                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         return try XCTUnwrap(context.makeImage())
     }
+}
+
+@MainActor
+private final class UnusedClipboard: ClipboardWriting {
+    var called = false
+    func write(png: Data, tiff: Data) -> Bool { called = true; return true }
 }
 
 private struct CaptureTestPaths: AppPathsProviding {

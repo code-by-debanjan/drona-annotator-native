@@ -199,12 +199,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return CGDirectDisplayID(number.uint32Value)
             }
             let exporter = ExportService(capture: capture, compositor: LayerExportCompositor(), paths: DefaultAppPaths())
-            model.onExportScreenshot = { [weak panel, weak displays, store] in
+            let captureDisplay: () throws -> DisplayInfo = { [weak panel, weak displays] in
                 guard let panel, let displays,
                       let display = displays.displays.first(where: {
                           displays.screen(for: $0.id)?.frame.contains(panel.barAnchor) == true
                       }) else { throw ScreenRecordingError.displayUnavailable }
+                return display
+            }
+            model.onExportScreenshot = { [store] in
+                let display = try captureDisplay()
                 return try await exporter.save(display: display, shapes: store.shapes(for: display.id))
+            }
+            let pasteboard = PasteboardService()
+            model.onCopyScreenshot = { [store] in
+                let display = try captureDisplay()
+                try await exporter.copy(display: display, shapes: store.shapes(for: display.id), clipboard: pasteboard)
             }
             let frozen = FrozenBackgroundService(
                 enabled: settings.current.frozenBackground,

@@ -222,6 +222,14 @@ final class ToolbarViewModelTests: XCTestCase {
         for _ in 0..<100 where model.isExporting { try await Task.sleep(nanoseconds: 10_000_000) }
         XCTAssertFalse(model.isExporting)
         XCTAssertTrue(model.exportMessage.hasPrefix("Could not save screenshot:"))
+        model.onCopyScreenshot = {}
+        model.copyScreenshot()
+        for _ in 0..<100 where model.isExporting { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertEqual(model.exportMessage, "Screenshot copied to the clipboard.")
+        model.onCopyScreenshot = { throw ExportError.clipboardUnavailable }
+        model.copyScreenshot()
+        for _ in 0..<100 where model.isExporting { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertTrue(model.exportMessage.hasPrefix("Could not copy screenshot:"))
     }
 
     func testStatusItemClickRouting() async {

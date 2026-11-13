@@ -104,6 +104,11 @@ struct ToolbarView: View {
             } else {
                 actionButton("Save screenshot", "camera", nil, disabled: model.isExporting, action: model.saveScreenshot)
             }
+            if model.onCopyScreenshot == nil {
+                unavailableButton("Copy screenshot", "doc.on.doc", nil)
+            } else {
+                actionButton("Copy screenshot", "doc.on.doc", nil, disabled: model.isExporting, action: model.copyScreenshot)
+            }
             actionButton(model.clickThrough ? "Resume drawing" : "Click through", model.clickThrough ? "eye.slash" : "eye",
                          .toggleClickThrough, action: model.toggleClickThrough)
             Button { model.toggleFrozen() } label: {

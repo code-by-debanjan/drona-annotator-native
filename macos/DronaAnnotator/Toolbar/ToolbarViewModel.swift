@@ -25,6 +25,7 @@ final class ToolbarViewModel {
     var onPreferencesChanged: ((ToolbarPreference) -> Void)?
     var onOpenSettings: (() -> Void)?
     var onExportScreenshot: (@MainActor () async throws -> URL)?
+    var onCopyScreenshot: (@MainActor () async throws -> Void)?
     var onFrozenChanged: ((Bool) -> Void)?
     var onRefreshFrozen: (() -> Void)?
     var onFocusToolbar: (() -> Void)?
@@ -213,6 +214,27 @@ final class ToolbarViewModel {
                 self?.exportMessage = "Screenshot export cancelled."
             } catch {
                 self?.exportMessage = "Could not save screenshot: \(error.localizedDescription)"
+            }
+            self?.isExporting = false
+        }
+    }
+
+    func copyScreenshot() {
+        guard !isExporting else { return }
+        guard let copy = onCopyScreenshot else {
+            exportMessage = "Screen capture is not available yet."
+            return
+        }
+        isExporting = true
+        exportMessage = "Copying screenshot..."
+        Task { [weak self] in
+            do {
+                try await copy()
+                self?.exportMessage = "Screenshot copied to the clipboard."
+            } catch is CancellationError {
+                self?.exportMessage = "Screenshot copy cancelled."
+            } catch {
+                self?.exportMessage = "Could not copy screenshot: \(error.localizedDescription)"
             }
             self?.isExporting = false
         }

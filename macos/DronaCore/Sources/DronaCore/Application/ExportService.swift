@@ -31,6 +31,11 @@ public protocol ExportCompositing {
     func compose(_ capture: CapturedImage, shapes: [Shape]) throws -> CGImage
 }
 
+@MainActor
+public protocol ClipboardWriting {
+    func write(png: Data, tiff: Data) -> Bool
+}
+
 public protocol AppPathsProviding: Sendable {
     func exportsDirectory() throws -> URL
 }
@@ -47,7 +52,7 @@ public struct DefaultAppPaths: AppPathsProviding {
 }
 
 public enum ExportError: Error, LocalizedError {
-    case invalidCapture, compositionFailed, encodingFailed, picturesUnavailable
+    case invalidCapture, compositionFailed, encodingFailed, picturesUnavailable, clipboardUnavailable
 
     public var errorDescription: String? {
         switch self {
@@ -55,6 +60,7 @@ public enum ExportError: Error, LocalizedError {
         case .compositionFailed: return "Could not compose the screenshot."
         case .encodingFailed: return "Could not encode the screenshot as PNG."
         case .picturesUnavailable: return "The Pictures folder is unavailable."
+        case .clipboardUnavailable: return "The clipboard could not accept the screenshot."
         }
     }
 }
@@ -75,16 +81,7 @@ public final class ExportService {
     }
 
     public func save(display: DisplayInfo, shapes: [Shape]) async throws -> URL {
-        try Task.checkCancellation()
-        let captured = try await capture.capture(display)
-        try Task.checkCancellation()
-        guard captured.matches(display) else { throw ExportError.invalidCapture }
-        let composed = try compositor.compose(captured, shapes: shapes)
-        guard composed.width == captured.image.width, composed.height == captured.image.height else {
-            throw ExportError.compositionFailed
-        }
-        try Task.checkCancellation()
-        let image = CapturedImage(image: composed, scale: captured.scale)
+        let image = try await compose(display: display, shapes: shapes)
         let paths = self.paths
         let date = clock()
         let name = display.name
@@ -98,15 +95,42 @@ public final class ExportService {
         }
     }
 
+    public func copy(display: DisplayInfo, shapes: [Shape], clipboard: any ClipboardWriting) async throws {
+        let image = try await compose(display: display, shapes: shapes)
+        let worker = Task.detached(priority: .userInitiated) {
+            let png = try Self.encode(image.image, type: .png)
+            let tiff = try Self.encode(image.image, type: .tiff)
+            return (png, tiff)
+        }
+        let (png, tiff) = try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
+        for attempt in 0..<3 {
+            try Task.checkCancellation()
+            if clipboard.write(png: png, tiff: tiff) { return }
+            if attempt < 2 { try await Task.sleep(nanoseconds: 150_000_000) }
+        }
+        throw ExportError.clipboardUnavailable
+    }
+
+    private func compose(display: DisplayInfo, shapes: [Shape]) async throws -> CapturedImage {
+        try Task.checkCancellation()
+        let captured = try await capture.capture(display)
+        try Task.checkCancellation()
+        guard captured.matches(display) else { throw ExportError.invalidCapture }
+        let composed = try compositor.compose(captured, shapes: shapes)
+        guard composed.width == captured.image.width, composed.height == captured.image.height else {
+            throw ExportError.compositionFailed
+        }
+        try Task.checkCancellation()
+        return CapturedImage(image: composed, scale: captured.scale)
+    }
+
     private nonisolated static func encodeAndWrite(_ image: CGImage, name: String, date: Date,
                                                     paths: any AppPathsProviding) throws -> URL {
-        try Task.checkCancellation()
-        let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else {
-            throw ExportError.encodingFailed
-        }
-        CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination) else { throw ExportError.encodingFailed }
+        let data = try encode(image, type: .png)
         try Task.checkCancellation()
         let directory = try paths.exportsDirectory()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -130,9 +154,21 @@ public final class ExportService {
                 catch { NSLog("Could not remove temporary screenshot: %@", String(describing: error)) }
             }
         }
-        try (data as Data).write(to: temporary, options: .withoutOverwriting)
+        try data.write(to: temporary, options: .withoutOverwriting)
         try Task.checkCancellation()
         try FileManager.default.moveItem(at: temporary, to: output)
         return output
+    }
+
+    private nonisolated static func encode(_ image: CGImage, type: UTType) throws -> Data {
+        try Task.checkCancellation()
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else {
+            throw ExportError.encodingFailed
+        }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else { throw ExportError.encodingFailed }
+        try Task.checkCancellation()
+        return data as Data
     }
 }
