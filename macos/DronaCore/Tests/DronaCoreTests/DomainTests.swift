@@ -1,5 +1,6 @@
 import DronaCore
 import Foundation
+import Observation
 import XCTest
 
 final class DomainTests: XCTestCase {
@@ -111,6 +112,69 @@ final class DomainTests: XCTestCase {
         XCTAssertThrowsError(try KeyCombo.parse("A+Z"))
     }
 
+    // contract: C-KEY-3
+    func testShortcutValidationAndScopesMatchSharedVectors() async throws {
+        let vectors = try load(ShortcutVectors.self, "shortcuts.json")
+        try await MainActor.run {
+            let map = ShortcutMap()
+            let reserved = try KeyCombo.parse("Cmd+Q")
+            for test in vectors.validation where test.os == "macos" {
+                let action = try XCTUnwrap(AppAction(rawValue: test.action))
+                let combo = try KeyCombo.parse(test.combo)
+                let result = ShortcutValidator.validate(action, combo: combo, map: map, isReserved: { $0 == reserved })
+                let expected: ShortcutValidationResult
+                if test.expect == "Reserved" {
+                    expected = .reserved
+                } else if test.expect == "Ok" {
+                    expected = .ok
+                } else if test.expect == "Invalid" {
+                    expected = .invalid
+                } else if test.expect.hasPrefix("Duplicate:") {
+                    let name = String(test.expect.dropFirst("Duplicate:".count))
+                    expected = .duplicate(try XCTUnwrap(AppAction(rawValue: name)))
+                } else {
+                    XCTFail("Unknown shortcut validation expectation: \(test.expect)")
+                    continue
+                }
+                XCTAssertEqual(result, expected, test.combo)
+            }
+            XCTAssertEqual(ShortcutValidator.validate(.toolPen, combo: KeyCombo(key: .a), map: map, isReserved: { _ in false }),
+                           .duplicate(.toolArrow))
+            XCTAssertEqual(ShortcutValidator.validate(.toolArrow, combo: KeyCombo(key: .a), map: map, isReserved: { _ in false }),
+                           .ok)
+            XCTAssertEqual(ShortcutValidator.validate(.toolPen, combo: KeyCombo(modifiers: ModifierKeys(rawValue: 128), key: .f1),
+                                                       map: map, isReserved: { _ in false }), .invalid)
+            for action in AppAction.allCases {
+                let expected: HotkeyScope = action == .quickAnnotate || action == .toggleClickThrough ? .always : .drawing
+                XCTAssertEqual(ShortcutScopes.scope(for: action), expected)
+            }
+            XCTAssertNil(map.get(.quickAnnotate))
+            XCTAssertNil(map.get(.toggleFrozenBackground))
+            XCTAssertNil(map.get(.refreshBackground))
+            XCTAssertEqual(try KeyCombo.parse("Cmd+F20").description, "Cmd+F20")
+        }
+    }
+
+    func testShortcutMapChangeAndReset() async {
+        let changed = expectation(description: "shortcut bindings changed")
+        await MainActor.run {
+            let map = ShortcutMap()
+            withObservationTracking {
+                _ = map.get(.toolArrow)
+            } onChange: {
+                changed.fulfill()
+            }
+            map.set(.toolArrow, combo: nil)
+            XCTAssertNil(map.get(.toolArrow))
+            map.set(.quickAnnotate, combo: KeyCombo(key: .f1))
+            XCTAssertNotNil(map.get(.quickAnnotate))
+            map.resetToDefaults()
+            XCTAssertEqual(map.bindings, DefaultShortcuts.macOS)
+            XCTAssertNil(map.get(.quickAnnotate))
+        }
+        await fulfillment(of: [changed], timeout: 1)
+    }
+
     private func load<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
         try JSONDecoder().decode(type, from: Data(contentsOf: SharedVectors.url(name)))
     }
@@ -169,6 +233,8 @@ private struct PenVectors: Decodable {
 
 private struct ShortcutVectors: Decodable {
     struct Defaults: Decodable { let macos: [String: String] }
+    struct Validation: Decodable { let os, action, combo, expect: String }
     let defaults: Defaults
+    let validation: [Validation]
     let roundTrip: [String]
 }

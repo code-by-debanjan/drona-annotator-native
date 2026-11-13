@@ -18,7 +18,10 @@ public enum KeyCode: String, Codable, CaseIterable, Sendable {
     case s = "S", t = "T", u = "U", v = "V", w = "W", x = "X", y = "Y", z = "Z"
     case digit0 = "0", digit1 = "1", digit2 = "2", digit3 = "3", digit4 = "4"
     case digit5 = "5", digit6 = "6", digit7 = "7", digit8 = "8", digit9 = "9"
-    case escape = "Esc", delete = "Delete", comma = ",", tab = "Tab", f4 = "F4", space = "Space"
+    case escape = "Esc", delete = "Delete", comma = ",", tab = "Tab", space = "Space"
+    case f1 = "F1", f2 = "F2", f3 = "F3", f4 = "F4", f5 = "F5", f6 = "F6", f7 = "F7", f8 = "F8"
+    case f9 = "F9", f10 = "F10", f11 = "F11", f12 = "F12", f13 = "F13", f14 = "F14", f15 = "F15"
+    case f16 = "F16", f17 = "F17", f18 = "F18", f19 = "F19", f20 = "F20"
 }
 
 public struct ModifierKeys: OptionSet, Codable, Hashable, Sendable {

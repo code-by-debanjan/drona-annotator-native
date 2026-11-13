@@ -15,7 +15,7 @@ public enum ModeEvent: String, Codable, CaseIterable, Sendable {
     case escape = "Escape"
 }
 
-public enum HotkeyScope: Sendable {
+public enum HotkeyScope: Equatable, Sendable {
     case always, drawing
 }
 

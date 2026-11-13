@@ -5,6 +5,14 @@ import Observation
 import XCTest
 
 final class ToolbarViewModelTests: XCTestCase {
+    func testMacReservedShortcutPolicy() throws {
+        for value in ["Cmd+Q", "Cmd+Space", "Cmd+Tab"] {
+            XCTAssertTrue(MacReservedShortcuts.contains(try KeyCombo.parse(value)))
+        }
+        XCTAssertFalse(MacReservedShortcuts.contains(try KeyCombo.parse("Cmd+Shift+Q")))
+        XCTAssertFalse(MacReservedShortcuts.contains(try KeyCombo.parse("Cmd+Z")))
+    }
+
     func testActionsAndEnableStatesAcrossDisplays() async {
         await MainActor.run {
             let store = DisplayCanvasStore()
