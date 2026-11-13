@@ -5,6 +5,33 @@ import Observation
 import XCTest
 
 final class ToolbarViewModelTests: XCTestCase {
+    func testQuickDrawingKeepsLastToolAndStyle() async {
+        await MainActor.run {
+            let effects = FakeModeEffects()
+            let mode = ModeController(effects: effects)
+            var selectedTool = DrawingTool.arrow
+            var selectedStyle = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(), mode: mode,
+                                         onSelectionChanged: { tool, style in selectedTool = tool; selectedStyle = style },
+                                         onQuit: {})
+            model.selectTool(.pen)
+            model.selectColor(2)
+            model.setSize(9)
+            model.setOpacity(0.5)
+            let expected = model.style
+            mode.handle(.quickAnnotate)
+            XCTAssertEqual(mode.current, .quickDrawing)
+            XCTAssertEqual(selectedTool, .pen)
+            XCTAssertEqual(selectedStyle, expected)
+            mode.handle(.showToolbar)
+            model.hide()
+            XCTAssertEqual(mode.current, .quickDrawing)
+            XCTAssertEqual(selectedTool, .pen)
+            XCTAssertEqual(selectedStyle, expected)
+            XCTAssertFalse(AppDelegate().applicationShouldTerminateAfterLastWindowClosed(NSApplication.shared))
+        }
+    }
+
     func testMacReservedShortcutPolicy() throws {
         for value in ["Cmd+Q", "Cmd+Space", "Cmd+Tab"] {
             XCTAssertTrue(MacReservedShortcuts.contains(try KeyCombo.parse(value)))

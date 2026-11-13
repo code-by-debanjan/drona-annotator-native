@@ -16,7 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var displays: DisplayService?
     private var shortcuts: ShortcutMap?
     private var lastSavedShortcuts: [AppAction: KeyCombo] = [:]
-    private var statusItem: NSStatusItem?
+    private var statusItem: StatusItemController?
+    private var trayController: TrayController?
     private let store = DisplayCanvasStore()
     private let history = UndoCoordinator()
     private var hotkeyErrors: [String] = []
@@ -137,7 +138,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let panel, panel.isVisible { panel.orderFrontRegardless() }
                 if let window = settingsWindow?.window, window.isVisible { window.orderFrontRegardless() }
             }
-            makeStatusItem()
+            let status = StatusItemController()
+            statusItem = status
+            trayController = TrayController(host: status, mode: mode,
+                                            openSettings: { [weak self] in self?.openSettings() },
+                                            openAbout: { [weak self] in self?.openAbout() },
+                                            quit: { NSApp.terminate(nil) })
             hotkeyService?.start()
             mode.reapply()
         } catch {
@@ -166,7 +172,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsStore = nil
         shortcuts = nil
         displays = nil
-        if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
+        trayController = nil
+        statusItem?.stop()
         statusItem = nil
         toolbar?.close()
         toolbar = nil
@@ -176,30 +183,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         modeEffects = nil
     }
 
-    private func makeStatusItem() {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.title = "D"
-        let menu = NSMenu()
-        for (title, action) in [("Quick Annotate", #selector(quickAnnotate)),
-                                ("Show toolbar", #selector(showToolbar)), ("Settings", #selector(openSettings)),
-                                ("About", #selector(openAbout)),
-                                ("Quit", #selector(quit))] {
-            let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
-            entry.target = self
-            menu.addItem(entry)
-        }
-        item.menu = menu
-        statusItem = item
-    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-    @objc private func quickAnnotate() { modeController?.handle(.quickAnnotate) }
-    @objc private func showToolbar() { modeController?.handle(.showToolbar) }
     @objc private func openSettings() { settingsWindow?.present() }
     @objc private func openAbout() {
         settingsWindow?.model.section = .about
         settingsWindow?.present()
     }
-    @objc private func quit() { NSApplication.shared.terminate(nil) }
 
     @objc private func toolbarMoved() {
         guard let panel = toolbar, let settings = settingsStore, let displays else { return }

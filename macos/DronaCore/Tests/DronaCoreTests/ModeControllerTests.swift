@@ -4,6 +4,43 @@ import Observation
 import XCTest
 
 final class ModeControllerTests: XCTestCase {
+    func testTrayActionsDriveBackgroundFlowsAndCommands() async {
+        await MainActor.run {
+            let effects = RecordingEffects()
+            let mode = ModeController(effects: effects)
+            let host = FakeTrayHost()
+            var commands: [String] = []
+            let tray = TrayController(host: host, mode: mode,
+                                      openSettings: { commands.append("settings") },
+                                      openAbout: { commands.append("about") },
+                                      quit: { commands.append("quit") })
+            XCTAssertEqual(host.actions, TrayAction.allCases)
+            host.select(.quickAnnotate)
+            XCTAssertEqual(mode.current, .quickDrawing)
+            XCTAssertFalse(effects.toolbar)
+            XCTAssertFalse(effects.clickThrough)
+            XCTAssertTrue(effects.drawingScope)
+            host.select(.showToolbar)
+            XCTAssertEqual(mode.current, .drawing)
+            mode.handle(.hideToolbar)
+            XCTAssertEqual(mode.current, .quickDrawing)
+            XCTAssertFalse(effects.toolbar)
+            host.select(.quickAnnotate)
+            XCTAssertEqual(mode.current, .background)
+            host.select(.quickAnnotate)
+            mode.handle(.escape)
+            XCTAssertEqual(mode.current, .background)
+            XCTAssertTrue(effects.clickThrough)
+            XCTAssertFalse(effects.drawingScope)
+            host.select(.settings)
+            host.select(.about)
+            XCTAssertEqual(commands, ["settings", "about"])
+            host.select(.quit)
+            XCTAssertEqual(commands, ["settings", "about", "quit"])
+            withExtendedLifetime(tray) {}
+        }
+    }
+
     // contract: C-MODE-1,C-MODE-2
     func testEverySharedTransitionAndEffects() async throws {
         let data = try Data(contentsOf: SharedVectors.url("mode-transitions.json"))
@@ -20,6 +57,14 @@ final class ModeControllerTests: XCTestCase {
                 assertEffects(effects, try XCTUnwrap(vectors.effects[expected.rawValue]))
             }
         }
+    }
+
+    @MainActor
+    private final class FakeTrayHost: TrayHosting {
+        var onAction: ((TrayAction) -> Void)?
+        var actions: [TrayAction] = []
+        func setMenu(_ actions: [TrayAction]) { self.actions = actions }
+        func select(_ action: TrayAction) { onAction?(action) }
     }
 
     // contract: C-MODE-3
