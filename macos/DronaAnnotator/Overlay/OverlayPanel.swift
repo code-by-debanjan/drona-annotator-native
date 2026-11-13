@@ -14,6 +14,7 @@ protocol ManagedOverlay: AnyObject {
 final class OverlayPanel: NSPanel, ManagedOverlay {
     private let canvas: AnnotationCanvasView
     private var allowsKey = false
+    private var previousApplication: NSRunningApplication?
 
     init(frame: NSRect, canvas: AnnotationCanvasView) {
         self.canvas = canvas
@@ -31,11 +32,20 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
         setFrame(frame, display: true)
         ignoresMouseEvents = true
         canvas.onTextEditingChange = { [weak self] editing in
-            self?.allowsKey = editing
+            guard let self else { return }
             if editing {
-                self?.makeKey()
+                let frontmost = NSWorkspace.shared.frontmostApplication
+                previousApplication = frontmost?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : frontmost
+                allowsKey = true
+                makeKey()
             } else {
-                self?.resignKey()
+                allowsKey = false
+                resignKey()
+                if NSApp.isActive, let previousApplication, !previousApplication.isTerminated,
+                   !previousApplication.activate(options: []) {
+                    NSLog("Could not restore the previous application after editing annotation text")
+                }
+                previousApplication = nil
             }
         }
     }
@@ -60,5 +70,10 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
 
     func show() {
         orderFrontRegardless()
+    }
+
+    override func close() {
+        canvas.cancel()
+        super.close()
     }
 }

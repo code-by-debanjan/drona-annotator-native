@@ -12,6 +12,7 @@ final class OverlayManager: NSObject {
     private var drawingEnabled = false
     private var tool: DrawingTool = .arrow
     private var style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
+    var orderOtherWindows: (() -> Void)?
 
     init(displays: any DisplayProviding, frameForDisplay: @escaping (String) -> NSRect?,
          makePanel: @escaping (String, NSRect) -> any ManagedOverlay,
@@ -24,6 +25,8 @@ final class OverlayManager: NSObject {
         observation = displays.observeChanges { [weak self] in self?.reconcile() }
         spaces.addObserver(self, selector: #selector(spaceChanged),
                            name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        spaces.addObserver(self, selector: #selector(applicationActivated),
+                           name: NSWorkspace.didActivateApplicationNotification, object: nil)
         reconcile()
     }
 
@@ -52,6 +55,15 @@ final class OverlayManager: NSObject {
         reconcile()
     }
 
+    @objc private func applicationActivated() {
+        orderAll()
+    }
+
+    func orderAll() {
+        panels.values.forEach { $0.show() }
+        orderOtherWindows?()
+    }
+
     private func reconcile() {
         let wanted = Set(displays.displays.map(\.id))
         for id in panels.keys.filter({ !wanted.contains($0) }) {
@@ -73,7 +85,7 @@ final class OverlayManager: NSObject {
             panel.updateFrame(frame)
             panel.setDrawingSettings(tool: tool, style: style)
             panel.setDrawingEnabled(drawingEnabled)
-            panel.show()
         }
+        orderAll()
     }
 }

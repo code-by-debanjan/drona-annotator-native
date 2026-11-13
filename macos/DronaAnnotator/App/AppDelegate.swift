@@ -45,6 +45,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let panel = ToolbarPanel(model: model, screen: NSScreen.screens.first)
             toolbar = panel
             effects.toolbar = panel
+            overlays.orderOtherWindows = { [weak panel] in
+                if let panel, panel.isVisible { panel.orderFrontRegardless() }
+            }
             mode.reapply()
             makeStatusItem()
         } catch {

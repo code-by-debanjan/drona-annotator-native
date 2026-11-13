@@ -21,6 +21,11 @@ final class OverlayManagerTests: XCTestCase {
             let manager = OverlayManager(displays: source, frameForDisplay: { frames.values[$0] },
                                          makePanel: { factory.make($0, $1) }, spaces: spaces)
             defer { manager.stop() }
+            var otherWindowsOrdered = 0
+            manager.orderOtherWindows = {
+                XCTAssertGreaterThan(factory.byID["B"]?.first?.shows ?? 0, 0)
+                otherWindowsOrdered += 1
+            }
             let a = try XCTUnwrap(factory.byID["A"]?.first)
             let b = try XCTUnwrap(factory.byID["B"]?.first)
             XCTAssertEqual(a.frame, frames.values["A"])
@@ -53,11 +58,43 @@ final class OverlayManagerTests: XCTestCase {
             spaces.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
             XCTAssertEqual(b.shows, bShows + 1)
             XCTAssertEqual(factory.byID["B"]?.count, 1)
+            let beforeActivation = b.shows
+            spaces.post(name: NSWorkspace.didActivateApplicationNotification, object: nil)
+            XCTAssertEqual(b.shows, beforeActivation + 1)
+            XCTAssertEqual(otherWindowsOrdered, 4)
             manager.stop()
             let closed = b.closes
             source.notify()
             spaces.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
             XCTAssertEqual(b.closes, closed)
+        }
+    }
+
+    func testClickThroughChangesAllDisplaysWithoutRemovingMarks() async throws {
+        try await MainActor.run {
+            let source = FakeDisplays()
+            let frames = Frames()
+            let factory = PanelFactory()
+            source.displays = [display("A"), display("B"), display("C")]
+            for id in ["A", "B", "C"] { frames.values[id] = NSRect(x: 0, y: 0, width: 100, height: 100) }
+            let store = DisplayCanvasStore()
+            let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
+            for id in ["A", "B", "C"] {
+                store.add(.rectangle(id: UUID(), style: style, bounds: Rect2(x: 1, y: 1, width: 5, height: 5)), to: id)
+            }
+            let manager = OverlayManager(displays: source, frameForDisplay: { frames.values[$0] },
+                                         makePanel: { factory.make($0, $1) }, spaces: NotificationCenter())
+            defer { manager.stop() }
+            let mode = ModeController(effects: AppModeEffects(overlays: manager))
+            mode.handle(.showToolbar)
+            for id in ["A", "B", "C"] { XCTAssertTrue(try XCTUnwrap(factory.byID[id]?.first).drawing) }
+            mode.handle(.toggleClickThrough)
+            for id in ["A", "B", "C"] {
+                XCTAssertFalse(try XCTUnwrap(factory.byID[id]?.first).drawing)
+                XCTAssertEqual(store.shapes(for: id).count, 1)
+            }
+            mode.handle(.toggleClickThrough)
+            for id in ["A", "B", "C"] { XCTAssertTrue(try XCTUnwrap(factory.byID[id]?.first).drawing) }
         }
     }
 
@@ -117,6 +154,32 @@ final class OverlayManagerTests: XCTestCase {
             defer { secondPanel.close() }
             XCTAssertEqual(second.committedLayerAdditionCount, 1)
             XCTAssertEqual(store.shapes(for: "A"), [shape])
+        }
+    }
+
+    func testNativeTextFocusIsReleasedOnCommitAndClickThrough() async throws {
+        try await MainActor.run {
+            _ = NSApplication.shared
+            let store = DisplayCanvasStore()
+            let canvas = AnnotationCanvasView(store: store, history: UndoCoordinator(), displayID: "A")
+            canvas.currentTool = .text
+            let panel = OverlayPanel(frame: NSRect(x: 0, y: 0, width: 200, height: 100), canvas: canvas)
+            defer { panel.close() }
+            panel.setDrawingEnabled(true)
+            canvas.begin(at: NSPoint(x: 10, y: 10))
+            let field = try XCTUnwrap(canvas.subviews.first as? TextEntryField)
+            XCTAssertTrue(panel.canBecomeKey)
+            try XCTUnwrap(field.currentEditor()).string = "Hello"
+            field.finish(commit: true)
+            XCTAssertFalse(panel.canBecomeKey)
+            XCTAssertEqual(store.shapes(for: "A").count, 1)
+            canvas.begin(at: NSPoint(x: 20, y: 20))
+            XCTAssertTrue(panel.canBecomeKey)
+            panel.setDrawingEnabled(false)
+            XCTAssertFalse(panel.canBecomeKey)
+            XCTAssertTrue(panel.ignoresMouseEvents)
+            XCTAssertTrue(canvas.subviews.isEmpty)
+            XCTAssertEqual(store.shapes(for: "A").count, 1)
         }
     }
 
