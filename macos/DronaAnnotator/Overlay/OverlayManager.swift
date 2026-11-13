@@ -1,0 +1,70 @@
+import AppKit
+import DronaCore
+
+@MainActor
+final class OverlayManager: NSObject {
+    private let displays: any DisplayProviding
+    private let frameForDisplay: (String) -> NSRect?
+    private let makePanel: (String, NSRect) -> any ManagedOverlay
+    private let spaces: NotificationCenter
+    private var observation: UUID?
+    private var panels: [String: any ManagedOverlay] = [:]
+    private var drawingEnabled = false
+
+    init(displays: any DisplayProviding, frameForDisplay: @escaping (String) -> NSRect?,
+         makePanel: @escaping (String, NSRect) -> any ManagedOverlay,
+         spaces: NotificationCenter = NSWorkspace.shared.notificationCenter) {
+        self.displays = displays
+        self.frameForDisplay = frameForDisplay
+        self.makePanel = makePanel
+        self.spaces = spaces
+        super.init()
+        observation = displays.observeChanges { [weak self] in self?.reconcile() }
+        spaces.addObserver(self, selector: #selector(spaceChanged),
+                           name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        reconcile()
+    }
+
+    func stop() {
+        if let observation {
+            displays.removeObserver(observation)
+            self.observation = nil
+        }
+        spaces.removeObserver(self)
+        panels.values.forEach { $0.close() }
+        panels.removeAll()
+    }
+
+    func setDrawingEnabled(_ enabled: Bool) {
+        drawingEnabled = enabled
+        panels.values.forEach { $0.setDrawingEnabled(enabled) }
+    }
+
+    @objc private func spaceChanged() {
+        reconcile()
+    }
+
+    private func reconcile() {
+        let wanted = Set(displays.displays.map(\.id))
+        for id in panels.keys.filter({ !wanted.contains($0) }) {
+            panels.removeValue(forKey: id)?.close()
+        }
+        for display in displays.displays {
+            guard let frame = frameForDisplay(display.id) else {
+                NSLog("Could not resolve a screen for an overlay; closing its panel")
+                panels.removeValue(forKey: display.id)?.close()
+                continue
+            }
+            let panel: any ManagedOverlay
+            if let existing = panels[display.id] {
+                panel = existing
+            } else {
+                panel = makePanel(display.id, frame)
+                panels[display.id] = panel
+            }
+            panel.updateFrame(frame)
+            panel.setDrawingEnabled(drawingEnabled)
+            panel.show()
+        }
+    }
+}

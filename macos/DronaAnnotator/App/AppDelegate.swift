@@ -1,8 +1,12 @@
 import AppKit
 import DronaCore
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var log: DiagnosticLogging?
+    private var overlayManager: OverlayManager?
+    private let store = DisplayCanvasStore()
+    private let history = UndoCoordinator()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
@@ -19,10 +23,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 message: "version=\(version) build=\(build) os=\(ProcessInfo.processInfo.operatingSystemVersionString) architecture=\(architecture)"
             )
             log = logger
+            let displays = DisplayService()
+            overlayManager = OverlayManager(
+                displays: displays,
+                frameForDisplay: { displays.screen(for: $0)?.frame },
+                makePanel: { [store, history] id, frame in
+                    OverlayPanel(frame: frame, canvas: AnnotationCanvasView(store: store, history: history, displayID: id))
+                }
+            )
         } catch {
             NSLog("Drona Annotator could not initialize its diagnostic log: %@", String(describing: error))
             NSApplication.shared.terminate(nil)
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        overlayManager?.stop()
+        overlayManager = nil
     }
 
     private var architecture: String {

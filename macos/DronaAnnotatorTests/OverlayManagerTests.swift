@@ -1,0 +1,162 @@
+import AppKit
+import DronaCore
+@testable import DronaAnnotator
+import XCTest
+
+final class OverlayManagerTests: XCTestCase {
+    // contract: C-DISP-1
+    func testReconcileAddsMovesRemovesAndRestoresDisplays() async throws {
+        try await MainActor.run {
+            let source = FakeDisplays()
+            let spaces = NotificationCenter()
+            let frames = Frames()
+            let factory = PanelFactory()
+            source.displays = [display("A"), display("B")]
+            frames.values = ["A": NSRect(x: -100, y: 0, width: 100, height: 80),
+                             "B": NSRect(x: 0, y: 0, width: 120, height: 100)]
+            let store = DisplayCanvasStore()
+            let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
+            let shape = Shape.rectangle(id: UUID(), style: style, bounds: Rect2(x: 1, y: 1, width: 5, height: 5))
+            store.add(shape, to: "A")
+            let manager = OverlayManager(displays: source, frameForDisplay: { frames.values[$0] },
+                                         makePanel: { factory.make($0, $1) }, spaces: spaces)
+            defer { manager.stop() }
+            let a = try XCTUnwrap(factory.byID["A"]?.first)
+            let b = try XCTUnwrap(factory.byID["B"]?.first)
+            XCTAssertEqual(a.frame, frames.values["A"])
+            XCTAssertEqual(b.frame, frames.values["B"])
+            XCTAssertFalse(a.drawing)
+            manager.setDrawingEnabled(true)
+            XCTAssertTrue(a.drawing)
+
+            frames.values["B"] = NSRect(x: 50, y: -70, width: 200, height: 150)
+            source.displays = [display("B"), display("C")]
+            frames.values["C"] = NSRect(x: 250, y: 0, width: 100, height: 100)
+            source.notify()
+            XCTAssertEqual(a.closes, 1)
+            XCTAssertEqual(b.frame, frames.values["B"])
+            XCTAssertTrue(b.drawing)
+            XCTAssertEqual(factory.byID["B"]?.count, 1)
+            XCTAssertTrue(try XCTUnwrap(factory.byID["C"]?.first).drawing)
+            XCTAssertEqual(store.shapes(for: "A"), [shape])
+
+            source.displays = [display("A"), display("B")]
+            source.notify()
+            XCTAssertEqual(factory.byID["A"]?.count, 2)
+            XCTAssertTrue(try XCTUnwrap(factory.byID["A"]?.last).drawing)
+            XCTAssertEqual(store.shapes(for: "A"), [shape])
+            let bShows = b.shows
+            spaces.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+            XCTAssertEqual(b.shows, bShows + 1)
+            XCTAssertEqual(factory.byID["B"]?.count, 1)
+            manager.stop()
+            let closed = b.closes
+            source.notify()
+            spaces.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+            XCTAssertEqual(b.closes, closed)
+        }
+    }
+
+    func testMissingFrameClosesPanel() async throws {
+        try await MainActor.run {
+            let source = FakeDisplays()
+            let frames = Frames()
+            let factory = PanelFactory()
+            source.displays = [display("A")]
+            frames.values["A"] = NSRect(x: 0, y: 0, width: 100, height: 100)
+            let manager = OverlayManager(displays: source, frameForDisplay: { frames.values[$0] },
+                                         makePanel: { factory.make($0, $1) }, spaces: NotificationCenter())
+            defer { manager.stop() }
+            let panel = try XCTUnwrap(factory.byID["A"]?.first)
+            frames.values.removeValue(forKey: "A")
+            source.notify()
+            XCTAssertEqual(panel.closes, 1)
+        }
+    }
+
+    func testNativePanelConfiguration() async {
+        await MainActor.run {
+            _ = NSApplication.shared
+            let frame = NSRect(x: -150, y: -100, width: 150, height: 100)
+            let canvas = AnnotationCanvasView(store: DisplayCanvasStore(), history: UndoCoordinator(), displayID: "A")
+            let panel = OverlayPanel(frame: frame, canvas: canvas)
+            defer { panel.close() }
+            XCTAssertEqual(panel.frame, frame)
+            XCTAssertFalse(panel.isOpaque)
+            XCTAssertFalse(panel.hasShadow)
+            XCTAssertTrue(panel.ignoresMouseEvents)
+            XCTAssertTrue(panel.collectionBehavior.contains(.canJoinAllSpaces))
+            XCTAssertTrue(panel.collectionBehavior.contains(.fullScreenAuxiliary))
+            XCTAssertEqual(panel.level.rawValue, NSWindow.Level.statusBar.rawValue + 1)
+            XCTAssertFalse(panel.canBecomeKey)
+            panel.setDrawingEnabled(true)
+            XCTAssertFalse(panel.ignoresMouseEvents)
+            panel.setDrawingEnabled(false)
+            XCTAssertTrue(panel.ignoresMouseEvents)
+        }
+    }
+
+    func testRecreatedNativeCanvasRestoresDisplayMarks() async {
+        await MainActor.run {
+            _ = NSApplication.shared
+            let store = DisplayCanvasStore()
+            let history = UndoCoordinator()
+            let style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
+            let shape = Shape.rectangle(id: UUID(), style: style, bounds: Rect2(x: 1, y: 1, width: 5, height: 5))
+            store.add(shape, to: "A")
+            let first = AnnotationCanvasView(store: store, history: history, displayID: "A")
+            let firstPanel = OverlayPanel(frame: NSRect(x: 0, y: 0, width: 100, height: 100), canvas: first)
+            XCTAssertEqual(first.committedLayerAdditionCount, 1)
+            firstPanel.close()
+            let second = AnnotationCanvasView(store: store, history: history, displayID: "A")
+            let secondPanel = OverlayPanel(frame: NSRect(x: 0, y: 0, width: 100, height: 100), canvas: second)
+            defer { secondPanel.close() }
+            XCTAssertEqual(second.committedLayerAdditionCount, 1)
+            XCTAssertEqual(store.shapes(for: "A"), [shape])
+        }
+    }
+
+    private func display(_ id: String) -> DisplayInfo {
+        DisplayInfo(id: id, name: id, bounds: Rect2(x: 0, y: 0, width: 100, height: 100),
+                    scale: 1, isPrimary: false)
+    }
+}
+
+@MainActor
+private final class FakeDisplays: DisplayProviding {
+    var displays: [DisplayInfo] = []
+    private var handlers: [UUID: @MainActor () -> Void] = [:]
+    func observeChanges(_ handler: @escaping @MainActor () -> Void) -> UUID {
+        let id = UUID()
+        handlers[id] = handler
+        return id
+    }
+    func removeObserver(_ id: UUID) { handlers.removeValue(forKey: id) }
+    func notify() { for handler in Array(handlers.values) { handler() } }
+}
+
+@MainActor
+private final class Frames { var values: [String: NSRect] = [:] }
+
+@MainActor
+private final class PanelFactory {
+    var byID: [String: [FakePanel]] = [:]
+    func make(_ id: String, _ frame: NSRect) -> any ManagedOverlay {
+        let panel = FakePanel(frame: frame)
+        byID[id, default: []].append(panel)
+        return panel
+    }
+}
+
+@MainActor
+private final class FakePanel: ManagedOverlay {
+    var frame: NSRect
+    var drawing = false
+    var shows = 0
+    var closes = 0
+    init(frame: NSRect) { self.frame = frame }
+    func updateFrame(_ frame: NSRect) { self.frame = frame }
+    func setDrawingEnabled(_ enabled: Bool) { drawing = enabled }
+    func show() { shows += 1 }
+    func close() { closes += 1 }
+}
