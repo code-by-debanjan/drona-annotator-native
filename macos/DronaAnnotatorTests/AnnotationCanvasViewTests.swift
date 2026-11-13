@@ -16,7 +16,7 @@ final class AnnotationCanvasViewTests: XCTestCase {
             let canvas = AnnotationCanvasView(store: store, history: history, displayID: "A")
             canvas.frame = NSRect(x: 0, y: 0, width: 300, height: 200)
             canvas.layoutSubtreeIfNeeded()
-            let before = (canvas.layer?.sublayers?.first?.sublayers ?? []).map(ObjectIdentifier.init)
+            let before = (canvas.committedRoot.sublayers ?? []).map(ObjectIdentifier.init)
             return (store, history, canvas, before)
         }
         await MainActor.run {
@@ -24,7 +24,7 @@ final class AnnotationCanvasViewTests: XCTestCase {
             canvas.begin(at: NSPoint(x: 20, y: 40))
             for x in 21...100 { canvas.update(to: NSPoint(x: x, y: 60)) }
             XCTAssertEqual(canvas.committedLayerAdditionCount, 50)
-            XCTAssertEqual(canvas.layer?.sublayers?.first?.sublayers?.count, 50)
+            XCTAssertEqual(canvas.committedRoot.sublayers?.count, 50)
             canvas.end(at: NSPoint(x: 130, y: 75))
             guard case let .arrow(_, _, start, end) = store.shapes(for: "A").last else {
                 XCTFail("Expected a committed arrow")
@@ -40,7 +40,7 @@ final class AnnotationCanvasViewTests: XCTestCase {
         }
         try await waitForLayerCount(canvas, 50)
         await MainActor.run {
-            let after = canvas.layer?.sublayers?.first?.sublayers ?? []
+            let after = canvas.committedRoot.sublayers ?? []
             XCTAssertEqual(after.count, 50)
             XCTAssertEqual(before, after.map(ObjectIdentifier.init))
             XCTAssertEqual(canvas.committedLayerAdditionCount, 51)
@@ -58,7 +58,7 @@ final class AnnotationCanvasViewTests: XCTestCase {
             canvas.end(at: NSPoint(x: 12, y: 15))
             XCTAssertFalse(store.hasAnyShapes)
             XCTAssertFalse(history.canUndo)
-            XCTAssertTrue((canvas.layer?.sublayers?[1].sublayers ?? []).isEmpty)
+            XCTAssertTrue((canvas.liveRoot.sublayers ?? []).isEmpty)
         }
     }
 
@@ -284,12 +284,12 @@ final class AnnotationCanvasViewTests: XCTestCase {
         }
         try await waitForLayerCount(canvas, before)
         let original = await MainActor.run {
-            (canvas.layer?.sublayers?.first?.sublayers ?? []).dropLast().map(ObjectIdentifier.init)
+            (canvas.committedRoot.sublayers ?? []).dropLast().map(ObjectIdentifier.init)
         }
         await MainActor.run { history.undo() }
         try await waitForLayerCount(canvas, before - 1)
         await MainActor.run {
-            let remaining = (canvas.layer?.sublayers?.first?.sublayers ?? []).map(ObjectIdentifier.init)
+            let remaining = (canvas.committedRoot.sublayers ?? []).map(ObjectIdentifier.init)
             XCTAssertEqual(original, remaining)
             XCTAssertEqual(canvas.committedLayerAdditionCount, 2000)
         }
@@ -363,7 +363,7 @@ final class AnnotationCanvasViewTests: XCTestCase {
 
     private func waitForLayerCount(_ canvas: AnnotationCanvasView, _ count: Int) async throws {
         for _ in 0..<100 {
-            if await MainActor.run(body: { canvas.layer?.sublayers?.first?.sublayers?.count ?? 0 }) == count {
+            if await MainActor.run(body: { canvas.committedRoot.sublayers?.count ?? 0 }) == count {
                 return
             }
             try await Task.sleep(nanoseconds: 10_000_000)

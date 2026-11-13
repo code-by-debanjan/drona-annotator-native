@@ -106,7 +106,19 @@ struct ToolbarView: View {
             }
             actionButton(model.clickThrough ? "Resume drawing" : "Click through", model.clickThrough ? "eye.slash" : "eye",
                          .toggleClickThrough, action: model.toggleClickThrough)
-            unavailableButton("Frozen background", "snowflake", .toggleFrozenBackground)
+            Button { model.toggleFrozen() } label: {
+                Image(systemName: "snowflake")
+                    .frame(width: 32, height: 32)
+                    .background(model.frozen ? Color(nsColor: Tokens.color("accent.soft")) : .clear,
+                                in: RoundedRectangle(cornerRadius: 6))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Frozen background")
+            .accessibilityValue(model.frozen ? "On" : "Off")
+            .help(model.tooltip(model.frozen ? "Turn frozen background off" : "Turn frozen background on",
+                                action: .toggleFrozenBackground))
+            actionButton("Refresh frozen background", "arrow.clockwise", .refreshBackground,
+                         disabled: !model.frozen || model.clickThrough, action: model.refreshFrozen)
             actionButton("Settings", "gearshape", .openSettings, action: model.openSettings)
             actionButton("Hide toolbar", "minus", nil, action: model.hide)
             actionButton("Quit", "xmark", nil, action: model.quit)

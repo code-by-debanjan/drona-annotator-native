@@ -20,8 +20,9 @@ final class AnnotationCanvasView: NSView {
     private let history: UndoCoordinator
     private let displayID: String
     private let shortcuts: ShortcutMap
-    private let committedRoot = CALayer()
-    private let liveRoot = CALayer()
+    private let frozenRoot = CALayer()
+    let committedRoot = CALayer()
+    let liveRoot = CALayer()
     let cursorIndicator = CursorIndicatorLayer()
     private var layers: [UUID: (shape: Shape, layer: CALayer)] = [:]
     private var inProgress: Gesture?
@@ -44,8 +45,10 @@ final class AnnotationCanvasView: NSView {
         self.shortcuts = shortcuts ?? ShortcutMap()
         super.init(frame: .zero)
         wantsLayer = true
+        frozenRoot.setAffineTransform(CGAffineTransform(scaleX: 1, y: -1))
         committedRoot.isGeometryFlipped = true
         liveRoot.isGeometryFlipped = true
+        layer?.addSublayer(frozenRoot)
         layer?.addSublayer(committedRoot)
         layer?.addSublayer(liveRoot)
         layer?.addSublayer(cursorIndicator)
@@ -67,6 +70,7 @@ final class AnnotationCanvasView: NSView {
     override func layout() {
         super.layout()
         withoutAnimation {
+            frozenRoot.frame = bounds
             committedRoot.frame = bounds
             liveRoot.frame = bounds
         }
@@ -176,6 +180,13 @@ final class AnnotationCanvasView: NSView {
         indicatorEnabled = enabled
         if !enabled { pointerInside = false }
         updateIndicatorVisibility()
+    }
+
+    func setFrozenBackground(_ capture: CapturedImage?) {
+        withoutAnimation {
+            frozenRoot.contents = capture?.image
+            frozenRoot.contentsScale = capture?.scale ?? 1
+        }
     }
 
     private func updatePointer(at point: NSPoint) {

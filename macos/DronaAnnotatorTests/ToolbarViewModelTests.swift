@@ -5,6 +5,30 @@ import Observation
 import XCTest
 
 final class ToolbarViewModelTests: XCTestCase {
+    // contract: C-FRZ-4
+    func testFrozenBackgroundControlsAndRestoration() async {
+        await MainActor.run {
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                         mode: ModeController(effects: FakeModeEffects()),
+                                         onSelectionChanged: { _, _ in }, onQuit: {})
+            var settings = AppSettings()
+            settings.frozenBackground = false
+            model.restore(settings)
+            var changes: [Bool] = []
+            var refreshes = 0
+            model.onFrozenChanged = { changes.append($0) }
+            model.onRefreshFrozen = { refreshes += 1 }
+            model.refreshFrozen()
+            XCTAssertEqual(refreshes, 0)
+            model.handleShortcut(.toggleFrozenBackground)
+            XCTAssertTrue(model.frozen)
+            model.handleShortcut(.refreshBackground)
+            XCTAssertEqual(refreshes, 1)
+            model.setFrozen(false)
+            XCTAssertEqual(changes, [true, false])
+        }
+    }
+
     @MainActor
     func testScreenshotFeedbackShowsSuccessAndFailure() async throws {
         let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),

@@ -25,6 +25,8 @@ final class ToolbarViewModel {
     var onPreferencesChanged: ((ToolbarPreference) -> Void)?
     var onOpenSettings: (() -> Void)?
     var onExportScreenshot: (@MainActor () async throws -> URL)?
+    var onFrozenChanged: ((Bool) -> Void)?
+    var onRefreshFrozen: (() -> Void)?
     private(set) var tool: DrawingTool = .arrow
     private(set) var colorIndex = 0
     private(set) var weight = 4.0
@@ -35,6 +37,7 @@ final class ToolbarViewModel {
     private(set) var isDimmed = false
     private(set) var isExporting = false
     private(set) var exportMessage = ""
+    private(set) var frozen = true
     var panelOnLeft = false
 
     init(store: DisplayCanvasStore, history: UndoCoordinator, mode: ModeController,
@@ -101,6 +104,16 @@ final class ToolbarViewModel {
     func hide() { mode.handle(.hideToolbar) }
     func quit() { onQuit() }
 
+    func setFrozen(_ enabled: Bool) {
+        guard frozen != enabled else { return }
+        frozen = enabled
+        onFrozenChanged?(enabled)
+    }
+
+    func toggleFrozen() { setFrozen(!frozen) }
+    func refreshFrozen() { if frozen { onRefreshFrozen?() } }
+    func showStatus(_ message: String) { exportMessage = message }
+
     func saveScreenshot() {
         guard !isExporting else { return }
         guard let export = onExportScreenshot else {
@@ -161,6 +174,7 @@ final class ToolbarViewModel {
         fontSize = restored.fontSize
         opacity = restored.opacity
         layout = settings.toolbar.layout == "Vertical" ? .vertical : .horizontal
+        frozen = settings.frozenBackground
         onSelectionChanged(tool, style)
     }
 
@@ -246,6 +260,8 @@ final class ToolbarViewModel {
         case .redo: redo()
         case .clearAll: clear()
         case .toggleLayout: toggleLayout()
+        case .toggleFrozenBackground: toggleFrozen()
+        case .refreshBackground: refreshFrozen()
         case .exitDrawing: mode.handle(.escape)
         case .toggleClickThrough: toggleClickThrough()
         case .quickAnnotate: mode.handle(.quickAnnotate)

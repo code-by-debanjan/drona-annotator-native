@@ -1,6 +1,6 @@
 # Scenario 25: Frozen Background QA
 
-Status: Windows implementation and automated checks complete; hands-on acceptance pending. macOS is deferred. This checklist is not a completed hands-on record.
+Status: Windows and macOS implementations have automated checks; hands-on acceptance remains pending on both platforms. This checklist is not a completed hands-on record.
 
 ## Automated Evidence
 
@@ -17,6 +17,8 @@ Status: Windows implementation and automated checks complete; hands-on acceptanc
 ## Timing Mitigation
 
 Scenario 24 now verifies correct DXGI pixels without fallback on Intel Iris Xe at 1080p/150%, after bounded acquisition ignores initial frames with no desktop presentation. Initial captures measured 101-161 ms, DXGI repeats 57-97 ms, and GDI repeats 29-40 ms. Cold DXGI still exceeds the 100 ms target. Scenario 25 inherits the cached GDI fallback for unsupported/empty outputs, captures displays in parallel, gates pointer input while capture is pending, and permits Esc or tray-click exit during capture. Durations are logged under `FrozenBackground`. These measures do not establish the 4K target or eliminate first-session latency; performance acceptance remains open. Scenario 24's protected-video, second-GPU and screen-sharing acceptance gates also remain pending.
+
+On macOS, capture latency has not been measured. The implementation captures displays concurrently, gates each overlay until its frame is ready, allows exit while capture is pending, and lets users disable freezing; on capture failure it restores transparent drawing. These are mitigations for slow or failed capture, not evidence that the 100 ms or 250 ms targets are met. Measure both first and repeat capture on Apple Silicon and Intel before acceptance.
 
 ## Hands-On Checklist
 

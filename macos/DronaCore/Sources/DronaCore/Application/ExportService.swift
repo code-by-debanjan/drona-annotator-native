@@ -11,6 +11,14 @@ public struct CapturedImage: @unchecked Sendable {
         self.image = image
         self.scale = scale
     }
+
+    public func matches(_ display: DisplayInfo) -> Bool {
+        let width = display.bounds.width * display.scale
+        let height = display.bounds.height * display.scale
+        return display.scale.isFinite && display.scale > 0 && scale == display.scale &&
+            width.isFinite && height.isFinite && width > 0 && height > 0 &&
+            width.rounded() == Double(image.width) && height.rounded() == Double(image.height)
+    }
 }
 
 @MainActor
@@ -70,13 +78,7 @@ public final class ExportService {
         try Task.checkCancellation()
         let captured = try await capture.capture(display)
         try Task.checkCancellation()
-        let width = display.bounds.width * display.scale
-        let height = display.bounds.height * display.scale
-        guard display.scale.isFinite, display.scale > 0, captured.scale == display.scale,
-              width.isFinite, height.isFinite, width > 0, height > 0,
-              width.rounded() == Double(captured.image.width), height.rounded() == Double(captured.image.height) else {
-            throw ExportError.invalidCapture
-        }
+        guard captured.matches(display) else { throw ExportError.invalidCapture }
         let composed = try compositor.compose(captured, shapes: shapes)
         guard composed.width == captured.image.width, composed.height == captured.image.height else {
             throw ExportError.compositionFailed

@@ -6,6 +6,8 @@ protocol ManagedOverlay: AnyObject {
     func updateFrame(_ frame: NSRect)
     func setDrawingEnabled(_ enabled: Bool)
     func setDrawingSettings(tool: DrawingTool, style: Style)
+    func setBackgroundPending(_ pending: Bool)
+    func setFrozenBackground(_ capture: CapturedImage?)
     func show()
     func close()
 }
@@ -13,6 +15,8 @@ protocol ManagedOverlay: AnyObject {
 @MainActor
 final class OverlayPanel: NSPanel, ManagedOverlay {
     private let canvas: AnnotationCanvasView
+    private var drawingEnabled = false
+    private var backgroundPending = false
     private var allowsKey = false
     private var previousApplication: NSRunningApplication?
 
@@ -61,9 +65,25 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
     }
 
     func setDrawingEnabled(_ enabled: Bool) {
-        ignoresMouseEvents = !enabled
-        canvas.setIndicatorEnabled(enabled)
+        drawingEnabled = enabled
+        updateInput()
         if !enabled { canvas.cancel() }
+    }
+
+    func setBackgroundPending(_ pending: Bool) {
+        backgroundPending = pending
+        if pending { canvas.cancel() }
+        updateInput()
+    }
+
+    func setFrozenBackground(_ capture: CapturedImage?) {
+        canvas.setFrozenBackground(capture)
+    }
+
+    private func updateInput() {
+        let active = drawingEnabled && !backgroundPending
+        ignoresMouseEvents = !active
+        canvas.setIndicatorEnabled(active)
     }
 
     func setDrawingSettings(tool: DrawingTool, style: Style) {
@@ -77,6 +97,7 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
 
     override func close() {
         canvas.cancel()
+        setFrozenBackground(nil)
         super.close()
     }
 }

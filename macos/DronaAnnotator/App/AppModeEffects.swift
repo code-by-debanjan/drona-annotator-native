@@ -7,6 +7,7 @@ final class AppModeEffects: ModeEffects {
     weak var toolbar: ToolbarPanel?
     weak var hotkeys: CarbonHotkeyService?
     weak var mode: ModeController?
+    weak var frozenBackground: FrozenBackgroundService?
     private var editingDisplays: Set<String> = []
 
     init(overlays: OverlayManager) {
@@ -41,8 +42,8 @@ final class AppModeEffects: ModeEffects {
     }
 
     func beginFrozenBackgroundCapture() {
-        NSLog("Frozen-background capture is not yet available")
+        frozenBackground?.beginDrawing()
     }
 
-    func releaseFrozenBackground() {}
+    func releaseFrozenBackground() { frozenBackground?.endDrawing() }
 }

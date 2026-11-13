@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastSavedShortcuts: [AppAction: KeyCombo] = [:]
     private var statusItem: StatusItemController?
     private var trayController: TrayController?
+    private var frozenBackground: FrozenBackgroundService?
     private var singleInstance: SingleInstance?
     private var isPrimaryInstance = false
     private var pendingReopen = false
@@ -118,7 +119,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let native = try CarbonHotkeyNative()
                 let supported: Set<AppAction> = [.toolArrow, .toolRectangle, .toolEllipse, .toolPen, .toolText,
                     .selectColor1, .selectColor2, .selectColor3, .selectColor4, .undo, .redo, .clearAll,
-                    .exitDrawing, .toggleClickThrough, .quickAnnotate, .toggleLayout]
+                    .exitDrawing, .toggleClickThrough, .quickAnnotate, .toggleLayout,
+                    .toggleFrozenBackground, .refreshBackground]
                 hotkeyService = CarbonHotkeyService(native: native, map: shortcuts, supportedActions: supported)
             } catch {
                 hotkeyService = nil
@@ -150,8 +152,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let screen = selectedDisplay.flatMap { displays.screen(for: $0.id) } ?? NSScreen.screens.first
             let panel = ToolbarPanel(model: model, screen: screen, placement: saved)
             toolbar = panel
-            let capture = ScreenCaptureService(permission: ScreenRecordingPermission()) { [weak displays] display in
-                guard let displays, displays.displays.contains(display),
+            let permission = ScreenRecordingPermission()
+            let capture = ScreenCaptureService(permission: permission) { [weak displays] display in
+                guard let displays, displays.displays.contains(where: {
+                    $0.id == display.id && $0.bounds == display.bounds && $0.scale == display.scale
+                }),
                       let screen = displays.screen(for: display.id),
                       let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
                     return nil
@@ -166,6 +171,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                       }) else { throw ScreenRecordingError.displayUnavailable }
                 return try await exporter.save(display: display, shapes: store.shapes(for: display.id))
             }
+            let frozen = FrozenBackgroundService(
+                enabled: settings.current.frozenBackground,
+                displays: { [weak overlays] in overlays?.captureDisplays ?? [] },
+                authorize: { try permission.ensureAccess() },
+                capture: { try await capture.captureAuthorized($0) },
+                pending: { [weak overlays] id, value in overlays?.setBackgroundPending(value, displayID: id) },
+                setImage: { [weak overlays] id, image in overlays?.setFrozenBackground(image, displayID: id) },
+                failure: { [weak model] error in
+                    NSLog("Frozen background capture failed; drawing remains available")
+                    model?.showStatus("Frozen background unavailable: \(error.localizedDescription)")
+                },
+                firstFrame: { [weak self] in self?.showFrozenHint() }
+            )
+            frozenBackground = frozen
+            effects.frozenBackground = frozen
+            overlays.onReconciled = { [weak frozen] in frozen?.reconcile() }
+            model.onFrozenChanged = { [weak frozen, weak settings] enabled in
+                if settings?.current.frozenBackground != enabled { settings?.update { $0.frozenBackground = enabled } }
+                frozen?.setEnabled(enabled)
+            }
+            model.onRefreshFrozen = { [weak frozen] in frozen?.refresh() }
             let diagnostics = DiagnosticsExporter(displays: displays, log: logger, settings: settings)
             let settingsModel = SettingsViewModel(toolbar: model, map: shortcuts, settings: settings,
                                                   hotkeys: hotkeyService, diagnostics: diagnostics)
@@ -206,6 +232,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         terminating = true
         singleInstance?.stop()
         singleInstance = nil
+        frozenBackground?.endDrawing()
+        frozenBackground = nil
         if let settingsShortcutMonitor { NSEvent.removeMonitor(settingsShortcutMonitor) }
         settingsShortcutMonitor = nil
         settingsWindow?.window?.close()
@@ -249,6 +277,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         pendingReopen = false
         modeController.handle(.showToolbar)
+    }
+
+    private func showFrozenHint() {
+        guard !terminating, let settings = settingsStore, !settings.current.frozenBackgroundHintShown else { return }
+        settings.update { $0.frozenBackgroundHintShown = true }
+        let previous = NSWorkspace.shared.frontmostApplication
+        let alert = NSAlert()
+        alert.messageText = "Background frozen"
+        alert.informativeText = "The screen behind your annotations is a still image. Use the snowflake to turn freezing off or Refresh to update it."
+        alert.window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 3)
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+        if NSApp.isActive, let previous, previous.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+           !previous.isTerminated, !previous.activate(options: []) {
+            NSLog("Could not restore the previous application after the frozen-background hint")
+        }
     }
 
     @objc private func openSettings() { settingsWindow?.present() }

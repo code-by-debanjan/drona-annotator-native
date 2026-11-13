@@ -13,6 +13,8 @@ final class OverlayManager: NSObject {
     private var tool: DrawingTool = .arrow
     private var style = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
     var orderOtherWindows: (() -> Void)?
+    var onReconciled: (() -> Void)?
+    var captureDisplays: [DisplayInfo] { displays.displays.filter { panels[$0.id] != nil } }
 
     init(displays: any DisplayProviding, frameForDisplay: @escaping (String) -> NSRect?,
          makePanel: @escaping (String, NSRect) -> any ManagedOverlay,
@@ -51,6 +53,14 @@ final class OverlayManager: NSObject {
         panels.values.forEach { $0.setDrawingSettings(tool: tool, style: style) }
     }
 
+    func setBackgroundPending(_ pending: Bool, displayID: String) {
+        panels[displayID]?.setBackgroundPending(pending)
+    }
+
+    func setFrozenBackground(_ capture: CapturedImage?, displayID: String) {
+        panels[displayID]?.setFrozenBackground(capture)
+    }
+
     @objc private func spaceChanged() {
         reconcile()
     }
@@ -87,5 +97,6 @@ final class OverlayManager: NSObject {
             panel.setDrawingEnabled(drawingEnabled)
         }
         orderAll()
+        onReconciled?()
     }
 }

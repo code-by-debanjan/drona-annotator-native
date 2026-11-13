@@ -49,6 +49,10 @@ final class ScreenCaptureService: ScreenCapturing {
         guard resolveDisplay(display) != nil else { throw ScreenRecordingError.displayUnavailable }
         try permission.ensureAccess()
         try Task.checkCancellation()
+        return try await captureAuthorized(display)
+    }
+
+    func captureAuthorized(_ display: DisplayInfo) async throws -> CapturedImage {
         guard let id = resolveDisplay(display) else { throw ScreenRecordingError.displayUnavailable }
         let widthValue = (display.bounds.width * display.scale).rounded()
         let heightValue = (display.bounds.height * display.scale).rounded()

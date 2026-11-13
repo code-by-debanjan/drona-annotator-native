@@ -22,12 +22,13 @@ final class SettingsViewModel {
     private(set) var duplicate: AppAction?
     private(set) var message = ""
     private(set) var theme: ThemeMode
-    private(set) var frozen: Bool
+    var frozen: Bool { toolbar.frozen }
 
     static let actions: [AppAction] = [
         .toolArrow, .toolRectangle, .toolEllipse, .toolPen, .toolText,
         .selectColor1, .selectColor2, .selectColor3, .selectColor4,
-        .undo, .redo, .clearAll, .toggleLayout, .exitDrawing, .toggleClickThrough, .quickAnnotate
+        .undo, .redo, .clearAll, .toggleLayout, .toggleFrozenBackground, .refreshBackground,
+        .exitDrawing, .toggleClickThrough, .quickAnnotate
     ]
 
     init(toolbar: ToolbarViewModel, map: ShortcutMap, settings: SettingsStore, hotkeys: CarbonHotkeyService?,
@@ -38,7 +39,6 @@ final class SettingsViewModel {
         self.hotkeys = hotkeys
         self.diagnostics = diagnostics
         theme = ThemeMode(rawValue: settings.current.theme) ?? .light
-        frozen = settings.current.frozenBackground
     }
 
     func setTheme(_ mode: ThemeMode) {
@@ -48,8 +48,8 @@ final class SettingsViewModel {
     }
 
     func setFrozen(_ enabled: Bool) {
-        frozen = enabled
         settings.update { $0.frozenBackground = enabled }
+        toolbar.setFrozen(enabled)
     }
 
     func beginDiagnostics() -> String? {
@@ -248,7 +248,8 @@ private struct SettingsView: View {
             Form {
                 Toggle("Freeze background while drawing", isOn: Binding(get: { model.frozen },
                                                                         set: { model.setFrozen($0) }))
-                Text("Background capture will be available in a later update.").foregroundStyle(.secondary)
+                Text("A still image is shown behind annotations while drawing. Refresh it from the toolbar.")
+                    .foregroundStyle(.secondary)
             }.padding().tabItem { Text("Drawing") }.tag(SettingsSection.drawing)
             about.tabItem { Text("About") }.tag(SettingsSection.about)
         }
