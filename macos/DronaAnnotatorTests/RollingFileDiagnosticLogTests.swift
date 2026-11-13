@@ -26,4 +26,32 @@ final class RollingFileDiagnosticLogTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: file) }
         XCTAssertThrowsError(try RollingFileDiagnosticLog(directory: file.appendingPathComponent("logs")))
     }
+
+    @MainActor
+    func testDiagnosticsExportWritesLocalAndRejectsRemote() throws {
+        let destination = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: destination) }
+        try DiagnosticsExporter.save("preview\n", to: destination)
+        XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), "preview\n")
+        XCTAssertThrowsError(try DiagnosticsExporter.save("preview", to: URL(string: "https://example.com/report")!))
+    }
+
+    func testApplicationBundlesNonemptyNotices() throws {
+        let url = try XCTUnwrap(Bundle(for: AppDelegate.self).url(forResource: "ThirdPartyNotices", withExtension: "txt"))
+        XCTAssertFalse(try Data(contentsOf: url).isEmpty)
+    }
+
+    func testRealLogMessagesAreOmittedFromDiagnostics() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let log = try RollingFileDiagnosticLog(directory: directory)
+        try log.write(level: .warning, category: "settings", message: "/Users/private/file.txt window-title typed-text")
+        let report = DiagnosticsReport.build(version: "1.0", build: "1",
+                                             os: .init(majorVersion: 15, minorVersion: 0, patchVersion: 0),
+                                             displays: [], logLines: try log.recentLines(), checks: [.logReadable: true])
+        XCTAssertTrue(report.contains("[WARN] settings: [message omitted]"))
+        for secret in ["/Users/private/file.txt", "window-title", "typed-text"] {
+            XCTAssertFalse(report.contains(secret))
+        }
+    }
 }

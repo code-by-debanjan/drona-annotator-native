@@ -117,7 +117,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let screen = selectedDisplay.flatMap { displays.screen(for: $0.id) } ?? NSScreen.screens.first
             let panel = ToolbarPanel(model: model, screen: screen, placement: saved)
             toolbar = panel
-            let settingsModel = SettingsViewModel(toolbar: model, map: shortcuts, settings: settings, hotkeys: hotkeyService)
+            let diagnostics = DiagnosticsExporter(displays: displays, log: logger, settings: settings)
+            let settingsModel = SettingsViewModel(toolbar: model, map: shortcuts, settings: settings,
+                                                  hotkeys: hotkeyService, diagnostics: diagnostics)
             let settingsWindow = SettingsWindowController(model: settingsModel, toolbar: panel)
             self.settingsWindow = settingsWindow
             model.onOpenSettings = { [weak settingsWindow] in settingsWindow?.present() }
@@ -180,6 +182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         for (title, action) in [("Quick Annotate", #selector(quickAnnotate)),
                                 ("Show toolbar", #selector(showToolbar)), ("Settings", #selector(openSettings)),
+                                ("About", #selector(openAbout)),
                                 ("Quit", #selector(quit))] {
             let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
             entry.target = self
@@ -192,6 +195,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func quickAnnotate() { modeController?.handle(.quickAnnotate) }
     @objc private func showToolbar() { modeController?.handle(.showToolbar) }
     @objc private func openSettings() { settingsWindow?.present() }
+    @objc private func openAbout() {
+        settingsWindow?.model.section = .about
+        settingsWindow?.present()
+    }
     @objc private func quit() { NSApplication.shared.terminate(nil) }
 
     @objc private func toolbarMoved() {

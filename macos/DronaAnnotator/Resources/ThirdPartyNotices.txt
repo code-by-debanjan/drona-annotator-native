@@ -1,0 +1,5 @@
+Drona Annotator - third-party notices
+
+The macOS application currently has no third-party package dependencies or bundled third-party fonts.
+DronaCore is part of Drona Annotator. The application uses Apple system frameworks, system fonts,
+and SF Symbols provided by macOS. No third-party font or icon files are distributed in this bundle.

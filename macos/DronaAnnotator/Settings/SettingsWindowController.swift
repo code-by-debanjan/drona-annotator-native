@@ -3,13 +3,21 @@ import DronaCore
 import Observation
 import SwiftUI
 
+enum SettingsSection: Hashable {
+    case shortcuts, appearance, layout, drawing, about
+}
+
 @MainActor @Observable
 final class SettingsViewModel {
     let toolbar: ToolbarViewModel
     let map: ShortcutMap
     let settings: SettingsStore
     let hotkeys: CarbonHotkeyService?
+    let diagnostics: DiagnosticsExporter?
     private var monitor: Any?
+    private var diagnosticsActive = false
+    var section: SettingsSection = .shortcuts
+    var showDiagnostics = false
     private(set) var recording: AppAction?
     private(set) var duplicate: AppAction?
     private(set) var message = ""
@@ -22,11 +30,13 @@ final class SettingsViewModel {
         .undo, .redo, .clearAll, .toggleLayout, .exitDrawing, .toggleClickThrough, .quickAnnotate
     ]
 
-    init(toolbar: ToolbarViewModel, map: ShortcutMap, settings: SettingsStore, hotkeys: CarbonHotkeyService?) {
+    init(toolbar: ToolbarViewModel, map: ShortcutMap, settings: SettingsStore, hotkeys: CarbonHotkeyService?,
+         diagnostics: DiagnosticsExporter? = nil) {
         self.toolbar = toolbar
         self.map = map
         self.settings = settings
         self.hotkeys = hotkeys
+        self.diagnostics = diagnostics
         theme = ThemeMode(rawValue: settings.current.theme) ?? .light
         frozen = settings.current.frozenBackground
     }
@@ -40,6 +50,23 @@ final class SettingsViewModel {
     func setFrozen(_ enabled: Bool) {
         frozen = enabled
         settings.update { $0.frozenBackground = enabled }
+    }
+
+    func beginDiagnostics() -> String? {
+        cancelRecording()
+        guard let diagnostics else {
+            message = "Diagnostics are unavailable."
+            return nil
+        }
+        hotkeys?.suspendAll()
+        diagnosticsActive = true
+        return diagnostics.report()
+    }
+
+    func endDiagnostics() {
+        guard diagnosticsActive else { return }
+        diagnosticsActive = false
+        hotkeys?.resumeAll()
     }
 
     func beginRecording(_ action: AppAction) {
@@ -182,6 +209,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         model.cancelRecording()
+        model.showDiagnostics = false
+        model.endDiagnostics()
         if NSApp.isActive, let previousApplication, !previousApplication.isTerminated,
            !previousApplication.activate(options: []) {
             NSLog("Could not restore the previous application after closing Settings")
@@ -193,10 +222,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 @MainActor
 private struct SettingsView: View {
     @Bindable var model: SettingsViewModel
+    @State private var report: String?
+    @State private var saveError: String?
 
     var body: some View {
-        TabView {
-            shortcuts.tabItem { Text("Shortcuts") }
+        TabView(selection: $model.section) {
+            shortcuts.tabItem { Text("Shortcuts") }.tag(SettingsSection.shortcuts)
             Form {
                 Picker("Theme", selection: Binding(get: { model.theme }, set: { model.setTheme($0) })) {
                     Text("System").tag(ThemeMode.system)
@@ -204,7 +235,7 @@ private struct SettingsView: View {
                     Text("Dark").tag(ThemeMode.dark)
                 }
                 .pickerStyle(.radioGroup)
-            }.padding().tabItem { Text("Appearance") }
+            }.padding().tabItem { Text("Appearance") }.tag(SettingsSection.appearance)
             Form {
                 Picker("Toolbar layout", selection: Binding(get: { model.toolbar.layout },
                                                            set: { model.toolbar.setLayout($0) })) {
@@ -212,14 +243,75 @@ private struct SettingsView: View {
                     Text("Vertical").tag(ToolbarLayout.vertical)
                 }
                 .pickerStyle(.radioGroup)
-            }.padding().tabItem { Text("Layout") }
+            }.padding().tabItem { Text("Layout") }.tag(SettingsSection.layout)
             Form {
                 Toggle("Freeze background while drawing", isOn: Binding(get: { model.frozen },
                                                                         set: { model.setFrozen($0) }))
                 Text("Background capture will be available in a later update.").foregroundStyle(.secondary)
-            }.padding().tabItem { Text("Drawing") }
+            }.padding().tabItem { Text("Drawing") }.tag(SettingsSection.drawing)
+            about.tabItem { Text("About") }.tag(SettingsSection.about)
         }
         .padding()
+        .onChange(of: model.section) { _, _ in model.cancelRecording() }
+        .sheet(isPresented: $model.showDiagnostics, onDismiss: { model.endDiagnostics() }) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Diagnostics preview").font(.headline)
+                Text("The app does not upload this report. A cloud-synced folder may synchronize it.")
+                ScrollView { Text(report ?? "").textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+                HStack {
+                    Spacer()
+                    Button("Cancel") { model.showDiagnostics = false }
+                    Button("Save...") { saveReport() }
+                }
+            }
+            .padding().frame(width: 520, height: 440)
+            .alert("Could not export diagnostics", isPresented: Binding(get: { saveError != nil },
+                                                                          set: { if !$0 { saveError = nil } })) {
+                Button("OK") { saveError = nil }
+            } message: { Text(saveError ?? "") }
+        }
+    }
+
+    private var about: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 48, height: 48)
+                VStack(alignment: .leading) {
+                    Text("Drona Annotator").font(.title2)
+                    Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown") (build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "unknown")")
+                }
+            }
+            Text("Copyright © 2026 Debanjan Bhattacharya. All rights reserved.")
+            if let url = Bundle.main.url(forResource: "ThirdPartyNotices", withExtension: "txt"),
+               let notices = try? String(contentsOf: url, encoding: .utf8), !notices.isEmpty {
+                ScrollView { Text(notices).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+            } else {
+                Text("Bundled notices are unavailable.").foregroundStyle(.red)
+            }
+            Button("Export diagnostics...") {
+                if let preview = model.beginDiagnostics() {
+                    report = preview
+                    model.showDiagnostics = true
+                }
+            }
+            .disabled(model.diagnostics == nil)
+        }.padding().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func saveReport() {
+        guard let report else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "Drona-diagnostics.txt"
+        panel.title = "Export diagnostics"
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 4)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try DiagnosticsExporter.save(report, to: url)
+            model.showDiagnostics = false
+        } catch {
+            NSLog("Could not export diagnostics: %@", String(describing: error))
+            saveError = error.localizedDescription
+        }
     }
 
     private var shortcuts: some View {

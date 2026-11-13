@@ -58,6 +58,14 @@ final class RollingFileDiagnosticLog: DiagnosticLogging {
         try handle.close()
     }
 
+    func recentLines(limit: Int = 100) throws -> [String] {
+        precondition(limit > 0)
+        lock.lock()
+        defer { lock.unlock() }
+        let content = try String(contentsOf: fileURL(0), encoding: .utf8)
+        return content.split(whereSeparator: \.isNewline).suffix(limit).map(String.init)
+    }
+
     private func fileURL(_ index: Int) -> URL {
         directory.appendingPathComponent(index == 0 ? "drona.log" : "drona.log.\(index)")
     }
