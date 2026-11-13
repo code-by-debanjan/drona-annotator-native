@@ -58,7 +58,65 @@ final class AnnotationCanvasViewTests: XCTestCase {
             canvas.end(at: NSPoint(x: 12, y: 15))
             XCTAssertFalse(store.hasAnyShapes)
             XCTAssertFalse(history.canUndo)
-            XCTAssertTrue((canvas.layer?.sublayers?.last?.sublayers ?? []).isEmpty)
+            XCTAssertTrue((canvas.layer?.sublayers?[1].sublayers ?? []).isEmpty)
+        }
+    }
+
+    // contract: C-TBR-5
+    func testCursorIndicatorTracksRemappingAndNeverInterceptsDrawing() async throws {
+        let state = try await MainActor.run {
+            _ = NSApplication.shared
+            let shortcuts = ShortcutMap()
+            let store = DisplayCanvasStore()
+            let canvas = AnnotationCanvasView(store: store, history: UndoCoordinator(), displayID: "A", shortcuts: shortcuts)
+            let panel = OverlayPanel(frame: NSRect(x: 0, y: 0, width: 200, height: 150), canvas: canvas)
+            panel.setDrawingEnabled(true)
+            canvas.currentTool = .pen
+            @MainActor func event(_ type: NSEvent.EventType, _ point: NSPoint) throws -> NSEvent {
+                try XCTUnwrap(NSEvent.mouseEvent(with: type, location: canvas.convert(point, to: nil), modifierFlags: [],
+                                                timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                                                eventNumber: 1, clickCount: 1, pressure: 1))
+            }
+            canvas.mouseMoved(with: try event(.mouseMoved, NSPoint(x: 100, y: 100)))
+            XCTAssertEqual(canvas.cursorIndicator.text, "P")
+            XCTAssertFalse(canvas.cursorIndicator.isHidden)
+            XCTAssertEqual(canvas.cursorIndicator.frame.origin, NSPoint(x: 74, y: 74))
+            XCTAssertEqual(canvas.cursorIndicator.animation(forKey: "fadeIn")?.duration, 0.1)
+            let throughChip = NSPoint(x: 80, y: 80)
+            XCTAssertTrue(canvas.hitTest(throughChip) === canvas)
+            canvas.mouseDown(with: try event(.leftMouseDown, throughChip))
+            canvas.mouseDragged(with: try event(.leftMouseDragged, NSPoint(x: 100, y: 95)))
+            canvas.mouseUp(with: try event(.leftMouseUp, NSPoint(x: 100, y: 95)))
+            guard case .pen = store.shapes(for: "A").first else {
+                XCTFail("Expected a pen mark through the indicator")
+                return (panel, canvas, shortcuts)
+            }
+            shortcuts.set(.toolPen, combo: KeyCombo(modifiers: .cmd, key: .q))
+            return (panel, canvas, shortcuts)
+        }
+        await Task.yield()
+        await MainActor.run {
+            let (_, canvas, shortcuts) = state
+            XCTAssertEqual(canvas.cursorIndicator.text, "Q")
+            XCTAssertFalse(canvas.cursorIndicator.isHidden)
+            shortcuts.set(.toolPen, combo: nil)
+        }
+        await Task.yield()
+        await MainActor.run {
+            let (panel, canvas, _) = state
+            defer { panel.close() }
+            XCTAssertEqual(canvas.cursorIndicator.text, "")
+            XCTAssertTrue(canvas.cursorIndicator.isHidden)
+            canvas.currentTool = .text
+            XCTAssertEqual(canvas.cursorIndicator.text, "T")
+            XCTAssertFalse(canvas.cursorIndicator.isHidden)
+            canvas.begin(at: NSPoint(x: 100, y: 80))
+            XCTAssertTrue(canvas.cursorIndicator.isHidden)
+            canvas.cancel()
+            XCTAssertFalse(canvas.cursorIndicator.isHidden)
+            panel.setDrawingEnabled(false)
+            XCTAssertTrue(panel.ignoresMouseEvents)
+            XCTAssertTrue(canvas.cursorIndicator.isHidden)
         }
     }
 

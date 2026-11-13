@@ -19,28 +19,38 @@ final class AnnotationCanvasView: NSView {
     private let store: DisplayCanvasStore
     private let history: UndoCoordinator
     private let displayID: String
+    private let shortcuts: ShortcutMap
     private let committedRoot = CALayer()
     private let liveRoot = CALayer()
+    let cursorIndicator = CursorIndicatorLayer()
     private var layers: [UUID: (shape: Shape, layer: CALayer)] = [:]
     private var inProgress: Gesture?
     private var textEntry: TextEntryField?
+    private var pointerTracking: NSTrackingArea?
+    private var pointerInside = false
+    private var indicatorEnabled = false
     private(set) var committedLayerAdditionCount = 0
     var acceptsPointerEvents = true
-    var currentTool: DrawingTool = .arrow
+    var currentTool: DrawingTool = .arrow {
+        didSet { updateIndicatorText() }
+    }
     var currentStyle = Style.make(color: Swatches.all[0], opacity: 1, weight: 4, fontSize: 24)
     var onTextEditingChange: ((Bool) -> Void)?
 
-    init(store: DisplayCanvasStore, history: UndoCoordinator, displayID: String) {
+    init(store: DisplayCanvasStore, history: UndoCoordinator, displayID: String, shortcuts: ShortcutMap? = nil) {
         self.store = store
         self.history = history
         self.displayID = displayID
+        self.shortcuts = shortcuts ?? ShortcutMap()
         super.init(frame: .zero)
         wantsLayer = true
         committedRoot.isGeometryFlipped = true
         liveRoot.isGeometryFlipped = true
         layer?.addSublayer(committedRoot)
         layer?.addSublayer(liveRoot)
+        layer?.addSublayer(cursorIndicator)
         observeStore()
+        observeShortcuts()
     }
 
     required init?(coder: NSCoder) {
@@ -69,14 +79,52 @@ final class AnnotationCanvasView: NSView {
             entry.layer.sublayers?.forEach { $0.contentsScale = scale }
         }
         liveRoot.sublayers?.forEach { $0.sublayers?.forEach { $0.contentsScale = scale } }
+        cursorIndicator.updateScale(scale)
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        effectiveAppearance.performAsCurrentDrawingAppearance { cursorIndicator.updateAppearance() }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        window?.acceptsMouseMovedEvents = true
+        cursorIndicator.updateScale(window?.backingScaleFactor ?? 1)
+    }
+
+    override func updateTrackingAreas() {
+        if let pointerTracking { removeTrackingArea(pointerTracking) }
+        let area = NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited, .mouseMoved],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        pointerTracking = area
+        super.updateTrackingAreas()
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        updatePointer(at: convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        updatePointer(at: convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        pointerInside = false
+        updateIndicatorVisibility()
     }
 
     override func mouseDown(with event: NSEvent) {
-        begin(at: convert(event.locationInWindow, from: nil))
+        let point = convert(event.locationInWindow, from: nil)
+        updatePointer(at: point)
+        begin(at: point)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        update(to: convert(event.locationInWindow, from: nil))
+        let point = convert(event.locationInWindow, from: nil)
+        updatePointer(at: point)
+        update(to: point)
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -124,6 +172,47 @@ final class AnnotationCanvasView: NSView {
         withoutAnimation { liveRoot.sublayers?.forEach { $0.removeFromSuperlayer() } }
     }
 
+    func setIndicatorEnabled(_ enabled: Bool) {
+        indicatorEnabled = enabled
+        if !enabled { pointerInside = false }
+        updateIndicatorVisibility()
+    }
+
+    private func updatePointer(at point: NSPoint) {
+        pointerInside = bounds.contains(point)
+        withoutAnimation {
+            cursorIndicator.position = CGPoint(x: max(bounds.minX, point.x - 26),
+                                               y: max(bounds.minY, point.y - 26))
+        }
+        updateIndicatorVisibility()
+    }
+
+    private func observeShortcuts() {
+        withObservationTracking {
+            _ = shortcuts.bindings
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.observeShortcuts() }
+        }
+        updateIndicatorText()
+    }
+
+    private func updateIndicatorText() {
+        let action: AppAction
+        switch currentTool {
+        case .arrow: action = .toolArrow
+        case .rectangle: action = .toolRectangle
+        case .ellipse: action = .toolEllipse
+        case .pen: action = .toolPen
+        case .text: action = .toolText
+        }
+        cursorIndicator.setText(shortcuts.get(action).flatMap { $0.key.rawValue.first }.map(String.init) ?? "")
+        updateIndicatorVisibility()
+    }
+
+    private func updateIndicatorVisibility() {
+        cursorIndicator.setVisible(indicatorEnabled && pointerInside && textEntry == nil && !cursorIndicator.text.isEmpty)
+    }
+
     private func makeShape(_ gesture: Gesture, end: Vec2) -> Shape {
         switch gesture.tool {
         case .arrow:
@@ -147,11 +236,13 @@ final class AnnotationCanvasView: NSView {
         let style = currentStyle
         let field = TextEntryField(style: style, position: point, availableWidth: bounds.maxX - point.x)
         textEntry = field
+        updateIndicatorVisibility()
         field.onFinish = { [weak self, weak field] text in
             guard let self, let field else { return }
             self.textEntry = nil
             field.removeFromSuperview()
             self.onTextEditingChange?(false)
+            self.updateIndicatorVisibility()
             if let text {
                 let shape = Shape.text(id: UUID(), style: style, position: Vec2(x: point.x, y: point.y), text: text)
                 self.history.execute(CommitShapeCommand(store: self.store, displayID: self.displayID, shape: shape))

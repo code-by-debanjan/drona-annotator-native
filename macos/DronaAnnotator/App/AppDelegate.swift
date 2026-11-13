@@ -33,11 +33,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             log = logger
             let displays = DisplayService()
+            let shortcuts = ShortcutMap()
             let overlays = OverlayManager(
                 displays: displays,
                 frameForDisplay: { displays.screen(for: $0)?.frame },
-                makePanel: { [weak self, store, history] id, frame in
-                    OverlayPanel(frame: frame, canvas: AnnotationCanvasView(store: store, history: history, displayID: id),
+                makePanel: { [weak self, store, history, shortcuts] id, frame in
+                    OverlayPanel(frame: frame, canvas: AnnotationCanvasView(store: store, history: history,
+                                                                           displayID: id, shortcuts: shortcuts),
                                  onTextEditingChange: { [weak self] editing in
                                      self?.modeEffects?.setTextEditing(editing, displayID: id)
                                  })
@@ -49,7 +51,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let mode = ModeController(effects: effects)
             modeController = mode
             effects.mode = mode
-            let shortcuts = ShortcutMap()
             let hotkeyService: CarbonHotkeyService?
             do {
                 let native = try CarbonHotkeyNative()

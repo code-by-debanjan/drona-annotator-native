@@ -62,6 +62,7 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
 
     func setDrawingEnabled(_ enabled: Bool) {
         ignoresMouseEvents = !enabled
+        canvas.setIndicatorEnabled(enabled)
         if !enabled { canvas.cancel() }
     }
 
