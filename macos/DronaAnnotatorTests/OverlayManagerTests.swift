@@ -520,6 +520,7 @@ private final class FakePanel: ManagedOverlay {
     func cancelPixelErase() -> Bool { false }
     func setBackgroundPending(_ pending: Bool) {}
     func setFrozenBackground(_ capture: CapturedImage?) {}
+    func setLiveBackground(_ frame: LiveFrame?) {}
     func setWhiteboard(color: String?) { boardColor = color }
     func show() { shows += 1 }
     func close() { closes += 1 }

@@ -21,6 +21,7 @@ final class AnnotationCanvasView: NSView {
     private let displayID: String
     private let shortcuts: ShortcutMap
     private let frozenRoot = CALayer()
+    private var liveFrame: LiveFrame?
     let committedRoot = CALayer()
     let liveRoot = CALayer()
     let cursorIndicator = CursorIndicatorLayer()
@@ -241,6 +242,15 @@ final class AnnotationCanvasView: NSView {
         withoutAnimation {
             frozenRoot.contents = capture?.image
             frozenRoot.contentsScale = capture?.scale ?? 1
+            liveFrame = nil
+        }
+    }
+
+    func setLiveBackground(_ frame: LiveFrame?) {
+        withoutAnimation {
+            frozenRoot.contents = frame?.surface
+            frozenRoot.contentsScale = frame?.scale ?? 1
+            liveFrame = frame
         }
     }
 

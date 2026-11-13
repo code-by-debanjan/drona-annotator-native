@@ -2481,7 +2481,7 @@ The file also has `open` of an unknown display (nothing happens), `commit`/`undo
 
 **ID:** `CAP-5` · **Module:** CAP · **Size:** W: L / M: L · **Builds on:** Scenarios 19, 24, 25, 26, 34 · **Gate:** research spike first
 
-**Status (2026-10-13, Windows):** built with spike candidate A (DXGI live mirror, all Drona windows excluded for the whole feed); the policy, setting, fallback and tests are done, and a real-hardware check passed on one machine. The **screen-share viewer check is not done** (marks are expected to be invisible to viewers), so the gate is open and the setting stays Off by default; B and C were not tried. Details in `docs/DECISIONS.md` and `docs/PARITY.md`. macOS is deferred.
+**Status:** Windows uses spike candidate A (DXGI live mirror, all Drona windows excluded for the whole feed); a real-hardware check passed on one machine. The screen-share viewer check is not done, so the gate is open and the setting stays Off by default; B and C were not tried. macOS has a default-off ScreenCaptureKit implementation and fake-source tests, but no real streaming or hardware spike verification yet. Details are in `docs/DECISIONS.md` and `docs/PARITY.md`.
 
 **Goal:** An optional **Live background** setting (Settings > Drawing, default **Off**) so that while drawing, the content behind the marks keeps moving and video does **not** go black, instead of being frozen (Spec 3.8a, rules `C-LIVE-1` to `C-LIVE-4`). This is the last feature scenario; it starts with a short research spike because Windows has a real conflict between live capture and screen sharing (Spec RW5, RW9).
 
@@ -2576,6 +2576,8 @@ The file also has `open` of an unknown display (nothing happens), `commit`/`undo
 8. Tests: policy vectors, fallback logic with a fake source, stop-on-leave leak test; tags `C-LIVE-1` to `C-LIVE-4`. Hands-on: browser video, full-screen video, media player, animation, live terminal, video call tile, screen-share viewer.
 
 #### macOS (Swift)
+
+**Status:** partially implemented. The default-off setting, policy, stream lifecycle, application exclusion filter and fallback are wired and covered with fake sources. Real screen streaming, video, screen-share viewer, memory, energy and latency checks remain open; the spike is not accepted.
 
 **Touches:** `DronaCore/.../Application/BackgroundPolicy.swift`, `DronaAnnotator/Platform/LiveCaptureService.swift`, `DronaAnnotator/App/LiveBackgroundService.swift`, `DronaAnnotator/Overlay/FrozenBackgroundView.swift` (reused), `DronaAnnotator/Settings/DrawingView.swift`.
 

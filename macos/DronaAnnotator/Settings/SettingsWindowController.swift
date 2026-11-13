@@ -314,7 +314,11 @@ private struct SettingsView: View {
                 }
                 Toggle("Freeze background while drawing", isOn: Binding(get: { model.frozen },
                                                                         set: { model.setFrozen($0) }))
-                Text("A still image is shown behind annotations while drawing. Refresh it from the toolbar.")
+                Text("A still image is shown behind annotations while drawing. Live background takes priority when enabled.")
+                    .foregroundStyle(.secondary)
+                Toggle("Live background (no freeze)", isOn: Binding(get: { model.toolbar.liveBackground },
+                                                                     set: { model.toolbar.setLiveBackground($0) }))
+                Text("The screen stays live behind marks. macOS may show a Screen Recording indicator. Protected video may appear black.")
                     .foregroundStyle(.secondary)
             }.padding().tabItem { Text("Drawing") }.tag(SettingsSection.drawing)
             Form {

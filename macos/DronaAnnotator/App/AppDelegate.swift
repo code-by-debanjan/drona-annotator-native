@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastSavedShortcuts: [AppAction: KeyCombo] = [:]
     private var statusItem: StatusItemController?
     private var trayController: TrayController?
-    private var frozenBackground: FrozenBackgroundService?
+    private var drawingBackground: DrawingBackgroundService?
     private var whiteboard: WhiteboardController?
     private var colorDialog: NativeColorDialogCoordinator?
     private var singleInstance: SingleInstance?
@@ -214,7 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             toolbar = panel
             let permission = ScreenRecordingPermission()
-            let capture = ScreenCaptureService(permission: permission) { [weak displays] display in
+            let resolveDisplay: (DisplayInfo) -> CGDirectDisplayID? = { [weak displays] display in
                 guard let displays, displays.displays.contains(where: {
                     $0.id == display.id && $0.bounds == display.bounds && $0.scale == display.scale
                 }),
@@ -224,6 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 return CGDirectDisplayID(number.uint32Value)
             }
+            let capture = ScreenCaptureService(permission: permission, resolveDisplay: resolveDisplay)
             let exporter = ExportService(capture: capture, compositor: LayerExportCompositor(), paths: DefaultAppPaths())
             let captureDisplay: () throws -> DisplayInfo = { [weak panel, weak displays] in
                 guard let panel, let displays,
@@ -260,12 +261,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 },
                 firstFrame: { [weak self] in self?.showFrozenHint() }
             )
-            frozenBackground = frozen
-            effects.frozenBackground = frozen
-            board.onChanged = { [weak board, weak overlays, weak frozen, weak settings] in
+            let live = LiveBackgroundService(
+                displays: { [weak overlays] in overlays?.captureDisplays ?? [] },
+                authorize: { try permission.ensureAccess() },
+                makeSource: { LiveCaptureService(resolveDisplay: resolveDisplay) },
+                pending: { [weak overlays] id, value in overlays?.setBackgroundPending(value, displayID: id) },
+                setFrame: { [weak overlays] id, frame in overlays?.setLiveBackground(frame, displayID: id) }
+            )
+            let background = DrawingBackgroundService(frozen: frozen, live: live,
+                                                      liveEnabled: settings.current.liveBackground)
+            drawingBackground = background
+            effects.background = background
+            background.onLiveFailure = { [weak model] error, canRetryCapture in
+                NSLog("Live background failed: %@", String(describing: error))
+                let fallback = model?.frozen == true && canRetryCapture ? " Using the frozen screen instead." : ""
+                model?.showStatus("Live background isn't available on this display. Drawing still works.\(fallback)")
+            }
+            board.onChanged = { [weak board, weak overlays, weak background, weak settings] in
                 guard let board else { return }
                 overlays?.setWhiteboard(displayID: board.displayID, visible: board.isVisible, color: board.color)
-                frozen?.reconcile()
+                background?.reconcile()
                 if let settings, settings.current.boardColor != board.color {
                     settings.update { $0.boardColor = board.color }
                 }
@@ -273,7 +288,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             board.onRemovedDisplay = { [weak model] in
                 model?.showStatus("The whiteboard closed because its display was disconnected. Your marks will return with the display.")
             }
-            overlays.onReconciled = { [weak self, weak board, weak frozen, weak panel, weak displays, weak model] in
+            overlays.onReconciled = { [weak self, weak board, weak background, weak panel, weak displays, weak model] in
                 guard let displays else { return }
                 board?.displaysChanged()
                 let lostDisplay = toolbarDisplayID.map { id in !displays.displays.contains(where: { $0.id == id }) } ?? false
@@ -284,13 +299,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let panel, let actual = displays.displayID(at: panel.barAnchor) { toolbarDisplayID = actual }
                 model?.setToolbarDisplayID(toolbarDisplayID)
                 self?.settingsWindow?.model.refreshBoardDisplays()
-                frozen?.reconcile()
+                background?.reconcile()
             }
-            model.onFrozenChanged = { [weak frozen, weak settings] enabled in
+            model.onFrozenChanged = { [weak background, weak settings] enabled in
                 if settings?.current.frozenBackground != enabled { settings?.update { $0.frozenBackground = enabled } }
-                frozen?.setEnabled(enabled)
+                background?.setFrozen(enabled)
             }
-            model.onRefreshFrozen = { [weak frozen] in frozen?.refresh() }
+            model.onLiveChanged = { [weak background, weak settings] enabled in
+                if settings?.current.liveBackground != enabled { settings?.update { $0.liveBackground = enabled } }
+                background?.setLive(enabled)
+            }
+            model.onRefreshFrozen = { [weak background] in background?.refresh() }
             let diagnostics = DiagnosticsExporter(displays: displays, log: logger, settings: settings)
             let settingsModel = SettingsViewModel(toolbar: model, map: shortcuts, settings: settings,
                                                   hotkeys: hotkeyService, diagnostics: diagnostics)
@@ -353,8 +372,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         singleInstance = nil
         colorDialog?.finish(confirmed: false)
         colorDialog = nil
-        frozenBackground?.endDrawing()
-        frozenBackground = nil
+        drawingBackground?.end()
+        drawingBackground = nil
         whiteboard = nil
         if let settingsShortcutMonitor { NSEvent.removeMonitor(settingsShortcutMonitor) }
         settingsShortcutMonitor = nil

@@ -101,6 +101,10 @@ final class OverlayManager: NSObject {
         panels[displayID]?.setFrozenBackground(capture)
     }
 
+    func setLiveBackground(_ frame: LiveFrame?, displayID: String) {
+        panels[displayID]?.setLiveBackground(frame)
+    }
+
     func setWhiteboard(displayID: String?, visible: Bool, color: String) {
         boardDisplayID = displayID
         boardVisible = visible

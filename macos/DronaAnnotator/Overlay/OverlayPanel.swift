@@ -10,6 +10,7 @@ protocol ManagedOverlay: AnyObject {
     func cancelPixelErase() -> Bool
     func setBackgroundPending(_ pending: Bool)
     func setFrozenBackground(_ capture: CapturedImage?)
+    func setLiveBackground(_ frame: LiveFrame?)
     func setWhiteboard(color: String?)
     func show()
     func close()
@@ -99,6 +100,10 @@ final class OverlayPanel: NSPanel, ManagedOverlay {
 
     func setFrozenBackground(_ capture: CapturedImage?) {
         canvas.setFrozenBackground(capture)
+    }
+
+    func setLiveBackground(_ frame: LiveFrame?) {
+        canvas.setLiveBackground(frame)
     }
 
     func setWhiteboard(color: String?) {

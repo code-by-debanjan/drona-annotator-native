@@ -56,7 +56,7 @@ final class ScreenRecordingPermission: ScreenRecordingAuthorizing {
         let previous = NSWorkspace.shared.frontmostApplication
         let alert = NSAlert()
         alert.messageText = "Allow Screen Recording"
-        alert.informativeText = "Drona needs Screen Recording access to save screenshots and freeze the background while drawing. You can turn freezing off in Settings. Nothing is uploaded, and you can continue drawing without permission."
+        alert.informativeText = "Drona needs Screen Recording access to save screenshots and show frozen or live backgrounds while drawing. You can turn these backgrounds off in Settings. Nothing is uploaded, and you can continue drawing without permission."
         alert.addButton(withTitle: "Continue")
         alert.addButton(withTitle: "Not now")
         alert.addButton(withTitle: "Open System Settings")

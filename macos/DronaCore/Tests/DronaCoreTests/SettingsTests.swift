@@ -54,12 +54,14 @@ final class SettingsTests: XCTestCase {
                 $0.toolbar.layout = "Vertical"
                 $0.fontSize = 48
                 $0.frozenBackground = false
+                $0.liveBackground = true
                 $0.shortcuts.updateValue(nil, forKey: "ToolArrow")
                 $0.shortcuts["ToolPen"] = "Cmd+Q"
             }
             try store.flush()
             let restored = try SettingsStore(url: file) { _ in XCTFail("Unexpected warning") }
             XCTAssertEqual(restored.current, store.current)
+            XCTAssertTrue(restored.current.liveBackground)
             XCTAssertEqual(try Data(contentsOf: file.appendingPathExtension("bak")), corrupt)
         }
     }

@@ -4,6 +4,14 @@ Records the outcome of every scenario gate and spike (Roadmap sections 1.1 item 
 
 Format: `## <date> - <Scenario ID>: <short title>`, then what was tried, the result, and the decision taken.
 
+## 2026-11-13 - CAP-5 (Scenario 35, macOS): preliminary live-capture research
+
+Apple documents `SCStream` as a configurable video stream and `SCContentFilter(display:excludingApplications:exceptingWindows:)` as excluding the specified applications' windows from that stream. The existing screenshot service already uses this application-level filter for Drona. This makes a 30 fps ScreenCaptureKit stream with Drona excluded a candidate for the live background; unlike globally marking windows excluded, the filter applies to the app's capture stream.
+
+This is an API review, not a completed hardware spike or a release go decision. A default-off macOS implementation now uses the candidate API, with fake-source lifecycle and fallback tests and the shared policy vector. Live-off retains the existing frozen behavior. Actual streaming, video playback, feedback exclusion, latency, CPU/GPU/memory, the system recording indicator and what a separate screen-share viewer sees have not been measured; these remain release gates.
+
+Sources: [SCStream](https://developer.apple.com/documentation/screencapturekit/scstream), [application exclusion filter](https://developer.apple.com/documentation/screencapturekit/sccontentfilter/init(display:excludingapplications:exceptingwindows:)).
+
 ## 2026-11-13 - macOS distribution and CI
 
 The product owner decided to distribute the macOS app through GitHub only, not the Mac App Store. App Store Connect, TestFlight, and App Review are no longer prerequisites or release targets. Signing and notarization for a GitHub download have not yet been decided; users may encounter Gatekeeper warnings with an unsigned build.

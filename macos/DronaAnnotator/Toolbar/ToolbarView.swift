@@ -129,12 +129,22 @@ struct ToolbarView: View {
                                 in: RoundedRectangle(cornerRadius: 6))
             }
             .buttonStyle(.plain)
+            .disabled(model.liveBackground)
             .accessibilityLabel("Frozen background")
             .accessibilityValue(model.frozen ? "On" : "Off")
-            .help(model.tooltip(model.frozen ? "Turn frozen background off" : "Turn frozen background on",
-                                action: .toggleFrozenBackground))
-            actionButton("Refresh frozen background", "arrow.clockwise", .refreshBackground,
-                         disabled: !model.frozen || model.clickThrough, action: model.refreshFrozen)
+            .help(model.liveBackground ? "Live background is on" :
+                model.tooltip(model.frozen ? "Turn frozen background off" : "Turn frozen background on",
+                              action: .toggleFrozenBackground))
+            if model.liveBackground {
+                Button {} label: { Image(systemName: "arrow.clockwise").frame(width: 32, height: 32) }
+                    .buttonStyle(.plain)
+                    .disabled(true)
+                    .accessibilityLabel("Refresh frozen background")
+                    .help("Live background is on")
+            } else {
+                actionButton("Refresh frozen background", "arrow.clockwise", .refreshBackground,
+                             disabled: !model.frozen || model.clickThrough, action: model.refreshFrozen)
+            }
             actionButton("Settings", "gearshape", .openSettings, action: model.openSettings)
             actionButton("Hide toolbar", "minus", nil, action: model.hide)
             actionButton("Quit", "xmark", nil, action: model.quit)

@@ -6,6 +6,36 @@ import Observation
 import XCTest
 
 final class ToolbarViewModelTests: XCTestCase {
+    func testLivePreferencePreservesFreezeAndDisablesFreezeShortcuts() async {
+        await MainActor.run {
+            let model = ToolbarViewModel(store: DisplayCanvasStore(), history: UndoCoordinator(),
+                                         mode: ModeController(effects: FakeModeEffects()),
+                                         onSelectionChanged: { _, _ in }, onQuit: {})
+            var settings = AppSettings()
+            XCTAssertFalse(settings.liveBackground)
+            settings.liveBackground = true
+            settings.frozenBackground = true
+            model.restore(settings)
+            var refreshes = 0
+            model.onRefreshFrozen = { refreshes += 1 }
+            model.handleShortcut(.toggleFrozenBackground)
+            model.handleShortcut(.refreshBackground)
+            XCTAssertTrue(model.frozen)
+            XCTAssertEqual(refreshes, 0)
+            model.setFrozen(false)
+            XCTAssertFalse(model.frozen)
+            var changed: Bool?
+            model.onLiveChanged = { changed = $0 }
+            model.setLiveBackground(false)
+            XCTAssertEqual(changed, false)
+            XCTAssertFalse(model.frozen)
+            model.handleShortcut(.toggleFrozenBackground)
+            model.handleShortcut(.refreshBackground)
+            XCTAssertTrue(model.frozen)
+            XCTAssertEqual(refreshes, 1)
+        }
+    }
+
     func testWhiteboardHistoryOverridesScreenAndPointerRouting() async {
         await MainActor.run {
             for perDisplay in [false, true] {

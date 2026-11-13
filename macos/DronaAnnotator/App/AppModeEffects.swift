@@ -7,7 +7,7 @@ final class AppModeEffects: ModeEffects {
     weak var toolbar: ToolbarPanel?
     weak var hotkeys: CarbonHotkeyService?
     weak var mode: ModeController?
-    weak var frozenBackground: FrozenBackgroundService?
+    weak var background: DrawingBackgroundService?
     private var editingDisplays: Set<String> = []
     private var toolbarFocused = false
     private var settingsFocused = false
@@ -58,8 +58,8 @@ final class AppModeEffects: ModeEffects {
     }
 
     func beginFrozenBackgroundCapture() {
-        frozenBackground?.beginDrawing()
+        background?.begin()
     }
 
-    func releaseFrozenBackground() { frozenBackground?.endDrawing() }
+    func releaseFrozenBackground() { background?.end() }
 }

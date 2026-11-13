@@ -27,6 +27,7 @@ final class ToolbarViewModel {
     var onExportScreenshot: (@MainActor () async throws -> URL)?
     var onCopyScreenshot: (@MainActor () async throws -> Void)?
     var onFrozenChanged: ((Bool) -> Void)?
+    var onLiveChanged: ((Bool) -> Void)?
     var onRefreshFrozen: (() -> Void)?
     var onFocusToolbar: (() -> Void)?
     var onOpenColorDialog: ((Int) -> Void)?
@@ -49,6 +50,7 @@ final class ToolbarViewModel {
     private(set) var isExporting = false
     private(set) var exportMessage = ""
     private(set) var frozen = true
+    private(set) var liveBackground = false
     private(set) var eraserEnabled = false
     private(set) var eraserMode: EraserMode = .shape
     private(set) var historyMessage = ""
@@ -215,8 +217,14 @@ final class ToolbarViewModel {
         onFrozenChanged?(enabled)
     }
 
-    func toggleFrozen() { setFrozen(!frozen) }
-    func refreshFrozen() { if frozen { onRefreshFrozen?() } }
+    func setLiveBackground(_ enabled: Bool) {
+        guard liveBackground != enabled else { return }
+        liveBackground = enabled
+        onLiveChanged?(enabled)
+    }
+
+    func toggleFrozen() { if !liveBackground { setFrozen(!frozen) } }
+    func refreshFrozen() { if frozen && !liveBackground { onRefreshFrozen?() } }
     func showStatus(_ message: String) { exportMessage = message }
 
     func saveScreenshot() {
@@ -308,6 +316,7 @@ final class ToolbarViewModel {
         opacity = restored.opacity
         layout = settings.toolbar.layout == "Vertical" ? .vertical : .horizontal
         frozen = settings.frozenBackground
+        liveBackground = settings.liveBackground
         onSelectionChanged(tool, style)
     }
 

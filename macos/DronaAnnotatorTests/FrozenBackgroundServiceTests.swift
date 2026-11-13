@@ -1,9 +1,149 @@
 import AppKit
+import CoreVideo
 import DronaCore
+import IOSurface
 @testable import DronaAnnotator
 import XCTest
 
 final class FrozenBackgroundServiceTests: XCTestCase {
+    @MainActor
+    func testLiveWinsAndFailureFallsBackToFrozenWithoutStaleFrames() async throws {
+        let harness = FrozenHarness()
+        var sources: [String: FakeLiveSource] = [:]
+        var liveFrames: [String: LiveFrame] = [:]
+        var livePending: [String: Bool] = [:]
+        var liveAuthorizations = 0
+        let frozen = harness.makeService()
+        let live = LiveBackgroundService(displays: { harness.displays }, authorize: { liveAuthorizations += 1 },
+                                         makeSource: { FakeLiveSource(registry: { sources[$0] = $1 }) },
+                                         pending: { livePending[$0] = $1 },
+                                         setFrame: { id, frame in liveFrames[id] = frame })
+        let service = DrawingBackgroundService(frozen: frozen, live: live, liveEnabled: true)
+        var failures = 0
+        service.onLiveFailure = { _, _ in failures += 1 }
+        service.begin()
+        XCTAssertEqual(liveAuthorizations, 1)
+        XCTAssertEqual(harness.authorizationCount, 0)
+        try await wait { sources.count == 2 }
+        let a = try XCTUnwrap(sources["A"])
+        let b = try XCTUnwrap(sources["B"])
+        a.emit(try liveFrame())
+        XCTAssertNotNil(liveFrames["A"])
+        XCTAssertEqual(livePending["A"], false)
+        harness.displays.removeAll { $0.id == "B" }
+        service.reconcile()
+        XCTAssertEqual(b.stops, 1)
+        b.emit(try liveFrame())
+        XCTAssertNil(liveFrames["B"])
+        a.fail(ScreenRecordingError.displayUnavailable)
+        XCTAssertEqual(failures, 1)
+        XCTAssertFalse(live.isAvailable)
+        XCTAssertNil(liveFrames["A"])
+        XCTAssertEqual(a.stops, 1)
+        a.emit(try liveFrame())
+        a.fail(ScreenRecordingError.displayUnavailable)
+        XCTAssertNil(liveFrames["A"])
+        XCTAssertEqual(failures, 1)
+        try await wait { harness.continuations.count == 1 }
+        harness.complete("A", result: .success(try image()))
+        try await wait { harness.pending["A"] == false }
+        service.end()
+        XCTAssertEqual(harness.hasImage["A"], false)
+    }
+
+    @MainActor
+    func testLiveTimeoutFallsBackToTransparentAndCanBeRetried() async throws {
+        let harness = FrozenHarness()
+        harness.displays.removeAll { $0.id == "B" }
+        var sources: [String: FakeLiveSource] = [:]
+        var pending: [String: Bool] = [:]
+        let frozen = harness.makeService()
+        frozen.setEnabled(false)
+        let live = LiveBackgroundService(displays: { harness.displays }, authorize: {},
+                                         makeSource: { FakeLiveSource(registry: { sources[$0] = $1 }) },
+                                         pending: { pending[$0] = $1 }, setFrame: { _, _ in },
+                                         firstFrameTimeout: 20_000_000)
+        let service = DrawingBackgroundService(frozen: frozen, live: live, liveEnabled: true)
+        var failures = 0
+        service.onLiveFailure = { _, _ in failures += 1 }
+        service.begin()
+        try await wait { failures == 1 }
+        XCTAssertEqual(pending["A"], false)
+        XCTAssertEqual(harness.authorizationCount, 0)
+        XCTAssertEqual(sources["A"]?.stops, 1)
+        service.setLive(false)
+        service.setLive(true)
+        try await wait { sources["A"]?.stops == 0 }
+        try XCTUnwrap(sources["A"]).emit(liveFrame())
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertTrue(live.isAvailable)
+        XCTAssertEqual(failures, 1)
+        service.end()
+        XCTAssertEqual(sources["A"]?.stops, 1)
+    }
+
+    @MainActor
+    func testLiveAuthorizationReentrancyDoesNotStartAfterExit() {
+        let harness = FrozenHarness()
+        var created = 0
+        var service: LiveBackgroundService?
+        service = LiveBackgroundService(displays: { harness.displays },
+                                        authorize: { service?.end() },
+                                        makeSource: { created += 1; return FakeLiveSource(registry: { _, _ in }) },
+                                        pending: { _, _ in }, setFrame: { _, _ in })
+        service?.begin()
+        XCTAssertEqual(created, 0)
+    }
+
+    @MainActor
+    func testDeniedLivePermissionDoesNotImmediatelyPromptAgainForFreeze() async throws {
+        let harness = FrozenHarness()
+        harness.displays.removeAll { $0.id == "B" }
+        let frozen = harness.makeService()
+        let live = LiveBackgroundService(displays: { harness.displays },
+                                         authorize: { throw ScreenRecordingError.permissionDenied },
+                                         makeSource: { FakeLiveSource(registry: { _, _ in }) },
+                                         pending: { _, _ in }, setFrame: { _, _ in })
+        let service = DrawingBackgroundService(frozen: frozen, live: live, liveEnabled: true)
+        var fallbackAttempted: Bool?
+        service.onLiveFailure = { _, attempted in fallbackAttempted = attempted }
+        service.begin()
+        XCTAssertEqual(fallbackAttempted, false)
+        XCTAssertEqual(harness.authorizationCount, 0)
+        service.setFrozen(false)
+        service.setFrozen(true)
+        try await wait { harness.continuations.count == 1 }
+        harness.complete("A", result: .success(try image()))
+        try await wait { harness.pending["A"] == false }
+        service.end()
+    }
+
+    @MainActor
+    func testBoardOnlyLiveSessionDoesNotAuthorizeOrStart() {
+        let harness = FrozenHarness()
+        harness.displays.removeAll()
+        var authorizations = 0
+        var sources = 0
+        let live = LiveBackgroundService(displays: { harness.displays }, authorize: { authorizations += 1 },
+                                         makeSource: { sources += 1; return FakeLiveSource(registry: { _, _ in }) },
+                                         pending: { _, _ in }, setFrame: { _, _ in })
+        live.begin()
+        XCTAssertEqual(authorizations, 0)
+        XCTAssertEqual(sources, 0)
+        live.end()
+    }
+
+    @MainActor
+    func testLiveSurfaceIsDisplayedAndReleased() throws {
+        let canvas = AnnotationCanvasView(store: DisplayCanvasStore(), history: UndoCoordinator(), displayID: "A")
+        let frame = try liveFrame()
+        canvas.setLiveBackground(frame)
+        let layer = try XCTUnwrap(canvas.layer?.sublayers?.first)
+        XCTAssertTrue((layer.contents as? IOSurface) === frame.surface)
+        canvas.setLiveBackground(nil)
+        XCTAssertNil(layer.contents)
+    }
+
     @MainActor
     func testExcludedBoardDisplayReleasesPendingAndSkipsAuthorizationWhenAlone() async throws {
         let harness = FrozenHarness()
@@ -219,6 +359,33 @@ final class FrozenBackgroundServiceTests: XCTestCase {
         context.fill(CGRect(x: 0, y: 0, width: 10, height: 4))
         return CapturedImage(image: try XCTUnwrap(context.makeImage()), scale: 1)
     }
+
+    private func liveFrame() throws -> LiveFrame {
+        var buffer: CVPixelBuffer?
+        let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
+        XCTAssertEqual(CVPixelBufferCreate(nil, 10, 8, kCVPixelFormatType_32BGRA, attributes, &buffer), kCVReturnSuccess)
+        let pixelBuffer = try XCTUnwrap(buffer)
+        let surface = try XCTUnwrap(CVPixelBufferGetIOSurface(pixelBuffer)?.takeUnretainedValue())
+        return LiveFrame(pixelBuffer: pixelBuffer, surface: unsafeBitCast(surface, to: IOSurface.self), scale: 1)
+    }
+}
+
+@MainActor
+private final class FakeLiveSource: LiveCaptureSource {
+    private let registry: (String, FakeLiveSource) -> Void
+    private var frame: (@MainActor (LiveFrame) -> Void)?
+    private var failure: (@MainActor (Error) -> Void)?
+    private(set) var stops = 0
+    init(registry: @escaping (String, FakeLiveSource) -> Void) { self.registry = registry }
+    func start(display: DisplayInfo, frame: @escaping @MainActor (LiveFrame) -> Void,
+               failure: @escaping @MainActor (Error) -> Void) async throws {
+        self.frame = frame
+        self.failure = failure
+        registry(display.id, self)
+    }
+    func stop() { stops += 1 }
+    func emit(_ value: LiveFrame) { frame?(value) }
+    func fail(_ error: Error) { failure?(error) }
 }
 
 @MainActor
