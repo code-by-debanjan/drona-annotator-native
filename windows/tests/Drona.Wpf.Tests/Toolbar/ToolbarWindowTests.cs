@@ -542,7 +542,7 @@ public class ToolbarWindowTests
     }
 
     [WpfFact]
-    public void Has_four_color_swatches_and_five_visible_tool_buttons_by_default()
+    public void Has_eight_color_swatches_and_five_visible_tool_buttons_by_default()
     {
         var controller = new RecordingWindowController();
         var display = new DisplayInfo("primary", "Primary", new PixelRect(0, 0, 1920, 1080), 1.0, true);
@@ -554,7 +554,9 @@ public class ToolbarWindowTests
         var colorButtons = buttons.Where(b => (AutomationProperties.GetName(b) ?? string.Empty).StartsWith("Color:")).ToList();
 
         Assert.Equal(5, toolButtons.Count);
-        Assert.Equal(4, colorButtons.Count);
+        Assert.Equal(8, colorButtons.Count);
+        Assert.Equal(Swatches.All.Select(swatch => $"Color: {swatch.Name}"),
+            colorButtons.Select(AutomationProperties.GetName));
 
         window.Close();
     }
