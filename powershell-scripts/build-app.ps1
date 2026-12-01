@@ -2,14 +2,14 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 function Invoke-Native {
-    param([string]$Program, [string[]]$Arguments)
+    param([string]$Program, [string[]]$Arguments, [int[]]$SuccessExitCodes = @(0))
     & $Program @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$Program failed with exit code $LASTEXITCODE." }
+    if ($SuccessExitCodes -notcontains $LASTEXITCODE) { throw "$Program failed with exit code $LASTEXITCODE." }
 }
 
 function Find-BuildTool {
     param([string]$Name, [string[]]$Candidates = @())
-    $command = Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue
+    $command = Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($command) { return $command.Source }
     foreach ($candidate in $Candidates) {
         if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
@@ -17,12 +17,12 @@ function Find-BuildTool {
 }
 
 function Test-ToolVersion {
-    param([string]$Program, [string]$Pattern, [string[]]$Arguments = @('--version'))
+    param([string]$Program, [string]$Pattern, [string[]]$Arguments = @('--version'), [int[]]$SuccessExitCodes = @(0))
     if (-not $Program) { return $false }
     try {
         $ErrorActionPreference = 'Continue'
         $output = & $Program @Arguments 2>&1
-        return $LASTEXITCODE -eq 0 -and ($output -join "`n") -match $Pattern
+        return $SuccessExitCodes -contains $LASTEXITCODE -and ($output -join "`n") -match $Pattern
     } catch {
         Write-Warning "Version check failed for ${Program}: $($_.Exception.Message)"
         return $false
@@ -51,7 +51,8 @@ function Install-WithWinget {
     param([string]$PackageId)
     $winget = Find-BuildTool 'winget.exe'
     if (-not $winget) { throw 'Windows Package Manager (winget) is unavailable.' }
-    Invoke-Native $winget @('install', '--id', $PackageId, '--exact', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')
+    # No available upgrade is not an installation failure; Ensure-Requirement still rechecks the tool.
+    Invoke-Native $winget @('install', '--id', $PackageId, '--exact', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity') @(0, -1978335189)
 }
 
 function Write-BuildStatus {
@@ -98,7 +99,8 @@ try {
     $dotnet = Find-BuildTool 'dotnet.exe' $dotnetCandidates
 
     Ensure-Requirement 'Inno Setup 6' {
-        Test-ToolVersion (Find-BuildTool 'ISCC.exe' $innoCandidates) '^Inno Setup 6 ' @('/?')
+        # ISCC returns 1 when displaying its help, even when the compiler is installed correctly.
+        Test-ToolVersion (Find-BuildTool 'ISCC.exe' $innoCandidates) '^Inno Setup 6 ' @('/?') @(0, 1)
     } {
         Install-WithWinget 'JRSoftware.InnoSetup'
     }
