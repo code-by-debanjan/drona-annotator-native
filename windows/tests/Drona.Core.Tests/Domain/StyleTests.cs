@@ -94,13 +94,17 @@ public class StyleTests
     }
 
     [Fact]
-    public void Provides_four_fixed_swatch_colors_and_custom_color_resolution()
+    public void Provides_eight_fixed_swatch_colors_and_custom_color_resolution()
     {
-        Assert.Equal(4, Swatches.All.Count);
+        Assert.Equal(8, Swatches.All.Count);
         Assert.Equal("#D40007", Swatches.All[0].Hex);
         Assert.Equal("#C54B00", Swatches.All[1].Hex);
         Assert.Equal("#FEE000", Swatches.All[2].Hex);
         Assert.Equal("#2A7350", Swatches.All[3].Hex);
+        Assert.Equal("#006880", Swatches.All[4].Hex);
+        Assert.Equal("#103AC4", Swatches.All[5].Hex);
+        Assert.Equal("#6B22AA", Swatches.All[6].Hex);
+        Assert.Equal("#FFFFFF", Swatches.All[7].Hex);
 
         var custom = Swatches.Resolve(8, "#FF6600");
         Assert.True(custom.IsCustom);

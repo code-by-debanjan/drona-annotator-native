@@ -30,10 +30,10 @@ public class ShapeTests
 
     // contract: C-SET-3
     [Fact]
-    public void There_are_exactly_four_swatches_with_the_expected_default_keys()
+    public void There_are_exactly_eight_swatches_with_the_expected_default_keys()
     {
-        Assert.Equal(4, Swatches.All.Count);
+        Assert.Equal(8, Swatches.All.Count);
         var defaultKeys = Swatches.All.Select(s => s.DefaultKey).ToList();
-        Assert.Equal(new[] { "1", "2", "3", "4" }, defaultKeys);
+        Assert.Equal(new[] { "1", "2", "3", "4", "5", "6", "7", "8" }, defaultKeys);
     }
 }
