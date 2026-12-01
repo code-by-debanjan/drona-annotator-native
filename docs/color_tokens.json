@@ -1,6 +1,6 @@
 {
   "version": "0.1",
-  "notes": "Colors are '#RRGGBB' or 'rgba(r,g,b,a)'. Sizes are DIP (Windows) or points (macOS). Source of truth: DRONA_ANNOTATOR_DESIGN.md.",
+  "notes": "Colors are '#RRGGBB' or 'rgba(r,g,b,a)' and sizes are Windows DIP.",
   "colors": {
     "dark": {
       "surface.glass": "#14161C",
@@ -79,15 +79,13 @@
     { "name": "Purple", "hex": "#8E4EC6", "checkInk": "#FFFFFF", "defaultKey": null },
     { "name": "White",  "hex": "#FFFFFF", "checkInk": "#1A1300", "defaultKey": null }
   ],
-  "surfaceAlpha": { "windows": 0.92, "macos": 0.80, "solid": 1.0 },
+  "surfaceAlpha": { "windows": 0.92, "solid": 1.0 },
   "typography": {
     "families": {
       "ui": { "name": "Space Grotesk", "weights": [400, 500, 600],
-              "fallbackWindows": ["Segoe UI Variable Text", "Segoe UI", "sans-serif"],
-              "fallbackMacos": ["system-ui", "sans-serif"] },
+              "fallbackWindows": ["Segoe UI Variable Text", "Segoe UI", "sans-serif"] },
       "mono": { "name": "IBM Plex Mono", "weights": [400, 500],
-                "fallbackWindows": ["Cascadia Mono", "Consolas", "monospace"],
-                "fallbackMacos": ["SF Mono", "Menlo", "monospace"] }
+                "fallbackWindows": ["Cascadia Mono", "Consolas", "monospace"] }
     },
     "scale": {
       "caption":    { "size": 11, "line": 16, "weight": 400, "family": "ui" },

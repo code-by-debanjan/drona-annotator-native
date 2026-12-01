@@ -1,120 +1,76 @@
 name: Release (Windows packages)
+run-name: Windows release ${{ inputs.version }}
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to build, for example 1.4.0 (three numbers; shown in About and used in every file name)"
+        description: "Version to build and release, for example 1.4.0 (no v prefix)"
         required: true
         type: string
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
-env:
-  VERSION: ${{ inputs.version }}
-  NAME: Drona_Annotator_${{ inputs.version }}
-  PROJECT: windows/src/Drona.Wpf/Drona.Wpf.csproj
+concurrency:
+  group: windows-release-${{ inputs.version }}
+  cancel-in-progress: false
 
 jobs:
-  package:
+  build:
+    uses: ./.github/workflows/ci-windows.yml
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    with:
+      version: ${{ inputs.version }}
+
+  release:
     runs-on: windows-latest
+    needs: build
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      NAME: Drona_Annotator_${{ inputs.version }}
     steps:
-      - uses: actions/checkout@v5
-
-      - name: Check the version
-        shell: pwsh
-        run: |
-          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') {
-            throw "Version '$($env:VERSION)' is not valid. Use three numbers, for example 1.4.0."
-          }
-
-      - uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: windows/global.json
-
-      - name: Sync the logo from branding/logo.png
-        shell: pwsh
-        run: ./branding/Sync-Branding.ps1
-
-      # The version flows into the assembly, so Settings > About shows it.
-      - name: Publish the app (self-contained, win-x64)
-        run: >
-          dotnet publish ${{ env.PROJECT }}
-          -c Release -r win-x64 --self-contained true
-          -p:PublishReadyToRun=true
-          -p:Version=${{ env.VERSION }}
-          -o publish
-
-      - name: Create the app archive and the source archives
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force out | Out-Null
-          tar -czf "out/$($env:NAME)_app.tar.gz" -C publish .
-          if ($LASTEXITCODE -ne 0) { throw 'tar failed.' }
-          git archive --format=zip --prefix="$($env:NAME)/" -o "out/$($env:NAME)_source.zip" HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'git archive (zip) failed.' }
-          git archive --format=tar.gz --prefix="$($env:NAME)/" -o "out/$($env:NAME)_source.tar.gz" HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'git archive (tar.gz) failed.' }
-
-      - name: Build the EXE installer (Inno Setup)
-        shell: pwsh
-        run: |
-          choco install innosetup -y --no-progress
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /O"out" "/F$($env:NAME)" `
-            "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\publish" `
-            "/DIconPath=$PWD\windows\src\Drona.Wpf\Assets\Icons\Drona.ico" `
-            packaging/inno/Drona.iss
-          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
-
-      - name: Build the MSI (WiX)
-        shell: pwsh
-        run: |
-          dotnet tool install --global wix --version 5.0.2
-          wix build packaging/wix/Package.wxs -arch x64 `
-            -d Version=$env:VERSION `
-            -d "SourceDir=$PWD\publish" `
-            -d "IconPath=$PWD\windows\src\Drona.Wpf\Assets\Icons\Drona.ico" `
-            -o "out/$($env:NAME).msi"
-          if ($LASTEXITCODE -ne 0) { throw "wix build failed with exit code $LASTEXITCODE" }
-
-      - name: Check the package files
-        shell: pwsh
-        run: |
-          $expected = "$($env:NAME).exe", "$($env:NAME).msi", "$($env:NAME)_app.tar.gz", "$($env:NAME)_source.zip", "$($env:NAME)_source.tar.gz"
-          foreach ($file in $expected) {
-            if (-not (Test-Path "out/$file")) { throw "Missing out/$file" }
-          }
-          Get-ChildItem out | Format-Table Name, Length
-
-      # sha256sum format with LF line endings, so `sha256sum -c` also works.
-      - name: Write SHA256SUMS.txt
-        shell: pwsh
-        run: |
-          $lines = Get-ChildItem out -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object Name |
-            ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
-          [IO.File]::WriteAllText("$PWD/out/SHA256SUMS.txt", (($lines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding $false))
-          Get-Content out/SHA256SUMS.txt
-
-      # Lets users run: gh attestation verify <file> --repo code-by-debanjan/drona-annotator-native
-      - name: Attest build provenance
-        uses: actions/attest-build-provenance@v3
-        with:
-          subject-checksums: out/SHA256SUMS.txt
-
-      - uses: actions/upload-artifact@v6
+      - name: Download the tested Windows packages
+        uses: actions/download-artifact@v7
         with:
           name: ${{ env.NAME }}
-          path: out/*
-          if-no-files-found: error
+          path: out
 
-      # Runs only when every step above succeeded.
-      - uses: softprops/action-gh-release@v3
+      - name: Verify release files and checksums
+        shell: pwsh
+        run: |
+          $expected = "$($env:NAME).exe", "$($env:NAME).msi", "$($env:NAME)_app.tar.gz", "$($env:NAME)_source.zip", "$($env:NAME)_source.tar.gz", 'SHA256SUMS.txt'
+          foreach ($file in $expected) {
+            $path = Join-Path 'out' $file
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {
+              throw "Missing or empty release file: $file"
+            }
+          }
+          $checksums = @{}
+          foreach ($line in Get-Content out/SHA256SUMS.txt) {
+            if ($line -notmatch '^([a-f0-9]{64})  ([^/\\]+)$') { throw "Invalid checksum line: $line" }
+            $hash, $file = $Matches[1], $Matches[2]
+            if ($checksums.ContainsKey($file)) { throw "Duplicate checksum for $file" }
+            $checksums[$file] = $hash
+          }
+          foreach ($file in Get-ChildItem out -File | Where-Object Name -ne 'SHA256SUMS.txt') {
+            $actual = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($checksums[$file.Name] -ne $actual) { throw "Missing or mismatched checksum for $($file.Name)" }
+            $checksums.Remove($file.Name)
+          }
+          if ($checksums.Count -ne 0) { throw 'Checksums reference files missing from the release.' }
+
+      - name: Publish every generated file for download
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ inputs.version }}
           target_commitish: ${{ github.sha }}
           name: Drona Annotator ${{ inputs.version }}
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: out/*

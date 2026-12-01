@@ -1,21 +1,44 @@
 name: CI (Windows)
+run-name: Windows build ${{ inputs.version }}
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "windows/**"
-      - "shared/**"
-      - ".github/workflows/ci-windows.yml"
-  pull_request:
-    paths:
-      - "windows/**"
-      - "shared/**"
-      - ".github/workflows/ci-windows.yml"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "App and package version, for example 1.4.0 (no v prefix)"
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
+  NAME: Drona_Annotator_${{ inputs.version }}
 
 jobs:
+  validate-version:
+    runs-on: windows-latest
+    steps:
+      - name: Check the app and installer version
+        shell: pwsh
+        run: |
+          if ($env:VERSION -notmatch '^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,4})$') {
+            throw 'Use MAJOR.MINOR.PATCH without a v prefix, suffix, or leading zeros.'
+          }
+          $parts = $env:VERSION.Split('.')
+          if ([int]$parts[0] -gt 255 -or [int]$parts[1] -gt 255 -or [int]$parts[2] -gt 65534) {
+            throw 'App and installer versions require major/minor <= 255 and patch <= 65534.'
+          }
+
   validate-shared:
     runs-on: windows-latest
+    needs: validate-version
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -80,7 +103,7 @@ jobs:
         run: python shared/tools/gen-tokens-xaml.py --check
       - name: Build
         shell: pwsh
-        run: dotnet build windows/DronaAnnotator.Windows.slnx -c Release --no-restore -p:Version=1.0.0 -p:InformationalVersion="1.0.0+$env:GITHUB_RUN_NUMBER.$env:GITHUB_SHA" -p:IncludeSourceRevisionInInformationalVersion=false
+        run: dotnet build windows/DronaAnnotator.Windows.slnx -c Release --no-restore "-p:Version=$env:VERSION" "-p:InformationalVersion=$env:VERSION+$env:GITHUB_RUN_NUMBER.$env:GITHUB_SHA" -p:IncludeSourceRevisionInInformationalVersion=false
       - name: Test
         run: dotnet test windows/DronaAnnotator.Windows.slnx -c Release --no-build
       - name: Contract coverage check
@@ -115,3 +138,93 @@ jobs:
             $hits | ForEach-Object { Write-Error $_.Line }
             exit 1
           }
+
+  package:
+    runs-on: windows-latest
+    needs: [parity-guard, build-test]
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: windows/global.json
+
+      - name: Sync the app and installer logo
+        shell: pwsh
+        run: ./branding/Sync-Branding.ps1
+
+      - name: Publish the versioned app (self-contained, win-x64)
+        shell: pwsh
+        run: |
+          dotnet publish windows/src/Drona.Wpf/Drona.Wpf.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishReadyToRun=true "-p:Version=$env:VERSION" `
+            "-p:InformationalVersion=$env:VERSION+$env:GITHUB_RUN_NUMBER.$env:GITHUB_SHA" `
+            -p:IncludeSourceRevisionInInformationalVersion=false -o publish
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE." }
+          $identity = [Diagnostics.FileVersionInfo]::GetVersionInfo("$PWD\publish\Drona.Wpf.dll")
+          if ($identity.ProductVersion.Split('+')[0] -ne $env:VERSION -or $identity.FileVersion -ne "$env:VERSION.0") {
+            throw "Published app version does not match $env:VERSION."
+          }
+
+      - name: Create the app archive and source archives
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          tar -czf "out/$($env:NAME)_app.tar.gz" -C publish .
+          if ($LASTEXITCODE -ne 0) { throw 'tar failed.' }
+          git archive --format=zip --prefix="$($env:NAME)/" -o "out/$($env:NAME)_source.zip" HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git archive (zip) failed.' }
+          git archive --format=tar.gz --prefix="$($env:NAME)/" -o "out/$($env:NAME)_source.tar.gz" HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git archive (tar.gz) failed.' }
+
+      - name: Build the EXE installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed.' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /O"out" "/F$($env:NAME)" `
+            "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\publish" `
+            "/DIconPath=$PWD\windows\src\Drona.Wpf\Assets\Icons\Drona.ico" `
+            packaging/inno/Drona.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE." }
+
+      - name: Build the MSI installer (WiX)
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          if ($LASTEXITCODE -ne 0) { throw 'WiX installation failed.' }
+          wix build packaging/wix/Package.wxs -arch x64 `
+            -d "Version=$env:VERSION" -d "SourceDir=$PWD\publish" `
+            -d "IconPath=$PWD\windows\src\Drona.Wpf\Assets\Icons\Drona.ico" `
+            -o "out/$($env:NAME).msi"
+          if ($LASTEXITCODE -ne 0) { throw "WiX build failed with exit code $LASTEXITCODE." }
+
+      - name: Check packages and write SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $expected = "$($env:NAME).exe", "$($env:NAME).msi", "$($env:NAME)_app.tar.gz", "$($env:NAME)_source.zip", "$($env:NAME)_source.tar.gz"
+          foreach ($file in $expected) {
+            $path = Join-Path 'out' $file
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {
+              throw "Missing or empty package: $file"
+            }
+          }
+          $lines = Get-ChildItem out -File | Sort-Object Name |
+            ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }
+          [IO.File]::WriteAllText("$PWD\out\SHA256SUMS.txt", (($lines -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-checksums: out/SHA256SUMS.txt
+
+      - name: Upload all Windows release files
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ env.NAME }}
+          path: out/*
+          if-no-files-found: error

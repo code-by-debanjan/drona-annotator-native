@@ -1,127 +1,287 @@
-# Drona Annotator (Native, Windows)
+<div align="center">
 
-Always-on-top desktop annotation overlay. The Windows app uses C# + WPF. A macOS project foundation is being prepared for the Phase 0 feasibility spike; it is not yet a functional annotator (see [the roadmap](docs/DRONA_ANNOTATOR_ROADMAP.md)).
+<img src="branding/logo.png" alt="Drona Annotator logo" width="160">
 
-- [Technical specification](docs/DRONA_ANNOTATOR_TECH_SPEC.md) - behavior contract and architecture
-- [Roadmap](docs/DRONA_ANNOTATOR_ROADMAP.md) - the 36-scenario build plan
-- [Design specification](docs/DRONA_ANNOTATOR_DESIGN.md) - UI design
-- `shared/` - the parity kit (test vectors, schemas, design tokens) read by the app's own tests
-- `windows/` - the Windows app (C# + WPF)
-- `macos/` - the macOS project foundation (Swift + AppKit)
-- `docs/` - decisions, parity tracking, QA records
+# Drona Annotator
 
-## Background and Quick Annotate
+### Draw on the Windows desktop. Keep the desktop usable.
 
-The app starts in Background mode with the toolbar hidden and annotation input off. It stays running in the tray until Quit is selected.
+A native, always-on-top annotation app for presentations, teaching, reviews,
+and live screen sharing.
 
-Only one instance runs in each Windows session. Launching Drona again shows the existing instance's toolbar and exits the new launch. If Settings/About is already open, it is brought forward instead.
+**Arrow · Rectangle · Ellipse · Pen · Text · Eraser · Whiteboard**
 
-- Left-click the tray icon or choose **Quick Annotate** to draw with the last selected tool and style without showing the toolbar.
-- Left-click again, choose **Quick Annotate** again, or press **Esc** to return to Background.
-- Choose **Show Toolbar** from the tray menu for the full controls. Hiding a toolbar opened from Quick Annotate returns to toolbar-free drawing.
-- The tray menu also provides **Settings**, **About**, and **Quit**. A Quick Annotate shortcut can be assigned in Settings; it is unassigned by default.
+[Download for Windows](https://github.com/code-by-debanjan/drona-annotator-native/releases/latest) ·
+[Report an issue](https://github.com/code-by-debanjan/drona-annotator-native/issues) ·
+[Windows release checklist](docs/qa/checklist-windows.md)
 
-The tray icon follows the Windows taskbar appearance and marks active Quick Annotate mode. On Windows 11, a one-time hint explains how to move the icon out of the overflow area; that preference is remembered.
+</div>
 
-## Settings and About
+---
 
-Open Settings from the toolbar gear or tray menu. Settings includes Shortcuts, Appearance, Layout, Drawing, and About. Toolbar controls and annotation input on every display are disabled while Settings/About is open and restored when it closes. Existing annotations remain visible; unfinished strokes and text entries are cancelled when the dialog opens.
+## Meet Drona
 
-Light is the default theme for new settings; Light, Dark, and System can be selected in Appearance. Existing saved choices are preserved.
+Drona Annotator turns your Windows screen into a temporary drawing surface.
+Add marks over applications and presentations, then clear or undo them without
+changing the desktop underneath.
 
-Enable **Eraser tool** in Settings > Drawing to show Eraser after Text. Press **E** in Drawing mode to activate it. Right-click Eraser to choose **Erase by Shape** (default, removes whole shapes) or **Erase by Pixel** (a 20-DIP circular eraser removes only the ink beneath its trail). The active mode has a leading check mark and is remembered after restart. Pixel erasing previews live, stays transparent over the background, appears in exports, and uses one Undo step per drag; cancelling an unfinished pixel drag restores its ink. Shape removals are individually undoable. The previous Select setting and saved tool choice are retained for compatibility, and its old default shortcut **S** migrates to **E**.
+The app stays in the system tray when it is not drawing. Open the toolbar for
+full controls, or use Quick Annotate to start drawing immediately with the last
+selected tool and style.
 
-Turn on **Undo each display separately** in Settings > Drawing (default Off) to give each display its own Undo, Redo and Clear all. Shortcuts act on the display under the pointer; toolbar buttons act on the display that holds the toolbar (also used when the pointer position is unknown), and the Undo/Redo/Clear enabled states follow that display. Clear all then clears only that display, is one Undo step for it, and its tooltip reads **Clear this display**. A new mark clears only that display's Redo, and the 200-step depth cap applies per display. Changing the setting resets Undo and Redo on every display (marks stay) and shows a note under the switch. The choice is stored as `perDisplayUndo`.
+| Explore | What you can do |
+|---|---|
+| **Shape tools** | Draw arrows, rectangles, ellipses, and smooth freehand pen strokes. |
+| **Text** | Place and edit text directly on the active display. |
+| **Erasers** | Remove whole shapes or erase pixels along a 20-DIP eraser path. |
+| **Flexible history** | Undo, redo, and clear annotations globally or separately for each display. |
+| **Whiteboard** | Draw on a blank board, change its colour, or add and edit images. |
+| **Frozen background** | Keep a captured desktop view below annotations while applications continue running. |
+| **Live background** | Use DXGI desktop duplication for an optional moving desktop view behind annotations. |
+| **Screenshot output** | Save or copy a display screenshot with Drona's marks composited into it. |
 
-Open **Settings > Whiteboard** to draw on a blank board instead of the screen: pick a monitor in the **Display** dropdown and press **Open board**. The board opens on that display only, Settings closes, and the toolbar moves onto that display (Drona enters Drawing if it was not already). Open again with another display to move the board; **Close board** closes it. Change the **board color** in the same section (**Choose color...** opens the Windows color dialog, plus four presets) or, while a board is shown, with the toolbar's **Board color** button; the color is remembered as `boardColor`, default white. The board has its own marks and Undo/Redo/Clear all (**Clear whiteboard**), is hidden while the eye (click-through) is on, and closes on Esc, Hide toolbar or when its display is unplugged; its marks are kept until you quit and are never saved. No screen capture runs for that display, and Save/Copy screenshot of it use the board color plus its marks.
+## Download and install
 
-While a board is open, **Settings > Whiteboard > Add image...** (or the toolbar's **Add image** button) adds PNG, JPEG, BMP, GIF, TIFF, ICO or SVG pictures to it. A new picture is centered, shrunk to fit at most 60% of the board, selected and ready to edit: drag it to move it, or drag a corner handle to resize it (the aspect ratio is kept). The toolbar's **Move and resize images** button turns this edit mode on or off; it also ends when you pick a tool or color. Each picture is one Undo step, the Eraser (shape mode) deletes a whole picture, and Clear whiteboard removes pictures with the marks. A board holds up to 20 pictures of at most 25 MB each; unsafe or damaged files are refused with a message in the toolbar. Pictures are screenshotted with the board and, like board marks, are never saved. SVG files are checked first: scripts, external links and DOCTYPEs are not allowed, and nothing is ever loaded from the network.
+### Windows x64
 
-About shows **Drona Annotator**, the Drona logo, version/build information, and **Copyright &copy; 2026 Debanjan Bhattacharya. All rights reserved.** Export Diagnostics and Open-Source Notices are not displayed in About. Required third-party licence notices remain bundled with the application.
+Open the
+[latest release](https://github.com/code-by-debanjan/drona-annotator-native/releases/latest),
+expand **Assets**, and choose a package:
 
-**Logo:** the one source is `branding/logo.png` (square, 512 px or more, transparent background). Replace it and run `branding/Sync-Branding.ps1`: that rewrites the About and window icon (`Drona.png`) and the exe/installer icon (`Drona.ico`), which the tray icon also uses. The release pipeline runs the sync itself, and `packaging/store/Build-Store.ps1` cuts the Store logos from the same file. `build/Generate-PlaceholderIcon.ps1` writes a placeholder logo if none exists.
+| Download | Best for | What to do |
+|---|---|---|
+| **`Drona_Annotator_<version>.exe`** | Most users | Run the installer and follow the prompts. |
+| **`Drona_Annotator_<version>.msi`** | Managed or MSI-based installation | Run the MSI instead of the EXE; you do not need both. |
+| **`Drona_Annotator_<version>_app.tar.gz`** | Portable app files | Extract the archive and run the published executable. |
 
-## Frozen Background
+Other assets include exact tagged source archives and `SHA256SUMS.txt` for
+verifying downloads.
 
-Drawing and Quick Annotate freeze each display by default. The captured image sits below annotations; underlying applications and audio continue running. Leaving drawing clears the images and returns to the live desktop.
+> **Before you start**
+>
+> - Drona currently supports **Windows 10 2004 (build 19041) and later**, including Windows 11.
+> - Packages are **unsigned**. Windows may warn about an unknown publisher.
+> - Portable extraction does not change the app's settings location or remove
+>   saved settings.
 
-Use the toolbar snowflake or Settings > Drawing to turn freezing off; the preference is remembered. Right-click the snowflake for **Refresh background**, or assign Refresh/Toggle Freeze shortcuts in Settings. A hint appears once after the first successful capture.
+## Start annotating
 
-Displays capture in parallel, with input blocked on each display until its frame or transparent fallback is ready. Esc and tray exit remain available during capture. Failed capture leaves drawing available without a frozen image. Video playback, dual-4K memory recovery, capture timing, and screen-sharing acceptance remain pending in [Scenario 25 QA](docs/qa/scenario25-frozen-background.md).
+1. Launch **Drona Annotator**. It begins in Background mode and keeps running in
+   the tray.
+2. Left-click the tray icon or choose **Quick Annotate** to start drawing with
+   the most recently selected tool.
+3. Choose **Show Toolbar** for tools, styles, undo, redo, clear, screenshot,
+   freeze, settings, and display controls.
+4. Press **Esc**, left-click the tray icon again, or hide the toolbar to leave
+   annotation mode.
 
-### Live background (optional)
+Use **Settings** to configure global or per-display undo, shortcut bindings,
+toolbar layout, appearance, whiteboard behaviour, freeze, live background,
+and the eraser.
 
-**Settings > Drawing > Live background (no freeze)** (off by default, stored as `liveBackground`) keeps the screen behind your marks moving while you draw, so videos do not go black. It replaces the freeze while it is on: the snowflake and Refresh are disabled (tooltip "Live background is on") and the Freeze setting keeps its value. Each display shows a live copy of the desktop (DXGI desktop duplication, at most 30 frames per second, only changed areas copied); input waits only for the first picture. The feed stops and its memory is released when Drawing ends, when a whiteboard opens on that display, and on any error; if the live view cannot start or stops, Drona falls back to the frozen screen (if Freeze is on) or a transparent overlay, shows "Live background isn't available on this display. Drawing still works." once, and keeps working (turn the setting off and on to retry). **Trade-off:** all Drona windows are hidden from capture while the feed runs, so people watching a Teams, Zoom or Meet share will not see your marks or the toolbar, and a protected (DRM) video may show black. This has not been checked against a real screen share yet; see [DECISIONS](docs/DECISIONS.md) and [parity status](docs/PARITY.md).
+## Drawing tools
 
-## Monitor Changes
+| Tool | Tip |
+|---|---|
+| **Arrow** | Click and drag to set the start and end points. |
+| **Rectangle** | Drag from one corner to the opposite corner. |
+| **Ellipse** | Drag to create the ellipse. |
+| **Pen** | Draw freehand; pen smoothing and opacity are configurable. |
+| **Text** | Click where text should start, enter it, then commit or cancel. |
+| **Eraser** | Remove a whole shape or use a pixel eraser with a circular preview. |
 
-Connected displays receive overlays in the current mode. Disconnecting a display closes its overlay but retains its annotations for reconnection. A missing or off-screen toolbar moves inside the primary display without making a hidden toolbar visible. Display updates wait until a toolbar drag finishes.
+Shape weight, font size, and opacity are available from the toolbar. Existing
+marks keep their original style; later controls affect newly created marks.
 
-Active frozen backgrounds recapture after monitor, resolution, or DPI changes; frames from the previous geometry are ignored. Closed overlays release their timer, frozen image, and shared-store subscriptions. Automated tests cover ten add/remove cycles in Drawing and Background, including collection of removed overlays and retained annotations. Physical plug/unplug latency and process-memory measurements remain pending; see [parity status](docs/PARITY.md).
+## Freeze, live background, and whiteboard
 
-## Screenshot Export
+### Frozen background
 
-The export pipeline and PNG compositor are implemented and tested at 100% and 150% scaling. Encoding and file writes run off the UI thread, with success/failure feedback in the toolbar. Exports use `Pictures\Drona\Drona_yyyyMMdd_HHmmss_<display>.png`.
+Drawing and Quick Annotate freeze each display by default. The captured image
+stays below annotations while applications and audio continue running.
 
-**Save Screenshot is enabled.** Windows capture uses desktop duplication where supported and falls back to GDI on unavailable, protected, resized, or empty output. The toolbar is hidden before capture; capture affinity excludes overlays with annotations or frozen images, with a temporary-opacity fallback if unsupported. Existing files are not overwritten if two exports produce the same timestamped name.
+- Click the snowflake to turn freezing on or off.
+- Right-click it to refresh the captured desktop.
+- Shortcuts for freeze and refresh can be assigned in Settings.
+- Frozen capture is retried and reconciled as monitors are added, removed,
+  resized, or changed in DPI.
 
-**Copy screenshot** (next to Save) puts the same image on the clipboard instead of writing a file: the display's physical resolution, screen plus that display's marks, as a `PNG` format and an opaque bitmap so pasted colors are correct with no black or transparent background. The toolbar shows "Screenshot copied to the clipboard." or "Couldn't copy the screenshot: {reason}."; a clipboard locked by another app is retried about 3 times over 300 ms first. Drona only writes the clipboard and never reads it.
+### Live background
 
-Strict live validation on Intel Iris Xe at 1080p/150% now verifies correct DXGI pixels without fallback and exclusion of a layered WPF window. The initial duplication frame had no desktop presentation; acquisition now retries within a bounded budget before falling back. Initial DXGI captures measured 101-161 ms; repeat captures measured 57-97 ms. GDI repeats measured 29-40 ms. The cold-DXGI 100 ms target remains unmet. Unsupported outputs still use cached GDI fallback. 4K, integrated/discrete GPU comparison, protected-video behavior, and Teams/Zoom/Meet flicker checks remain pending. macOS capture/permission work remains deferred.
+**Live background** is optional and off by default. When enabled, Drona mirrors
+the desktop through DXGI desktop duplication at up to 30 frames per second.
 
-The native check is opt-in: set `DRONA_CAPTURE_HARDWARE_TESTS=1` and `DRONA_REQUIRE_DXGI=1`, then run the WPF test project with `--filter FullyQualifiedName~NativeCaptureTests --logger "console;verbosity=detailed"`. Strict mode fails if DXGI falls back; ordinary unit-test runs are not hardware-certification evidence.
+> **Known limitation:** Drona excludes its own windows from desktop capture
+> while Live background is active. Marks and the toolbar may therefore be
+> invisible to people watching the desktop through Teams, Zoom, Meet, or another
+> screen-sharing viewer. A DRM-protected video can also appear black.
 
-## Hardening And Release QA
+### Whiteboard
 
-Tray **Show Toolbar** explicitly brings keyboard focus to controls after capture. Tab/Shift+Tab cycle inside the toolbar, Close has a focus indicator, and keyboard-opened Settings returns focus to the toolbar. Shortcut recorders expose their current value and help through UI Automation; clear buttons announce the action they clear. Normal drawing and mouse-only toolbar use remain non-activating.
+Open **Settings → Whiteboard** to draw on a blank colour behind Drona's marks.
+The board can use a Windows-native colour picker, one of four presets, or a
+toolbar colour button.
 
-Hotkey conflicts at scope activation/resume are reported through the tray and Settings. Stale hotkey messages are ignored after suspension or scope exit. Existing bindings remain saved when Windows rejects registration.
+The whiteboard supports:
 
-The [Windows release checklist](docs/qa/checklist-windows.md) defines hardware, Narrator, keyboard, high-contrast, error-path, performance, soak and fresh-machine acceptance. Use [windows/build/Measure-DronaSoak.ps1](windows/build/Measure-DronaSoak.ps1) for local five-second private-memory/CPU CSV and JSON evidence. Reports remain **Unreviewed**; a short sampler test or an idle 30-minute recording is not a completed mixed-workload soak. Scenario 27 release acceptance remains pending until the checklist evidence is signed off. macOS remains deferred.
+- Per-board undo and redo
+- Per-board image insertion and editing
+- PNG, JPEG, BMP, GIF, TIFF, ICO, and SVG images
+- Shape erasing and pixel erasing
+- Board screenshots containing the board colour, images, and marks
 
-## Build, Run, and Test (Windows)
+SVG files are safety checked before loading. Scripts, DOCTYPE declarations,
+foreign objects, event handlers, external resources, and network loading are
+not allowed.
 
-Requires the .NET SDK specified in [windows/global.json](windows/global.json). Run these commands from the repository root:
+## Screenshot export
+
+**Save Screenshot** writes a PNG under
+`Pictures\Drona\Drona_yyyyMMdd_HHmmss_<display>.png`.
+**Copy Screenshot** writes the same display image to the clipboard.
+
+Exports include the display and Drona's marks. The toolbar and capture-time
+overlays are hidden or excluded appropriately. Windows capture uses DXGI when
+available and falls back to GDI when DXGI output is unavailable or unusable.
+
+Strict hardware capture tests are opt-in:
+
+```powershell
+$env:DRONA_CAPTURE_HARDWARE_TESTS = "1"
+$env:DRONA_REQUIRE_DXGI = "1"
+dotnet test windows\tests\Drona.Wpf.Tests\Drona.Wpf.Tests.csproj `
+  -c Release `
+  --filter "FullyQualifiedName~NativeCaptureTests" `
+  --logger "console;verbosity=detailed"
+```
+
+Ordinary test runs do not certify real-GPU capture.
+
+## Your data stays local
+
+- Annotations and temporary frozen/live frames stay in memory.
+- Settings and diagnostic preferences are stored locally.
+- Exported screenshots are written only to the location you choose or the
+  Pictures folder under `Drona`.
+- Drona does not read the clipboard for drawing or export workflows.
+- The app does not include telemetry or crash reporting packages.
+
+The logo is sourced from `branding/logo.png`. Replace it and run
+`branding/Sync-Branding.ps1` to regenerate the app and installer icons.
+
+## Current limits
+
+- Live-background screen-share visibility has not been fully validated.
+- Cold DXGI capture, some 4K scenarios, protected video, multi-GPU behaviour,
+  battery use, and Teams/Zoom/Meet sharing remain under validation.
+- Full release, Narrator, high-contrast, keyboard, performance, and clean-machine
+  acceptance is tracked in the
+  [Windows release checklist](docs/qa/checklist-windows.md).
+- Capture and monitor-change evidence is recorded under
+  [docs/qa](docs/qa).
+
+## Help and documentation
+
+| Looking for… | Start here |
+|---|---|
+| Hardware, keyboard, accessibility, and release checks | [Windows release checklist](docs/qa/checklist-windows.md) |
+| Scenario 25 capture validation | [Frozen background QA](docs/qa/scenario25-frozen-background.md) |
+| QA record template | [Template](docs/qa/records/TEMPLATE.md) |
+| A bug report or feature request | [GitHub issues](https://github.com/code-by-debanjan/drona-annotator-native/issues) |
+
+---
+
+## For developers
+
+Drona is a native Windows app built with **C#**, **WPF**, and Win32 interop.
+Shared test vectors, schemas, and design tokens live in `shared/`.
+
+<details>
+<summary><strong>Set up, run, and test locally</strong></summary>
+
+Install the .NET SDK specified in [windows/global.json](windows/global.json).
+The prerequisites, run, and build scripts support Windows PowerShell 5.1 and
+PowerShell 7+.
 
 ```powershell
 dotnet build windows\DronaAnnotator.Windows.slnx -c Release
 dotnet run --project windows\src\Drona.Wpf\Drona.Wpf.csproj -c Release
 dotnet test windows\DronaAnnotator.Windows.slnx -c Release
+python shared/tools/parity-guard.py --check
+python shared/tools/check-contract-coverage.py --check
 ```
 
-### Cross-platform scripts
-
-Install PowerShell 7 first. On macOS, if [Homebrew](https://brew.sh/) is installed, run:
-
-```sh
-brew install powershell
-pwsh --version
-```
-
-Alternatively, install the [macOS package from Microsoft](https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-macos). For Windows, see [PowerShell installation](https://learn.microsoft.com/powershell/scripting/install/installing-powershell).
-
-Then run these from the repository root on Windows or macOS:
+Repository scripts:
 
 ```powershell
-pwsh -File ./prerequisites.ps1
-pwsh -File ./run-app.ps1
-pwsh -File ./build-app.ps1
+.\powershell-scripts\prerequisites.ps1
+.\powershell-scripts\run-app.ps1
+.\powershell-scripts\build-app.ps1
 ```
 
-On Windows, prerequisites uses winget to install the .NET SDK and Inno Setup if missing, and installs WiX 5.0.2 as a global .NET tool. On macOS, install full Xcode from the Mac App Store, open it to complete setup and accept its license, and select it with `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`; the script checks Xcode but cannot install it automatically.
+The prerequisites script installs the .NET SDK with winget when needed and
+WiX 5.0.2 as a global .NET tool.
 
-The build script prompts for a three-part version and updates both Windows and macOS project versions, including when building only one platform. It produces x64 EXE and MSI installers on Windows or a universal DMG on macOS under `artifacts/Drona_Annotator_<version>`. Existing output directories are never overwritten; move or remove an old output directory to rebuild the same version. A failed build can leave partial output and the updated version files. Packages are unsigned; macOS builds are also unnotarized and may be blocked by Gatekeeper. These local packages are not release-ready.
+The build script checks the SDK required by `windows/global.json`, Inno Setup 6,
+WiX 5.0.2, and an archive tool. It tries to install missing requirements
+(using winget and .NET tools); if installation fails, it reports which
+requirement to install manually and stops before asking for a version.
+Windows includes `tar`; if unavailable, the script can install and use 7-Zip.
 
-## macOS foundation
+Once ready, it prompts for a three-part version, updates the Windows project
+version, publishes the app, and builds the **EXE**, **MSI**, and **app tar.gz**
+in that order. Progress lines show the current, completed, and remaining work.
+Outputs are placed under `artifacts/Drona_Annotator_<version>` at the repository
+root. Existing output folders are not overwritten. A failed build can leave
+partial output and the updated version file. Installers are unsigned;
+installing requirements may need internet access and administrator approval.
 
-The macOS 14+ project is an AppKit accessory app with a Foundation-only Swift package and local diagnostic logging. The main app does not yet implement overlays, capture, or drawing. A separate experimental feasibility spike lives in `macos/spikes/OverlaySpike`; it is not a finished or approved app. macOS remains `pending` in the parity kit until its shared contract tests are implemented and verified.
+</details>
 
-The macOS app is intended for GitHub distribution, not the Mac App Store. The macOS GitHub Actions workflow is removed in this change; disable any existing GitHub workflow until this change is merged. Validate locally:
+<details>
+<summary><strong>Build a release on GitHub</strong></summary>
 
-```bash
-swift test --package-path macos/DronaCore
-xcodebuild -project macos/DronaAnnotator.xcodeproj -scheme DronaAnnotator -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build test
-xcodebuild -project macos/spikes/OverlaySpike/OverlaySpike.xcodeproj -scheme OverlaySpike -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build test
-python3 macos/scripts/check-core-imports.py
-python3 shared/tools/check-contract-coverage.py --check
+Both Windows workflows run **only when manually requested**; pushes, tags, and
+pull requests do not start builds.
+
+- **Build without publishing:** open **Actions → CI (Windows) → Run workflow**.
+  Enter a version, then download the `Drona_Annotator_<version>` artifact from
+  the completed run.
+- **Build and release:** open **Actions → Release (Windows packages) → Run workflow**.
+  Enter a new version. This calls the same CI workflow, waits for validation,
+  tests, and packaging, verifies the downloaded checksums, and publishes every
+  generated file as a GitHub Release download.
+
+Use `MAJOR.MINOR.PATCH`, such as `1.4.0`, without a `v` prefix, leading zeros,
+or prerelease suffix. Major and minor must be at most 255; patch must be at most
+65534 for the app assembly and installer versions.
+
+The entered version is embedded in the app (including **Settings → About**) and
+both installers, and used in each package filename. CI verifies the published
+app's version before packaging.
+
+Outputs include `Drona_Annotator_<version>.exe`, `.msi`, `_app.tar.gz`,
+`_source.zip`, `_source.tar.gz`, installer debugging metadata when generated,
+and `SHA256SUMS.txt`. The app is self-contained `win-x64`; packages are unsigned.
+Build provenance is attested during packaging. The release creates a matching
+`v<version>` tag; use a unique version for each new release.
+
+</details>
+
+<details>
+<summary><strong>Project layout</strong></summary>
+
+```text
+branding/                 Source logo and branding sync tooling
+docs/qa/                  Windows validation records and checklists
+packaging/inno/           Inno Setup installer definition
+packaging/wix/            WiX MSI definition
+shared/                   Test vectors, schemas, contracts, and design tokens
+windows/src/Drona.Core/   Platform-independent application and domain code
+windows/src/Drona.Windows.Interop/
+                          Win32 and Windows interop
+windows/src/Drona.Wpf/    WPF application, UI, overlays, and composition
+windows/tests/            Core, interop, WPF, and architecture tests
 ```
+
+</details>

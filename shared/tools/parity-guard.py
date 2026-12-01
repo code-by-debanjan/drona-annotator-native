@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""Enforces Spec 4.4 points 1-2: a shared vector/schema/token change must be matched by an updated
-verified-vectors hash in every active app, and is otherwise recorded in docs/PARITY-PENDING.md for
-apps still 'pending' in shared/phase.json.
+"""Enforces that shared vector/schema/token changes are matched by the Windows verified-vectors hash.
 
 Usage:
     python shared/tools/parity-guard.py --check          # CI mode, read-only
@@ -12,7 +10,6 @@ import argparse
 import hashlib
 import json
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -22,10 +19,8 @@ HASHED_PATHS = [
     REPO_ROOT / "shared" / "design" / "tokens.json",
 ]
 PHASE_FILE = REPO_ROOT / "shared" / "phase.json"
-PARITY_PENDING_FILE = REPO_ROOT / "docs" / "PARITY-PENDING.md"
 VERIFIED_VECTORS_PATHS = {
     "windows": REPO_ROOT / "windows" / "tests" / ".verified-vectors",
-    "macos": REPO_ROOT / "macos" / "DronaCore" / "Tests" / ".verified-vectors",
 }
 
 
@@ -48,20 +43,6 @@ def compute_hash() -> str:
 
 def read_phase() -> dict:
     return json.loads(PHASE_FILE.read_text(encoding="utf-8"))
-
-
-def append_pending(current_hash: str) -> None:
-    PARITY_PENDING_FILE.parent.mkdir(parents=True, exist_ok=True)
-    existing = (
-        PARITY_PENDING_FILE.read_text(encoding="utf-8")
-        if PARITY_PENDING_FILE.exists()
-        else "# Parity Pending\n\n"
-    )
-    if current_hash in existing:
-        return
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    existing = existing.rstrip("\n") + f"\n- {stamp} \u2014 shared vectors/schema/tokens hash `{current_hash[:12]}`\n"
-    PARITY_PENDING_FILE.write_text(existing, encoding="utf-8")
 
 
 def cmd_check() -> int:
@@ -87,9 +68,6 @@ def cmd_check() -> int:
                 failed = True
             else:
                 print(f"parity-guard: {app} hash OK ({current_hash[:12]}...)")
-        elif state == "pending":
-            append_pending(current_hash)
-            print(f"parity-guard: {app} is pending; recorded in docs/PARITY-PENDING.md")
         else:
             print(f"parity-guard: unknown phase state '{state}' for {app}", file=sys.stderr)
             failed = True

@@ -18,7 +18,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 TAG_PATTERN = re.compile(r"//\s*contract:\s*([A-Z0-9,\-\s]+)")
 TEST_GLOBS = {
     "windows": [("windows", "*.cs")],
-    "macos": [("macos", "*.swift")],
 }
 
 

@@ -1,4 +1,4 @@
-; Built by .github/workflows/release-windows.yml with: /DAppVersion /DSourceDir (publish folder) /DIconPath
+; Built by .github/workflows/ci-windows.yml with: /DAppVersion /DSourceDir (publish folder) /DIconPath
 #ifndef AppVersion
   #error AppVersion is required, for example /DAppVersion=1.4.0
 #endif

@@ -44,9 +44,7 @@ public class KeyComboTests
         Assert.Null(DefaultShortcuts.Windows[AppAction.SelectColor5]);
     }
 
-    // Given shortcuts.json, then every parse/format round trip gives the expected result. The
-    // "Cmd"-prefixed entries are macOS-only and are exercised by DronaCore's own tests once that
-    // app exists (shared/phase.json still marks macos "pending").
+    // Given shortcuts.json, every parse/format round trip gives the expected Windows result.
     [Fact]
     public void Round_trips_the_shared_vector_combos()
     {

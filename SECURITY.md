@@ -11,7 +11,7 @@ Only the latest release receives security fixes. Please reproduce a problem on t
 | Latest release | Yes       |
 | Older releases | No        |
 
-Supported platform: Windows 10 version 2004 (build 19041) or later, and Windows 11, on x64. A macOS app is planned but not released.
+Supported platform: Windows 10 version 2004 (build 19041) or later, and Windows 11, on x64.
 
 ## Reporting a vulnerability
 
@@ -51,10 +51,9 @@ Good-faith research that follows this policy, avoids privacy violations and data
 
 - Findings that need an already-compromised machine or administrator access.
 - Protected (DRM) video appearing black. This is an operating-system limit.
-- Marks and the toolbar not being visible to viewers of a screen share while **Live background** is on. This is a documented limit (see [docs/PARITY.md](docs/PARITY.md)).
+- Marks and the toolbar not being visible to viewers of a screen share while **Live background** is on. This is a documented limit.
 - Slowness from ordinary heavy use, such as a very large number of marks drawn on one machine. (Resource exhaustion caused by a crafted file is in scope.)
 - Missing code signing on the MSI and EXE installers. This is a known gap and signing is planned. Windows may warn about an unknown publisher until it is in place; use the checksums below in the meantime.
-- Issues in unreleased macOS work.
 
 ## How the app is designed
 

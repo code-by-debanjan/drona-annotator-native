@@ -1,12 +1,10 @@
 {
   "defaults": {
-    "windows": { "ToolArrow": "A", "Undo": "Ctrl+Z" },
-    "macos": { "ToolArrow": "A", "Undo": "Cmd+Z" }
+    "windows": { "ToolArrow": "A", "Undo": "Ctrl+Z" }
   },
   "validation": [
     { "os": "windows", "action": "ToolPen", "combo": "A", "expect": "Duplicate:ToolArrow" },
-    { "os": "windows", "action": "Undo", "combo": "Alt+F4", "expect": "Reserved" },
-    { "os": "macos", "action": "Undo", "combo": "Cmd+Q", "expect": "Reserved" }
+    { "os": "windows", "action": "Undo", "combo": "Alt+F4", "expect": "Reserved" }
   ],
-  "roundTrip": ["Ctrl+Shift+Z", "Cmd+Shift+Delete"]
+  "roundTrip": ["Ctrl+Shift+Z", "Ctrl+Del"]
 }
