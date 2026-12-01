@@ -13,7 +13,6 @@ and live screen sharing.
 
 [Download for Windows](https://github.com/code-by-debanjan/drona-annotator-native/releases/latest) ·
 [Report an issue](https://github.com/code-by-debanjan/drona-annotator-native/issues) ·
-[Windows release checklist](docs/qa/checklist-windows.md)
 
 </div>
 
