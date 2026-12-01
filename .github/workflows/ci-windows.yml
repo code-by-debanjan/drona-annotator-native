@@ -215,7 +215,8 @@ jobs:
           }
           $lines = Get-ChildItem out -File | Sort-Object Name |
             ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }
-          [IO.File]::WriteAllText("$PWD\out\SHA256SUMS.txt", (($lines -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
+          # The attestation action splits checksum records using the runner's native line ending.
+          [IO.File]::WriteAllText("$PWD\out\SHA256SUMS.txt", (($lines -join [Environment]::NewLine) + [Environment]::NewLine), [Text.UTF8Encoding]::new($false))
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v3
