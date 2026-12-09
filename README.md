@@ -284,3 +284,8 @@ windows/tests/            Core, interop, WPF, and architecture tests
 ```
 
 </details>
+
+## License
+
+Licensed under the [MIT License](LICENSE). Third-party dependencies retain their
+respective licenses and notices.
